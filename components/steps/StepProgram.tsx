@@ -8,6 +8,8 @@ import type { ScheduleItem } from "@/lib/seed";
 import { BigButton, LiveGoat, StepHeader } from "../ui";
 
 const SCENE: Record<ScheduleItem["scene"], { goats: GoatProps[]; caption: string }> = {
+  travel: { goats: [{ hat: "cap", prop: "flag", mood: "laugh" }, { hat: "cap", prop: "coffee", mood: "wink" }, { hat: "cap", prop: "sign" }], caption: "แพะออกเดินทาง" },
+  temple: { goats: [{ mood: "happy" }, { mood: "happy" }], caption: "แพะไหว้พระขอพร" },
   meeting: { goats: [{ outfit: "suit", glasses: "round", prop: "laptop" }, { outfit: "suit", prop: "sign", mood: "wow" }], caption: "แพะประชุม" },
   break: { goats: [{ prop: "coffee", mood: "wink" }, { hat: "cap", prop: "coffee" }], caption: "แพะพักเบรก" },
   opening: { goats: [{ outfit: "host", hat: "crown", prop: "mic", mood: "laugh" }], caption: "แพะเปิดงาน" },

@@ -289,7 +289,7 @@ function EventEditor({ st, run, say }: { st: State; run: Run; say: (t: string, b
   const [e, setE] = useState<EventSettings>(st.event);
   const set = <K extends keyof EventSettings>(k: K, v: EventSettings[K]) => setE({ ...e, [k]: v });
   const imageKeys = [
-    ...["meeting", "break", "opening", "dinner", "party"].map(s => ["scene_" + s, "ภาพช่วง " + s]),
+    ...["travel", "temple", "meeting", "break", "opening", "dinner", "party"].map(s => ["scene_" + s, "ภาพช่วง " + s]),
     ...["costume", "lucky", "games", "gift"].map(a => ["activity_" + a, "ภาพกิจกรรม " + a]),
     ["finale", "ภาพทีมหน้าสุดท้าย"],
   ];
@@ -311,7 +311,7 @@ function EventEditor({ st, run, say }: { st: State; run: Run; say: (t: string, b
           <input className="w-time" value={s.time} onChange={x => set("schedule", e.schedule.map((y, j) => j === i ? { ...y, time: x.target.value } : y))} />
           <input value={s.title} onChange={x => set("schedule", e.schedule.map((y, j) => j === i ? { ...y, title: x.target.value } : y))} />
           <select value={s.scene} onChange={x => set("schedule", e.schedule.map((y, j) => j === i ? { ...y, scene: x.target.value as typeof s.scene } : y))}>
-            <option value="meeting">ประชุม</option><option value="break">พักเบรก</option><option value="opening">เปิดงาน</option><option value="dinner">อาหาร</option><option value="party">ปาร์ตี้</option>
+            <option value="travel">เดินทาง</option><option value="temple">ไหว้พระ</option><option value="meeting">ประชุม</option><option value="break">พักเบรก</option><option value="opening">เปิดงาน</option><option value="dinner">อาหาร</option><option value="party">ปาร์ตี้</option>
           </select>
           <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => set("schedule", e.schedule.filter((_, j) => j !== i))}>ลบ</button>
         </div>

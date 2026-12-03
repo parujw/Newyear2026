@@ -111,11 +111,61 @@ export function adminKey(): string | undefined {
 }
 
 // One-time changes to a database that already exists (a fresh one gets them from the seed).
-// Each runs once, in a transaction, and is recorded in meta/migrations.
-// A member who already exists (e.g. added in /admin) is not added again; only an empty
-// portrait, and the admin default character "พ่อ", are filled in.
-const MIGRATIONS: { id: string; nickname: string }[] = [
-  { id: "2026-12-03-add-fiw-v2", nickname: "ฟิว" }, // new member added after launch
+// Each runs once, in a transaction (reads first, then writes), and is recorded in meta/migrations.
+type Migration = { id: string; run: (fs: Firestore, tx: Transaction) => Promise<void> };
+
+function logSystem(fs: Firestore, tx: Transaction, action: string, detail: Record<string, unknown>) {
+  tx.set(fs.collection("auditLog").doc(), { at: FieldValue.serverTimestamp(), actor: "system", action, detail });
+}
+
+// Add a member from SEED_MEMBERS after launch. If someone with that nickname already exists
+// (e.g. added in /admin) they are not added again; only an empty portrait, and the admin
+// default character "พ่อ", are filled in.
+function addMember(id: string, nickname: string): Migration {
+  return {
+    id,
+    run: async (fs, tx) => {
+      const all = await listMembers(fs, tx);
+      const s = SEED_MEMBERS.find(m => m.nickname === nickname)!;
+      const cur = all.find(m => m.nickname === nickname);
+      if (cur) {
+        const set: Record<string, unknown> = {};
+        if (!cur.character_url) set.character_url = s.art;
+        if (!cur.character_name || cur.character_name === "พ่อ") set.character_name = s.character;
+        if (Object.keys(set).length) {
+          tx.update(fs.doc("members/" + cur.id), set);
+          logSystem(fs, tx, "member_edit", { id: cur.id, fields: Object.keys(set), migration: id });
+        }
+        return;
+      }
+      const next = Math.max(0, ...all.map(m => (/^m\d+$/.test(m.id) ? Number(m.id.slice(1)) : 0))) + 1;
+      const mid = "m" + String(next).padStart(2, "0");
+      tx.create(fs.doc("members/" + mid), {
+        nickname: s.nickname, character_name: s.character, costume: "", photo_url: null, character_url: s.art,
+        pin: randomPin(), token: randomToken(), sort: Math.max(0, ...all.map(m => m.sort)) + 1, pin_fails: 0, pin_locked_until: null,
+        invite_opened_at: null, rsvp: null, rsvp_at: null, draw_opt: null, draw_opt_at: null, result_viewed_at: null,
+        created_at: FieldValue.serverTimestamp(),
+      });
+      logSystem(fs, tx, "member_add", { id: mid, nickname: s.nickname, migration: id });
+    },
+  };
+}
+
+// Overwrite some event settings (keeps everything else organizers edited in /admin).
+function setEvent(id: string, patch: Partial<EventSettings>): Migration {
+  return {
+    id,
+    run: async (fs, tx) => {
+      const ev = await getEvent(fs, tx);
+      tx.set(fs.doc("meta/event"), { value: { ...ev, ...patch }, updated_at: FieldValue.serverTimestamp() }, { merge: true });
+      logSystem(fs, tx, "event_edit", { fields: Object.keys(patch), migration: id });
+    },
+  };
+}
+
+const MIGRATIONS: Migration[] = [
+  addMember("2026-12-03-add-fiw-v2", "ฟิว"),
+  setEvent("2026-12-03-date-schedule", { dateText: DEFAULT_EVENT.dateText, schedule: DEFAULT_EVENT.schedule }),
 ];
 
 async function migrate(fs: Firestore) {
@@ -124,28 +174,7 @@ async function migrate(fs: Firestore) {
     await fs.runTransaction(async tx => {
       const done: string[] = (await tx.get(ref)).data()?.done ?? [];
       if (done.includes(mg.id)) return;
-      const all = await listMembers(fs, tx);
-      const s = SEED_MEMBERS.find(m => m.nickname === mg.nickname)!;
-      const cur = all.find(m => m.nickname === mg.nickname);
-      if (cur) {
-        const set: Record<string, unknown> = {};
-        if (!cur.character_url) set.character_url = s.art;
-        if (!cur.character_name || cur.character_name === "พ่อ") set.character_name = s.character;
-        if (Object.keys(set).length) {
-          tx.update(fs.doc("members/" + cur.id), set);
-          tx.set(fs.collection("auditLog").doc(), { at: FieldValue.serverTimestamp(), actor: "system", action: "member_edit", detail: { id: cur.id, fields: Object.keys(set), migration: mg.id } });
-        }
-      } else {
-        const next = Math.max(0, ...all.map(m => (/^m\d+$/.test(m.id) ? Number(m.id.slice(1)) : 0))) + 1;
-        const id = "m" + String(next).padStart(2, "0");
-        tx.create(fs.doc("members/" + id), {
-          nickname: s.nickname, character_name: s.character, costume: "", photo_url: null, character_url: s.art,
-          pin: randomPin(), token: randomToken(), sort: Math.max(0, ...all.map(m => m.sort)) + 1, pin_fails: 0, pin_locked_until: null,
-          invite_opened_at: null, rsvp: null, rsvp_at: null, draw_opt: null, draw_opt_at: null, result_viewed_at: null,
-          created_at: FieldValue.serverTimestamp(),
-        });
-        tx.set(fs.collection("auditLog").doc(), { at: FieldValue.serverTimestamp(), actor: "system", action: "member_add", detail: { id, nickname: s.nickname, migration: mg.id } });
-      }
+      await mg.run(fs, tx);
       tx.set(ref, { done: [...done, mg.id] }, { merge: true });
     });
   }

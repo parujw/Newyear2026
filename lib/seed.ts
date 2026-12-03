@@ -51,7 +51,7 @@ export const SEED_MEMBERS: { nickname: string; character: string; art: string | 
   { nickname: "ฟิว", character: "พ่อครัว", art: "/art/characters/c19.jpg" },
 ];
 
-export type ScheduleItem = { time: string; title: string; scene: "meeting" | "break" | "opening" | "dinner" | "party" };
+export type ScheduleItem = { time: string; title: string; scene: "travel" | "temple" | "meeting" | "break" | "opening" | "dinner" | "party" };
 export type Activity = { key: "costume" | "lucky" | "games" | "gift"; title: string; body: string; items?: string[] };
 
 export type EventSettings = {
@@ -68,15 +68,15 @@ export type EventSettings = {
 };
 
 export const DEFAULT_EVENT: EventSettings = {
-  dateText: "18 ธันวาคม 2569 (รอยืนยัน)",
+  dateText: "14 ธันวาคม 2569",
   venue: "Coming Soon",
   announcement: "ปีนี้แพะพาเฮ! แต่งตัวธีม พ. มาให้สุด เตรียมของขวัญ พ. ไว้แลก แล้วมาลุ้นรางวัลด้วยกัน",
   schedule: [
-    { time: "15.00–16.30 น.", title: "ประชุมฝ่าย บขย.", scene: "meeting" },
-    { time: "16.30–17.00 น.", title: "พักเบรก", scene: "break" },
-    { time: "17.00 น.", title: "Opening โดยพ่อเก๋", scene: "opening" },
-    { time: "หลัง Opening", title: "รับประทานอาหารร่วมกัน", scene: "dinner" },
-    { time: "18.00 น. เป็นต้นไป", title: "กิจกรรมปีใหม่และสังสรรค์", scene: "party" },
+    { time: "14.00 น.", title: "ออกเดินทาง", scene: "travel" },
+    { time: "15.00 น.", title: "ไหว้พระร่วมกัน", scene: "temple" },
+    { time: "16.30 น.", title: "ประชุมฝ่าย บขย.", scene: "meeting" },
+    { time: "18.00 น.", title: "เปิดงาน และรับประทานอาหารร่วมกัน", scene: "opening" },
+    { time: "19.00 น. เป็นต้นไป", title: "กิจกรรมปีใหม่และสังสรรค์", scene: "party" },
   ],
   activities: [
     {

@@ -3,7 +3,7 @@ import { body, HttpError, imageUrl, json, route, str } from "@/lib/http";
 import { requireAdmin } from "@/lib/admin";
 import type { EventSettings } from "@/lib/seed";
 
-const SCENES = ["meeting", "break", "opening", "dinner", "party"] as const;
+const SCENES = ["travel", "temple", "meeting", "break", "opening", "dinner", "party"] as const;
 const ACTS = ["costume", "lucky", "games", "gift"] as const;
 
 // Validates and saves event details shown to members (date, venue, schedule, activities, rules…).
