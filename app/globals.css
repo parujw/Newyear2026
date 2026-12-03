@@ -536,3 +536,13 @@ img { max-width: 100%; display: block; }
   font-family: var(--display); font-weight: 800; font-size: 17px; box-shadow: 0 10px 28px rgba(0,0,0,.45);
 }
 .nextpill__arrow { display: inline-block; font-size: 22px; line-height: 1; }
+
+/* Best Costume: เก๋ on top, four members in the row below */
+.act__scene--runway { flex-direction: column; align-items: center; flex-wrap: nowrap; gap: 10px; padding-bottom: 10px; }
+.runway__top { display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
+.runway__row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 400px; }
+.act__model { margin: 0; display: grid; justify-items: center; gap: 4px; }
+.act__model figcaption { font-family: var(--display); font-size: 11px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+.runway__top .act__model figcaption { font-size: 14px; color: var(--gold); font-weight: 800; }
+.portrait--md { width: 128px; border-radius: 18px; }
+.runway__row .portrait--sm { width: 100%; }

@@ -11,15 +11,24 @@ function Scene({ a, c }: { a: Activity; c: Ctx }) {
   // eslint-disable-next-line @next/next/no-img-element
   if (custom) return <img src={custom} alt={a.title} className="act__img" />;
   if (a.key === "costume") {
-    const models = c.members.filter(m => m.art).slice(0, 3);
+    // เก๋ on top, then เติ้ล แตง ทวน ไต้ฝุ่น in the row below (by nickname; anyone missing is skipped).
+    const pick = (names: string[]) => names.map(n => c.members.find(m => m.nickname === n && (m.art || m.photo))).filter(m => !!m);
+    const top = pick(["เก๋"]);
+    const row = pick(["เติ้ล", "แตง", "ทวน", "ไต้ฝุ่น"]);
+    const model = (m: (typeof top)[number], i: number, cls: string) => (
+      <motion.figure key={m.id} className="act__model" initial={{ y: 30, opacity: 0 }} whileInView={{ y: 0, opacity: 1 }} transition={{ delay: i * 0.12 }} viewport={{ once: true }}>
+        <Portrait art={m.art} photo={m.photo} alt={fullName(m)} className={cls} />
+        <figcaption>{fullName(m)}</figcaption>
+      </motion.figure>
+    );
     return (
       <div className="act__scene act__scene--runway">
-        {models.length ? models.map((m, i) => (
-          <motion.div key={m.id} className="act__model" initial={{ y: 30, opacity: 0 }} whileInView={{ y: 0, opacity: 1 }} transition={{ delay: i * 0.15 }} viewport={{ once: true }}>
-            <Portrait art={m.art} photo={m.photo} alt={fullName(m)} className="portrait--sm" />
-          </motion.div>
-        )) : null}
-        <LiveGoat size={92} outfit="tux" hat="crown" prop="trophy" moveKind="dance" />
+        <div className="runway__top">
+          <LiveGoat size={78} outfit="tux" hat="crown" prop="trophy" moveKind="dance" />
+          {top.map((m, i) => model(m, i, "portrait--md"))}
+          <LiveGoat size={78} hat="party" prop="flag" mood="laugh" moveKind="hop" flip delay={0.3} />
+        </div>
+        <div className="runway__row">{row.map((m, i) => model(m, i + 1, "portrait--sm"))}</div>
       </div>
     );
   }
