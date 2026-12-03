@@ -75,7 +75,7 @@ async function seed(fs: Firestore) {
     SEED_MEMBERS.forEach((m, i) => {
       const id = "m" + String(i + 1).padStart(2, "0");
       tx.create(fs.doc("members/" + id), {
-        nickname: m.nickname, character_name: m.character, costume: "", photo_url: null, character_url: null,
+        nickname: m.nickname, character_name: m.character, costume: "", photo_url: null, character_url: m.art,
         pin: randomPin(), token: randomToken(), sort: i + 1, pin_fails: 0, pin_locked_until: null,
         invite_opened_at: null, rsvp: null, rsvp_at: null, draw_opt: null, draw_opt_at: null, result_viewed_at: null,
         created_at: FieldValue.serverTimestamp(),
