@@ -183,11 +183,23 @@ function setCast(id: string, only?: string[]): Migration {
   };
 }
 
+// Rename "แพะ พาเฮ" → "แพะ แบ๊ะๆ" in the announcement, only if organizers haven't changed it.
+const renameAnnouncement: Migration = {
+  id: "2026-12-03-rename-baeh",
+  run: async (fs, tx) => {
+    const ev = await getEvent(fs, tx);
+    if (!ev.announcement.includes("แพะพาเฮ")) return;
+    tx.set(fs.doc("meta/event"), { value: { ...ev, announcement: ev.announcement.replaceAll("แพะพาเฮ", "แพะแบ๊ะๆ") }, updated_at: FieldValue.serverTimestamp() }, { merge: true });
+    logSystem(fs, tx, "event_edit", { fields: ["announcement"], migration: "2026-12-03-rename-baeh" });
+  },
+};
+
 const MIGRATIONS: Migration[] = [
   addMember("2026-12-03-add-fiw-v2", "ฟิว"),
   setEvent("2026-12-03-date-schedule", { dateText: DEFAULT_EVENT.dateText, schedule: DEFAULT_EVENT.schedule }),
   setCast("2026-12-03-new-cast"),
   setCast("2026-12-03-new-cast-3", ["แนน", "พัตเตอร์"]),
+  renameAnnouncement,
 ];
 
 async function migrate(fs: Firestore) {

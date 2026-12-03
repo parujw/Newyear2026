@@ -75,7 +75,7 @@ export default function Admin() {
   return (
     <div className="adm">
       <header className="adm__bar">
-        <div className="adm__brand"><Goat size={40} hat="crown" /><b>พ.แพะ พาเฮ 2027</b><span>ทีมจัดงาน</span></div>
+        <div className="adm__brand"><Goat size={40} hat="crown" /><b>ปีใหม่ พ. แพะ แบ๊ะๆ 2027</b><span>ทีมจัดงาน</span></div>
         <nav className="adm__tabs">
           {tabs.map(([k, l]) => <button key={k} type="button" className={tab === k ? "is-on" : ""} onClick={() => setTab(k)}>{l}</button>)}
         </nav>
@@ -109,7 +109,7 @@ function Login({ onIn }: { onIn: () => void }) {
     <div className="adm adm--login">
       <div className="acard login">
         <Goat size={110} outfit="suit" glasses="round" prop="laptop" />
-        <h1>ทีมจัดงาน พ.แพะ พาเฮ</h1>
+        <h1>ทีมจัดงาน ปีใหม่ พ. แพะ แบ๊ะๆ</h1>
         {badLink ? <p className="aerr">ลิงก์ผู้ดูแลนี้ใช้ไม่ได้ ลองคัดลอกใหม่อีกครั้ง</p> : null}
         <p>เปิด <b>ลิงก์ผู้ดูแล</b> เพื่อเข้าหน้านี้ ไม่ต้องใช้รหัสผ่าน</p>
         <ol className="login__steps">
@@ -243,7 +243,7 @@ function MemberEdit({ m, st, run, say, copy, origin, drawLocked }: {
   const [f, setF] = useState({ nickname: m.nickname, character: m.character, costume: m.costume, photo: m.photo, art: m.art });
   const path = "/api/admin/members/" + m.id;
   const link = origin + "/i/" + m.token;
-  const invite = `บัตรเชิญ พ.แพะ พาเฮ 2027 ของ ${m.nickname}\n${link}`;
+  const invite = `บัตรเชิญ ปีใหม่ พ. แพะ แบ๊ะๆ 2027 ของ ${m.nickname}\n${link}`;
   return (
     <div className="medit">
       <div className="agrid">

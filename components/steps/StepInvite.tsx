@@ -48,7 +48,6 @@ export function StepInvite({ c }: { c: Ctx }) {
         <p className="invite__congrats"><Sparkle size={18} /> ขอแสดงความยินดี! <Sparkle size={18} color="#ff5fa8" /></p>
         <p className="invite__body">ท่านได้รับบัตรเชิญเข้าร่วมงานปีใหม่ บขย.</p>
         <Logo compact />
-        <p className="invite__tag">พี่ให้ พี่ลุ้น พี่รวย!</p>
         <dl className="invite__facts">
           <div><dt>วันที่</dt><dd>{event.dateText}</dd></div>
           <div><dt>สถานที่</dt><dd>{event.venue}</dd></div>

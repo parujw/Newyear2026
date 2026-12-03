@@ -63,7 +63,6 @@ export function StepWho({ members, onIn, toast, resumeName }: {
 
       <div className="who__title">
         <Sparkle size={30} /><Logo /><Sparkle size={22} color="#ff5fa8" />
-        <p className="who__tag">พี่ให้ พี่ลุ้น พี่รวย!</p>
       </div>
 
       <form className="card who__form" onSubmit={submit}>

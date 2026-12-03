@@ -52,7 +52,7 @@ async function makeCard(me: PublicMember, r: PublicMember): Promise<Blob | null>
   g.restore();
   g.textAlign = "center";
   g.fillStyle = "#ffcf3f"; g.font = "700 64px Kanit, sans-serif";
-  g.fillText("พ.แพะ พาเฮ 2027", W / 2, 120);
+  g.fillText("ปีใหม่ พ. แพะ แบ๊ะๆ 2027", W / 2, 120, W - 80);
   g.fillStyle = "#ffffff"; g.font = "500 40px Kanit, sans-serif";
   g.fillText(fullName(me) + " ได้จับฉลากแลกของขวัญกับ", W / 2, 190, W - 80);
   // frame with bulbs
@@ -212,7 +212,7 @@ export function StepGame({ c }: { c: Ctx }) {
       const file = new File([blob], "pgoat-2027-result.png", { type: "image/png" });
       const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
       if (nav.canShare?.({ files: [file] })) {
-        await nav.share({ files: [file], title: "พ.แพะ พาเฮ 2027" }).catch(() => {});
+        await nav.share({ files: [file], title: "ปีใหม่ พ. แพะ แบ๊ะๆ 2027" }).catch(() => {});
       } else {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");

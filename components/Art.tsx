@@ -3,10 +3,11 @@ const INK = "#2b1240";
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <div className={"logo" + (compact ? " logo--compact" : "")} aria-label="พ.แพะ พาเฮ 2027">
+    <div className={"logo" + (compact ? " logo--compact" : "")} aria-label="ปีใหม่ พ. แพะ แบ๊ะๆ 2027">
       <span className="logo__p">พ.</span>
       <span className="logo__words">
-        <span className="logo__line1">แพะ พาเฮ</span>
+        <span className="logo__line0">ปีใหม่</span>
+        <span className="logo__line1">แพะ แบ๊ะๆ</span>
         <span className="logo__year">2027</span>
       </span>
     </div>

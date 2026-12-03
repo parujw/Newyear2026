@@ -26,7 +26,7 @@ export function StepFinale({ c }: { c: Ctx }) {
         </motion.h1>
         {custom ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={custom} alt="ภาพทีม พ.แพะ พาเฮ 2027" className="poster__img" />
+          <img src={custom} alt="ภาพทีม ปีใหม่ พ. แพะ แบ๊ะๆ 2027" className="poster__img" />
         ) : (
           <div className="poster__team">
             {team.map((m, i) => (
@@ -55,7 +55,6 @@ export function StepFinale({ c }: { c: Ctx }) {
         <ul className="poster__sched">
           {event.schedule.map((s, i) => <li key={i}><b>{s.time}</b><span>{s.title}</span></li>)}
         </ul>
-        <p className="poster__tag">พี่ให้ พี่ลุ้น พี่รวย!</p>
       </div>
       <div className="finale__btns">
         <BigButton variant="ghost" onClick={() => c.go(3)}>ดูรายละเอียดงาน</BigButton>

@@ -93,7 +93,7 @@ export type EventSettings = {
 export const DEFAULT_EVENT: EventSettings = {
   dateText: "14 ธันวาคม 2569",
   venue: "Coming Soon",
-  announcement: "ปีนี้แพะพาเฮ! แต่งตัวธีม พ. มาให้สุด เตรียมของขวัญ พ. ไว้แลก แล้วมาลุ้นรางวัลด้วยกัน",
+  announcement: "ปีนี้แพะแบ๊ะๆ! แต่งตัวธีม พ. มาให้สุด เตรียมของขวัญ พ. ไว้แลก แล้วมาลุ้นรางวัลด้วยกัน",
   schedule: [
     { time: "14.00 น.", title: "ออกเดินทาง", scene: "travel" },
     { time: "15.00 น.", title: "ไหว้พระร่วมกัน", scene: "temple" },

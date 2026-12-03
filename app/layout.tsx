@@ -7,11 +7,11 @@ const site = process.env.NEXT_PUBLIC_SITE_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(site),
-  title: "พ.แพะ พาเฮ 2027 · ปาร์ตี้ปีใหม่ บขย.",
+  title: "ปีใหม่ พ. แพะ แบ๊ะๆ 2027 · ปาร์ตี้ปีใหม่ บขย.",
   description: "บัตรเชิญงานปีใหม่ บขย. ตอบรับเข้าร่วมงาน ดูกำหนดการ และจับฉลากแลกของขวัญธีม พ.",
   openGraph: {
-    title: "พ.แพะ พาเฮ 2027",
-    description: "พี่ให้ พี่ลุ้น พี่รวย! เปิดบัตรเชิญของคุณแล้วมาลุ้นจับฉลากแลกของขวัญ พ.",
+    title: "ปีใหม่ พ. แพะ แบ๊ะๆ 2027",
+    description: "เปิดบัตรเชิญของคุณ แล้วมาลุ้นจับฉลากแลกของขวัญ พ.",
     images: [{ url: "/art/og.jpg", width: 1200, height: 630 }],
     type: "website",
     locale: "th_TH",
