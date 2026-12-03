@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
+// The address people share in LINE. NEXT_PUBLIC_SITE_URL overrides it (e.g. a custom domain).
 const site = process.env.NEXT_PUBLIC_SITE_URL
-  || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? "https://" + process.env.VERCEL_PROJECT_PRODUCTION_URL : "http://localhost:3000");
+  || (process.env.VERCEL ? "https://newyearptt2026.vercel.app" : "http://localhost:3000");
 
 export const metadata: Metadata = {
   metadataBase: new URL(site),
