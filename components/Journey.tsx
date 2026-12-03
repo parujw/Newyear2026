@@ -32,6 +32,8 @@ export type Ctx = {
   go: (s: Step) => void;
   act: (type: "open" | "rsvp" | "draw", value?: string) => Promise<boolean>;
   refresh: () => Promise<void>;
+  patch: (fn: (m: Me) => Me) => void; // optimistic local update, the server answer replaces it
+
   toast: (m: string) => void;
   celebrate: (o?: { fireworks?: boolean; ms?: number }) => void;
   logout: () => Promise<void>;
@@ -111,9 +113,16 @@ export default function Journey() {
     setMe(null); setStep(1);
   }, []);
 
+  const patch = useCallback((fn: (m: Me) => Me) => setMe(m => (m ? fn(m) : m)), []);
+
+  // Load every portrait once up front so the draw spin never shows blank faces.
+  useEffect(() => {
+    members?.forEach(m => { const src = m.art || m.photo; if (src) { const im = new Image(); im.src = src; } });
+  }, [members]);
+
   const celebrate = useCallback((o?: { fireworks?: boolean; ms?: number }) => confetti.current?.burst(o), []);
 
-  const ctx: Ctx | null = me && members ? { me, members, go, act, refresh, toast, celebrate, logout } : null;
+  const ctx: Ctx | null = me && members ? { me, members, go, act, refresh, patch, toast, celebrate, logout } : null;
 
   return (
     <div className="app">

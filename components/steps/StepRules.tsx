@@ -13,12 +13,19 @@ export function StepRules({ c }: { c: Ctx }) {
   const money = event.minGift.toLocaleString("th-TH");
 
   async function choose(v: "in" | "out") {
+    if (v === "in") {
+      // Go to the stage straight away; the answer is saved in the background.
+      sfx.bleat(1.1); sfx.fanfare(); c.celebrate({ ms: 1500 }); c.toast("ไปจับฉลากกันเลย!");
+      c.patch(m => ({ ...m, inDraw: true, canReveal: m.drawn || m.phase === "open", member: { ...m.member, drawOpt: "in" } }));
+      c.go(7);
+      if (!(await c.act("draw", "in"))) { await c.refresh(); c.go(5); }
+      return;
+    }
     setBusy(v);
     const ok = await c.act("draw", v);
     setBusy(null);
     if (!ok) return;
-    if (v === "in") { sfx.bleat(1.1); sfx.fanfare(); c.celebrate({ ms: 1500 }); c.toast("ไปจับฉลากกันเลย!"); c.go(7); }
-    else c.toast("บันทึกแล้ว ไม่ร่วมแลกของขวัญรอบนี้");
+    c.toast("บันทึกแล้ว ไม่ร่วมแลกของขวัญรอบนี้");
   }
 
   return (

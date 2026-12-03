@@ -10,18 +10,21 @@ import { BigButton, LiveGoat, Marquee, StepHeader } from "../ui";
 // ready → spinning (faces) → curtain (answer hidden, member taps) → opening (curtain parts) → result
 type Mode = "ready" | "spinning" | "curtain" | "opening" | "result";
 
-// Frame schedule for the slot: fast at first, braking hard at the end (cubic ease-out).
-// The faces are random and do NOT end on the receiver: the answer stays behind the curtain.
-function buildSpin(pool: PublicMember[], steps: number): { seq: PublicMember[]; delays: number[] } {
+// Random faces for the slot, never the same face twice in a row. They do NOT end on the
+// receiver: the answer stays behind the curtain.
+function faces(pool: PublicMember[], n: number, after?: string): PublicMember[] {
   const seq: PublicMember[] = [];
-  for (let i = 0; i < steps && pool.length; i++) {
+  let last = after;
+  for (let i = 0; i < n && pool.length; i++) {
     let pick = pool[Math.floor(Math.random() * pool.length)];
-    if (pool.length > 1) while (pick.id === seq[seq.length - 1]?.id) pick = pool[Math.floor(Math.random() * pool.length)];
-    seq.push(pick);
+    if (pool.length > 1) while (pick.id === last) pick = pool[Math.floor(Math.random() * pool.length)];
+    seq.push(pick); last = pick.id;
   }
-  const delays = seq.map((_, i) => 45 + 480 * Math.pow(i / Math.max(1, steps - 1), 3));
-  return { seq, delays };
+  return seq;
 }
+
+const FAST = 65;          // ms per face while spinning at full speed
+const MIN_FAST = 600;     // spin at least this long before braking, even if the server is quick
 
 function loadImg(src: string): Promise<HTMLImageElement | null> {
   return new Promise(res => {
@@ -130,35 +133,43 @@ export function StepGame({ c }: { c: Ctx }) {
     timers.current.push(setTimeout(() => land(data), reduce ? 500 : 1100));
   }, [data, land, reduce]);
 
-  // The slot always spins, also with "Reduce Motion" on (then shorter); only the shaking is dropped.
-  const spin = useCallback((r: Reveal) => {
-    clear();
-    setMode("spinning");
-    const pool = r.roster.filter(p => p.id !== me.member.id);
-    const { seq, delays } = buildSpin(pool, reduce ? 18 : 40);
-    let t = 0;
-    seq.forEach((p, i) => {
-      t += delays[i];
-      timers.current.push(setTimeout(() => { setShown(p); sfx.tick(i); }, t));
-    });
-    timers.current.push(setTimeout(dropCurtain, t + 350));
-    sfx.drumroll(t / 1000);
-  }, [dropCurtain, me.member.id, reduce]);
+  // One continuous spin: full speed from the moment the button is pressed (while the server
+  // draws), then it brakes once and the curtain drops. About 2.5 s in total.
+  const lastFace = useRef<string | undefined>(undefined);
+  const show = useCallback((p: PublicMember, i: number) => { lastFace.current = p.id; setShown(p); sfx.tick(i); }, []);
+  const pool = useCallback((list: PublicMember[]) => list.filter(p => p.id !== me.member.id), [me.member.id]);
 
-  // Spins at full speed while the server draws, so the stage moves the moment the button is pressed.
-  const preSpin = useCallback(() => {
+  const runFast = useCallback((list: PublicMember[]) => {
     clear();
     setMode("spinning");
-    const pool = c.members.filter(p => p.id !== me.member.id);
-    if (!pool.length) return;
+    const p = pool(list);
+    if (!p.length) return;
     let i = 0;
     const step = () => {
-      setShown(pool[Math.floor(Math.random() * pool.length)]);
-      sfx.tick(i++);
-      timers.current.push(setTimeout(step, 60));
+      show(faces(p, 1, lastFace.current)[0], i++);
+      timers.current.push(setTimeout(step, FAST));
     };
     step();
-  }, [c.members, me.member.id]);
+  }, [pool, show]);
+
+  const brake = useCallback((r: Reveal) => {
+    clear();
+    setMode("spinning");
+    const n = reduce ? 6 : 9;
+    const seq = faces(pool(r.roster), n, lastFace.current);
+    let t = 0;
+    seq.forEach((p, i) => {
+      t += FAST + 300 * Math.pow((i + 1) / n, 2.4);
+      timers.current.push(setTimeout(() => show(p, i), t));
+    });
+    timers.current.push(setTimeout(dropCurtain, t + 250));
+  }, [dropCurtain, pool, reduce, show]);
+
+  // "ดูแอนิเมชันอีกครั้ง": a short fast run, then the same brake.
+  const spin = useCallback((r: Reveal) => {
+    runFast(r.roster);
+    timers.current.push(setTimeout(() => brake(r), MIN_FAST));
+  }, [brake, runFast]);
 
   // Returning after a refresh: show the same, already locked result straight away.
   // Runs once on mount only, so it never cuts into a spin started on this screen.
@@ -175,11 +186,13 @@ export function StepGame({ c }: { c: Ctx }) {
 
   async function start() {
     setBusy(true);
-    preSpin();
+    const t0 = Date.now();
+    runFast(c.members);
     try {
       const r = await api<Reveal>("/api/me/reveal", { json: {} });
       setData(r);
-      spin(r);
+      const wait = Math.max(0, MIN_FAST - (Date.now() - t0));
+      timers.current.push(setTimeout(() => brake(r), wait));
       void c.refresh();
     } catch (e) {
       clear(); setShown(null); setMode("ready");
