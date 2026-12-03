@@ -7,21 +7,19 @@ import type { Ctx } from "../Journey";
 import { sfx } from "../sound";
 import { BigButton, LiveGoat, Marquee, StepHeader } from "../ui";
 
-type Mode = "ready" | "spinning" | "result";
+// ready → spinning (faces) → curtain (answer hidden, member taps) → opening (curtain parts) → result
+type Mode = "ready" | "spinning" | "curtain" | "opening" | "result";
 
 // Frame schedule for the slot: fast at first, braking hard at the end (cubic ease-out).
-function buildSpin(pool: PublicMember[], receiver: PublicMember, steps: number): { seq: PublicMember[]; delays: number[] } {
+// The faces are random and do NOT end on the receiver: the answer stays behind the curtain.
+function buildSpin(pool: PublicMember[], steps: number): { seq: PublicMember[]; delays: number[] } {
   const seq: PublicMember[] = [];
-  const src = pool.length ? pool : [receiver];
-  for (let i = 0; i < steps - 1; i++) {
-    let pick = src[Math.floor(Math.random() * src.length)];
-    if (src.length > 2) {
-      while (pick.id === seq[seq.length - 1]?.id || (i === steps - 2 && pick.id === receiver.id)) pick = src[Math.floor(Math.random() * src.length)];
-    }
+  for (let i = 0; i < steps && pool.length; i++) {
+    let pick = pool[Math.floor(Math.random() * pool.length)];
+    if (pool.length > 1) while (pick.id === seq[seq.length - 1]?.id) pick = pool[Math.floor(Math.random() * pool.length)];
     seq.push(pick);
   }
-  seq.push(receiver);
-  const delays = seq.map((_, i) => 45 + 520 * Math.pow(i / (steps - 1), 3));
+  const delays = seq.map((_, i) => 45 + 480 * Math.pow(i / Math.max(1, steps - 1), 3));
   return { seq, delays };
 }
 
@@ -113,21 +111,39 @@ export function StepGame({ c }: { c: Ctx }) {
     celebrate({ fireworks: true, ms: 4000 });
   }, [celebrate]);
 
+  // Curtain down: the answer is hidden and a drumroll keeps going until the member opens it.
+  const dropCurtain = useCallback(() => {
+    clear();
+    setMode("curtain");
+    sfx.whoosh();
+    const roll = () => { sfx.drumroll(1.2); timers.current.push(setTimeout(roll, 1200)); };
+    roll();
+  }, []);
+
+  // The member pulls the curtain: it parts over the receiver's face, then the name and fireworks.
+  const openCurtain = useCallback(() => {
+    if (!data) return;
+    clear();
+    setShown(data.receiver);
+    setMode("opening");
+    sfx.whoosh(); sfx.bleat(0.9);
+    timers.current.push(setTimeout(() => land(data), reduce ? 500 : 1100));
+  }, [data, land, reduce]);
+
   // The slot always spins, also with "Reduce Motion" on (then shorter); only the shaking is dropped.
   const spin = useCallback((r: Reveal) => {
     clear();
     setMode("spinning");
     const pool = r.roster.filter(p => p.id !== me.member.id);
-    const { seq, delays } = buildSpin(pool, r.receiver, reduce ? 20 : 46);
+    const { seq, delays } = buildSpin(pool, reduce ? 18 : 40);
     let t = 0;
     seq.forEach((p, i) => {
       t += delays[i];
       timers.current.push(setTimeout(() => { setShown(p); sfx.tick(i); }, t));
     });
-    timers.current.push(setTimeout(() => land(r), t + 450));
+    timers.current.push(setTimeout(dropCurtain, t + 350));
     sfx.drumroll(t / 1000);
-    sfx.bleat(0.9);
-  }, [land, me.member.id, reduce]);
+  }, [dropCurtain, me.member.id, reduce]);
 
   // Spins at full speed while the server draws, so the stage moves the moment the button is pressed.
   const preSpin = useCallback(() => {
@@ -215,7 +231,7 @@ export function StepGame({ c }: { c: Ctx }) {
       <div className="game__stage">
         <div className="wheel" style={{ ["--n" as string]: roster.length }}>
           {roster.map((p, i) => (
-            <div key={p.id} className={"wheel__seat" + (i === ringIdx && mode !== "ready" ? " is-hot" : "") + (p.id === me.member.id ? " is-me" : "")} style={{ ["--i" as string]: i }}>
+            <div key={p.id} className={"wheel__seat" + (i === ringIdx && (mode === "spinning" || mode === "result") ? " is-hot" : "") + (p.id === me.member.id ? " is-me" : "")} style={{ ["--i" as string]: i }}>
               <Portrait art={p.art} photo={p.photo} alt="" />
             </div>
           ))}
@@ -231,9 +247,18 @@ export function StepGame({ c }: { c: Ctx }) {
             ) : shown ? (
               <Portrait art={shown.art} photo={shown.photo} alt={mode === "result" ? fullName(shown) : ""} className="portrait--slot" />
             ) : null}
+            {mode === "curtain" || mode === "opening" ? (
+              <button type="button" className={"curtain" + (mode === "opening" ? " is-open" : "")} onClick={openCurtain} disabled={mode === "opening"} aria-label="เปิดม่าน">
+                <i /><i /><span className="curtain__q">?</span>
+              </button>
+            ) : null}
           </div>
           <div className="slot__name" aria-live="polite">
-            {mode === "ready" ? "ผู้รับของขวัญของคุณคือ…" : shown ? fullName(shown) : ""}
+            {mode === "ready" ? "ผู้รับของขวัญของคุณคือ…"
+              : mode === "spinning" ? "กำลังสุ่ม…"
+              : mode === "curtain" ? "อยู่หลังม่านนี้…"
+              : mode === "opening" ? "ตื่นเต้น…"
+              : shown ? fullName(shown) : ""}
           </div>
         </div>
       </div>
@@ -254,6 +279,11 @@ export function StepGame({ c }: { c: Ctx }) {
                 <BigButton variant="ghost" onClick={() => void c.refresh()}>เช็กอีกครั้ง</BigButton>
               </>
             )}
+          </motion.div>
+        ) : mode === "curtain" ? (
+          <motion.div key="curtain" className="game__cta" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+            <BigButton variant="pink" onClick={openCurtain}>เปิดม่าน!</BigButton>
+            <p className="note">ผู้รับของขวัญของคุณอยู่หลังม่านนี้ พร้อมแล้วกดเปิดเลย</p>
           </motion.div>
         ) : mode === "result" && data ? (
           <motion.div key="res" className="result card" initial={{ y: 40, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 140 }}>
