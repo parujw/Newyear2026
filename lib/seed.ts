@@ -38,7 +38,7 @@ export const LIBRARY: LibraryItem[] = [
   { id: "v11", photo: "/art/photos/p11.jpg", character: "/art/characters/v2/c11.jpg", costume: "พิลาทิส" },
   { id: "v13", photo: "/art/photos/p13.jpg", character: "/art/characters/v2/c13.jpg", costume: "พาวเวอร์พัฟเกิร์ล (ฟ้า)" },
   { id: "v04", photo: "/art/photos/p04.jpg", character: "/art/characters/v2/c04.jpg", costume: "เพนกวิน" },
-  { id: "v05", photo: "/art/photos/p05.jpg", character: "/art/characters/v2/c05.jpg", costume: "พริตตี้" },
+  { id: "v05", photo: "/art/photos/p05.jpg", character: "/art/characters/v2/c05.jpg", costume: "พริตตี้มอเตอร์โชว์" },
   { id: "v09", photo: "/art/photos/p09.jpg", character: "/art/characters/v2/c09.jpg", costume: "นักร้องเพื่อชีวิต (พงษ์สิทธิ์)" },
   { id: "v01", photo: "/art/photos/p01.jpg", character: "/art/characters/v2/c01.jpg", costume: "พาวเวอร์พัฟเกิร์ล (เขียว)" },
   { id: "v15", photo: "/art/photos/p15.jpg", character: "/art/characters/v2/c15.jpg", costume: "พญานาค" },

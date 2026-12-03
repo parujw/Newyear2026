@@ -12,13 +12,13 @@ Each new portrait is `public/art/characters/v2/cNN.jpg`, made in Canva from real
 | m04 | ทวน | พ. โพไซดอนทวน | v2/c06 | p06 | Poseidon: toga, gold crown, trident | MAHcq8n4MK4 | DAHcq5ne6zo |
 | m05 | ไต้ฝุ่น | พ. แพะไต้ฝุ่น | v2/c07 | p07 | fluffy white goat suit with horns, bell collar | MAHcq2D28ys | DAHcqyAJfAY |
 | m06 | พฤกษ์ | พ. พยากรณ์อากาศพฤกษ์ | v2/c12 | p12 | TV weather presenter: suit, pointer, umbrella, sun/cloud props | MAHcq9jSn3k | DAHcq_M5QiI |
-| m07 | ปลา | พ. พจมานปลา | v2/c08 | p08 | 1950s Thai lady: pink silk blouse and pha sin, bun with jasmine | MAHcq3Y6Fd8 | DAHcqxM_vbA |
+| m07 | ปลา | พ. พจมานปลา | v2/c08 | p08 | พจมาน สว่างวงศ์: two long braids, white round-collar blouse, dark skirt (redone 3 Dec) | MAHcq-x99SI | DAHcq8PR16U |
 | m08 | ตัง | พ. พิพากษาตัง | v2/c02 | p02 | judge: black robe, gavel | MAHcq5q6vVA | DAHcq2MnXkY |
 | m09 | เมษ์ | พ. พาวเวอร์พัฟเกิร์ลเมษ์ | v2/c14 | p14 | pink superhero-girl dress, black belt, red bow | MAHcqzME7eo | DAHcq7DYnd0 |
-| m10 | แนน | พ. พิลาทิสแนน | v2/c11 | p11 | pilates activewear, pilates ring | MAHcqzhkchc | DAHcq_wEKYk |
+| m10 | แนน | พ. พิลาทิสแนน | v2/c11 | p11 | pilates: long-sleeve zip jacket (covered), pilates ring (redone 3 Dec) | MAHcq_wPn_U | DAHcq6t035M |
 | m11 | อุ่น | พ. พาวเวอร์พัฟเกิร์ลอุ่น | v2/c13 | p13 | blue superhero-girl dress, black belt, pigtails | MAHcq8pDwco | DAHcq4aGTCY |
 | m12 | อลัน | พ. เพนกวินอลัน | v2/c04 | p04 | penguin onesie, orange bow tie | MAHcq_2rlSo | DAHcq7QE-Po |
-| m13 | วัลย์ | พ. พริตตี้วัลย์ | v2/c05 | p05 | event presenter: sparkly dress, sash, microphone | MAHcq1D5XRs | DAHcqwnMFUs |
+| m13 | วัลย์ | พ. พริตตี้วัลย์ | v2/c05 | p05 | motor-show presenter: red-white racing outfit beside a sports car (redone 3 Dec) | MAHcq-dR5Kw | DAHcq8WZtWg |
 | m14 | ปั้น | พ. พงษ์สิทธิ์ คำภีร์ ปั้น | v2/c09 | p09 | folk-rock singer style: denim shirt, red bandana, acoustic guitar (own face, not the celebrity's) | MAHcq4F6caA | DAHcq1U_Ccc |
 | m15 | พัตเตอร์ | พ. พาวเวอร์พัฟเกิร์ลพัตเตอร์ | v2/c01 | p01 | green superhero-girl dress, black belt | MAHcqwNPGaA | DAHcq4JF-G0 |
 | m16 | อ้อน | พ. พญานาคอ้อน | v2/c15 | p15 | golden naga armour and crown | MAHcqwbVHm8 | DAHcqyyzA7U |
