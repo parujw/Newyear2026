@@ -163,14 +163,14 @@ function setEvent(id: string, patch: Partial<EventSettings>): Migration {
   };
 }
 
-// Give every member (matched by nickname) the character name and portrait in SEED_MEMBERS.
-// Members added in /admin that are not in SEED_MEMBERS are left alone.
-function setCast(id: string): Migration {
+// Give members (matched by nickname) the character name and portrait in SEED_MEMBERS: all of
+// them, or only the nicknames listed. Members added in /admin that are not in SEED_MEMBERS are left alone.
+function setCast(id: string, only?: string[]): Migration {
   return {
     id,
     run: async (fs, tx) => {
       const all = await listMembers(fs, tx);
-      for (const s of SEED_MEMBERS) {
+      for (const s of SEED_MEMBERS.filter(m => !only || only.includes(m.nickname))) {
         const cur = all.find(m => m.nickname === s.nickname);
         if (!cur || (cur.character_name === s.character && cur.character_url === s.art)) continue;
         tx.update(fs.doc("members/" + cur.id), { character_name: s.character, character_url: s.art });
@@ -187,6 +187,7 @@ const MIGRATIONS: Migration[] = [
   addMember("2026-12-03-add-fiw-v2", "ฟิว"),
   setEvent("2026-12-03-date-schedule", { dateText: DEFAULT_EVENT.dateText, schedule: DEFAULT_EVENT.schedule }),
   setCast("2026-12-03-new-cast"),
+  setCast("2026-12-03-new-cast-3", ["แนน", "พัตเตอร์"]),
 ];
 
 async function migrate(fs: Firestore) {

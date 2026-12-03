@@ -15,15 +15,17 @@ Each new portrait is `public/art/characters/v2/cNN.jpg`, made in Canva from real
 | m07 | ปลา | พ. พจมานปลา | v2/c08 | p08 | พจมาน สว่างวงศ์: two long braids, white round-collar blouse, dark skirt (redone 3 Dec) | MAHcq-x99SI | DAHcq8PR16U |
 | m08 | ตัง | พ. พิพากษาตัง | v2/c02 | p02 | judge: black robe, gavel | MAHcq5q6vVA | DAHcq2MnXkY |
 | m09 | เมษ์ | พ. พาวเวอร์พัฟเกิร์ลเมษ์ | v2/c14 | p14 | pink superhero-girl dress, black belt, red bow | MAHcqzME7eo | DAHcq7DYnd0 |
-| m10 | แนน | พ. พิลาทิสแนน | v2/c11 | p11 | pilates: long-sleeve zip jacket (covered), pilates ring (redone 3 Dec) | MAHcq_wPn_U | DAHcq6t035M |
+| m10 | แนน | พ. แพทย์แนน (was พิลาทิส) | v3/c11 | p11 | pilates: long-sleeve zip jacket (covered), pilates ring (redone 3 Dec) | MAHcq_wPn_U | DAHcq6t035M |
 | m11 | อุ่น | พ. พาวเวอร์พัฟเกิร์ลอุ่น | v2/c13 | p13 | blue superhero-girl dress, black belt, pigtails | MAHcq8pDwco | DAHcq4aGTCY |
 | m12 | อลัน | พ. เพนกวินอลัน | v2/c04 | p04 | penguin onesie, orange bow tie | MAHcq_2rlSo | DAHcq7QE-Po |
 | m13 | วัลย์ | พ. พริตตี้วัลย์ | v2/c05 | p05 | motor-show presenter: red-white racing outfit beside a sports car (redone 3 Dec) | MAHcq-dR5Kw | DAHcq8WZtWg |
 | m14 | ปั้น | พ. พงษ์สิทธิ์ คำภีร์ ปั้น | v2/c09 | p09 | folk-rock singer style: denim shirt, red bandana, acoustic guitar (own face, not the celebrity's) | MAHcq4F6caA | DAHcq1U_Ccc |
-| m15 | พัตเตอร์ | พ. พาวเวอร์พัฟเกิร์ลพัตเตอร์ | v2/c01 | p01 | green superhero-girl dress, black belt | MAHcqwNPGaA | DAHcq4JF-G0 |
+| m15 | พัตเตอร์ | พ. พม่าพัตเตอร์ (was พาวเวอร์พัฟเกิร์ล) | v3/c01 | p01 | green superhero-girl dress, black belt | MAHcqwNPGaA | DAHcq4JF-G0 |
 | m16 | อ้อน | พ. พญานาคอ้อน | v2/c15 | p15 | golden naga armour and crown | MAHcqwbVHm8 | DAHcqyyzA7U |
 | m17 | ฟ้า | พ. พะยูนฟ้า | v2/c18 | p18 | grey dugong onesie with sea-grass | MAHcq9_wexA | DAHcq7Czz4Y |
 | m18 | ฟิว | พ. พระเอกลิเกฟิว | v2/c19 | p19 | likay hero: sequinned jacket, jeweled headdress with plume | MAHcq3Na-3E | DAHcq1vj8og |
+
+**Third set (3 Dec 2026):** แนน → แพทย์ (doctor, `v3/c11.jpg`, Canva image MAHcq4Gb5tE) and พัตเตอร์ → พม่า (Burmese outfit with thanaka, `v3/c01.jpg`, Canva image MAHcqwQHUKI), both made from clearer face photos kept in `art-sources/` (p11-face, Canva MAHcq975Dyo; p01-face, Canva MAHcqxcpPAQ); exported from design DAHcrNNies4, pages 4 and 3. Applied to the live database by the `2026-12-03-new-cast-3` migration. The v2 rows above for them are kept for reference.
 
 Names are shown as “พ. ” + character + nickname. When the character has a space in it, a space is added before the nickname (พ. พงษ์สิทธิ์ คำภีร์ ปั้น).
 

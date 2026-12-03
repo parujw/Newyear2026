@@ -44,6 +44,9 @@ export const LIBRARY: LibraryItem[] = [
   { id: "v15", photo: "/art/photos/p15.jpg", character: "/art/characters/v2/c15.jpg", costume: "พญานาค" },
   { id: "v18", photo: "/art/photos/p18.jpg", character: "/art/characters/v2/c18.jpg", costume: "พะยูน" },
   { id: "v19", photo: "/art/photos/p19.jpg", character: "/art/characters/v2/c19.jpg", costume: "พระเอกลิเก" },
+  // Third set (3 Dec 2026), made from clearer face photos in art-sources/. Files in /art/characters/v3/.
+  { id: "w11", photo: "/art/photos/p11.jpg", character: "/art/characters/v3/c11.jpg", costume: "แพทย์" },
+  { id: "w01", photo: "/art/photos/p01.jpg", character: "/art/characters/v3/c01.jpg", costume: "พม่า โป๊ะทานาคา" },
 ];
 
 // Who wears which costume portrait, and their character names (second set, 3 Dec 2026).
@@ -60,12 +63,12 @@ export const SEED_MEMBERS: { nickname: string; character: string; art: string | 
   { nickname: "ปลา", character: "พจมาน", art: "/art/characters/v2/c08.jpg" },
   { nickname: "ตัง", character: "พิพากษา", art: "/art/characters/v2/c02.jpg" },
   { nickname: "เมษ์", character: "พาวเวอร์พัฟเกิร์ล", art: "/art/characters/v2/c14.jpg" },
-  { nickname: "แนน", character: "พิลาทิส", art: "/art/characters/v2/c11.jpg" },
+  { nickname: "แนน", character: "แพทย์", art: "/art/characters/v3/c11.jpg" },
   { nickname: "อุ่น", character: "พาวเวอร์พัฟเกิร์ล", art: "/art/characters/v2/c13.jpg" },
   { nickname: "อลัน", character: "เพนกวิน", art: "/art/characters/v2/c04.jpg" },
   { nickname: "วัลย์", character: "พริตตี้", art: "/art/characters/v2/c05.jpg" },
   { nickname: "ปั้น", character: "พงษ์สิทธิ์ คำภีร์", art: "/art/characters/v2/c09.jpg" },
-  { nickname: "พัตเตอร์", character: "พาวเวอร์พัฟเกิร์ล", art: "/art/characters/v2/c01.jpg" },
+  { nickname: "พัตเตอร์", character: "พม่า", art: "/art/characters/v3/c01.jpg" },
   { nickname: "อ้อน", character: "พญานาค", art: "/art/characters/v2/c15.jpg" },
   { nickname: "ฟ้า", character: "พะยูน", art: "/art/characters/v2/c18.jpg" },
   { nickname: "ฟิว", character: "พระเอกลิเก", art: "/art/characters/v2/c19.jpg" },
