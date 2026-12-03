@@ -1,7 +1,7 @@
 "use client";
 import { motion, useReducedMotion } from "framer-motion";
 import { useMemo, useState } from "react";
-import { api, type Me, type PublicMember } from "../api";
+import { api, fullName, type Me, type PublicMember } from "../api";
 import { Envelope, Logo, Portrait, Sparkle } from "../Art";
 import { Goat } from "../Goat";
 import { sfx } from "../sound";
@@ -86,7 +86,7 @@ export function StepWho({ members, onIn, toast, resumeName }: {
             <Envelope open>
               <div className="opening__letter">
                 <span>บัตรเชิญของ</span>
-                <b>พ. {opening.member.character}</b>
+                <b>{fullName(opening.member)}</b>
               </div>
             </Envelope>
           </motion.div>

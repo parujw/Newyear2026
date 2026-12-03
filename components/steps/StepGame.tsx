@@ -53,7 +53,7 @@ async function makeCard(me: PublicMember, r: PublicMember): Promise<Blob | null>
   g.fillStyle = "#ffcf3f"; g.font = "700 64px Kanit, sans-serif";
   g.fillText("พ.แพะ พาเฮ 2027", W / 2, 120);
   g.fillStyle = "#ffffff"; g.font = "500 40px Kanit, sans-serif";
-  g.fillText("พ. " + me.character + " ได้จับฉลากแลกของขวัญกับ", W / 2, 190);
+  g.fillText(fullName(me) + " ได้จับฉลากแลกของขวัญกับ", W / 2, 190, W - 80);
   // frame with bulbs
   const fx = 190, fy = 240, fw = 700, fh = 820;
   g.fillStyle = "#ffcf3f"; roundRect(g, fx - 26, fy - 26, fw + 52, fh + 52, 48); g.fill();
@@ -242,7 +242,7 @@ export function StepGame({ c }: { c: Ctx }) {
         ) : mode === "result" && data ? (
           <motion.div key="res" className="result card" initial={{ y: 40, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 140 }}>
             <p className="result__kicker"><Sparkle size={20} /> ยินดีด้วย! <Sparkle size={20} color="#ff5fa8" /></p>
-            <h2 className="result__name">{fullName(data.receiver)}</h2>
+            <h2 className={"result__name" + (fullName(data.receiver).length > 16 ? " is-long" : "")}>{fullName(data.receiver)}</h2>
             <p className="result__body">คือผู้รับของขวัญ พ. ของคุณ ห้ามบอกใครจนถึงวันงานนะ</p>
             <div className="result__btns">
               <BigButton busy={saving} onClick={save}>บันทึกภาพผลลัพธ์</BigButton>

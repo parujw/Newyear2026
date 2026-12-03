@@ -250,7 +250,7 @@ img { max-width: 100%; display: block; }
 .invite__goats--l { left: -8px; }
 .invite__goats--r { right: -8px; }
 .invite__card { display: grid; gap: 12px; justify-items: center; }
-.invite__name { font-size: clamp(32px, 10vw, 46px); font-weight: 900; color: var(--hot); text-shadow: 2px 2px 0 var(--gold); }
+.invite__name { overflow-wrap: anywhere; font-size: clamp(32px, 10vw, 46px); font-weight: 900; color: var(--hot); text-shadow: 2px 2px 0 var(--gold); }
 .invite__congrats { display: flex; align-items: center; gap: 6px; margin: 0; font-family: var(--display); font-weight: 700; font-size: 20px; color: var(--purple); }
 .invite__body { margin: 0; font-size: 18px; }
 .invite__card .logo__line1 { color: var(--purple); -webkit-text-stroke: 0; text-shadow: 2px 2px 0 var(--gold); }
@@ -359,7 +359,7 @@ img { max-width: 100%; display: block; }
 .game__cta { display: grid; gap: 10px; }
 .result { display: grid; gap: 10px; text-align: center; background: var(--cream); color: var(--ink); border: 4px solid var(--gold); }
 .result__kicker { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 0; font-family: var(--display); font-weight: 800; color: var(--purple); font-size: 20px; }
-.result__name { font-size: clamp(32px, 10vw, 48px); font-weight: 900; color: var(--hot); text-shadow: 2px 2px 0 var(--gold); }
+.result__name { overflow-wrap: anywhere; font-size: clamp(32px, 10vw, 48px); font-weight: 900; color: var(--hot); text-shadow: 2px 2px 0 var(--gold); }
 .result__body { margin: 0; }
 .result__btns { display: grid; gap: 10px; margin-top: 6px; }
 .result .bigbtn--ghost { color: var(--purple); border-color: var(--purple); background: transparent; }
@@ -478,3 +478,6 @@ img { max-width: 100%; display: block; }
 .login > svg, .login h1 { justify-self: center; }
 .login__steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 .login__pw { display: grid; gap: 10px; border-top: 1px solid #eee6f7; padding-top: 12px; }
+
+.invite__name.is-long, .result__name.is-long { font-size: clamp(24px, 7vw, 34px); line-height: 1.25; }
+.slot__name, .opening__letter b { overflow-wrap: anywhere; }

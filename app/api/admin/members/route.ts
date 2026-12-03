@@ -7,7 +7,7 @@ export const POST = route(async (req: Request) => {
   const b = await body(req);
   const nickname = str(b.nickname, 40);
   if (!nickname) throw new HttpError(400, "ใส่ชื่อเล่นก่อน");
-  const character = str(b.character, 60) || "พ." + nickname;
+  const character = str(b.character, 60) || "พ่อ";
   const fs = await db();
   const id = await fs.runTransaction(async tx => {
     const all = await listMembers(fs, tx);

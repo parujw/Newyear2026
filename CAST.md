@@ -7,26 +7,26 @@ Each costume portrait `cNN` was made in Canva from real photo `pNN` (same number
 | Member | Nickname | Character | Portrait | Made from photo | Costume |
 |---|---|---|---|---|---|
 | m01 | เก๋ | พ. พ่อเก๋ | c17 | p17 | goat rancher (พ่อค้าแพะ) |
-| m02 | เติ้ล | พ. พลังเติ้ล | c16 | p16 | delivery courier (พนักงานส่งพัสดุ) |
-| m03 | แตง | พ. พริกแตง | c10 | p10 | flight attendant (พนักงานต้อนรับบนเครื่องบิน) |
-| m04 | ทวน | พ. พ่อมดทวน | c06 | p06 | likay hero (พระเอกลิเก) |
-| m05 | ไต้ฝุ่น | พ. พายุไต้ฝุ่น | c07 | p07 | firefighter (พนักงานดับเพลิง) |
-| m06 | พฤกษ์ | พ. พรานพฤกษ์ | c12 | p12 | golden naga (พญานาค) |
-| m07 | ปลา | พ. พญาปลา | c08 | p08 | flower fairy (พรรณไม้) |
-| m08 | ตัง | พ. พ่อเลี้ยงตัง | c02 | p02 | game-show host (พิธีกรเกมโชว์) |
-| m09 | เมษ์ | พ. พิธีกรเมษ์ | c14 | p14 | chili pepper (พริก) |
-| m10 | แนน | พ. พยาบาลแนน | c11 | p11 | safari explorer (พรานป่า) |
-| m11 | อุ่น | พ. พายอุ่น | c13 | p13 | pizza mascot (พิซซ่า) |
-| m12 | อลัน | พ. พระเอกอลัน | c04 | p04 | market vendor (พ่อค้าตลาดน้ำ) |
-| m13 | วัลย์ | พ. พวงวัลย์ | c05 | p05 | nurse (พยาบาล) |
-| m14 | ปั้น | พ. พระปั้น | c09 | p09 | butler (พ่อบ้าน) |
-| m15 | พัตเตอร์ | พ. พลังพัตเตอร์ | c01 | p01 | wizard (พ่อมด) |
-| m16 | อ้อน | พ. พุดดิ้งอ้อน | c15 | p15 | vacation mode (พนักงานพร้อมพัก) |
-| m17 | ฟ้า | พ. พระพายฟ้า | c18 | p18 | panda onesie (แพนด้า) |
+| m02 | เติ้ล | พ. พัสดุเติ้ล | c16 | p16 | delivery courier (พนักงานส่งพัสดุ) |
+| m03 | แตง | พ. พนักงานต้อนรับบนเครื่องบินแตง | c10 | p10 | flight attendant (พนักงานต้อนรับบนเครื่องบิน) |
+| m04 | ทวน | พ. พระเอกลิเกทวน | c06 | p06 | likay hero (พระเอกลิเก) |
+| m05 | ไต้ฝุ่น | พ. พนักงานดับเพลิงไต้ฝุ่น | c07 | p07 | firefighter (พนักงานดับเพลิง) |
+| m06 | พฤกษ์ | พ. พญานาคพฤกษ์ | c12 | p12 | golden naga (พญานาค) |
+| m07 | ปลา | พ. พรรณไม้ปลา | c08 | p08 | flower fairy (พรรณไม้) |
+| m08 | ตัง | พ. พิธีกรตัง | c02 | p02 | game-show host (พิธีกรเกมโชว์) |
+| m09 | เมษ์ | พ. พริกเมษ์ | c14 | p14 | chili pepper (พริก) |
+| m10 | แนน | พ. พรานแนน | c11 | p11 | safari explorer (พรานป่า) |
+| m11 | อุ่น | พ. พิซซ่าอุ่น | c13 | p13 | pizza mascot (พิซซ่า) |
+| m12 | อลัน | พ. พ่อค้าอลัน | c04 | p04 | market vendor (พ่อค้าตลาดน้ำ) |
+| m13 | วัลย์ | พ. พยาบาลวัลย์ | c05 | p05 | nurse (พยาบาล) |
+| m14 | ปั้น | พ. พ่อบ้านปั้น | c09 | p09 | butler (พ่อบ้าน) |
+| m15 | พัตเตอร์ | พ. พ่อมดพัตเตอร์ | c01 | p01 | wizard (พ่อมด) |
+| m16 | อ้อน | พ. พร้อมนอนอ้อน | c15 | p15 | vacation mode (พนักงานพร้อมพัก) |
+| m17 | ฟ้า | พ. แพนด้าฟ้า | c18 | p18 | panda onesie (แพนด้า) |
 
 Not used: **c03** (chef, from p03).
 
-The costume names are what each portrait shows. Several don't match the character name (e.g. พ่อมดทวน wears the likay costume, and the wizard costume is on พัตเตอร์). If you want them to match, change the costume in Canva for that person.
+Character names are set in `/admin` and shown as “พ. ” + character + nickname (e.g. character `พ่อ` + `เก๋` → **พ. พ่อเก๋**). They were renamed on 3 Dec 2026 to match each costume.
 
 ## Changing a costume
 

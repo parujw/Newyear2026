@@ -2,6 +2,7 @@
 import { motion } from "framer-motion";
 import { useEffect } from "react";
 import { Logo, Portrait, Sparkle } from "../Art";
+import { fullName } from "../api";
 import type { Ctx } from "../Journey";
 import { sfx } from "../sound";
 import { BigButton, GoatParade, LiveGoat } from "../ui";
@@ -36,8 +37,8 @@ export function StepFinale({ c }: { c: Ctx }) {
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ delay: 0.15 + i * 0.05 }}
               >
-                <Portrait art={m.art} photo={m.photo} alt={"พ. " + m.character} />
-                <figcaption>พ. {m.character}</figcaption>
+                <Portrait art={m.art} photo={m.photo} alt={fullName(m)} />
+                <figcaption>{fullName(m)}</figcaption>
               </motion.figure>
             ))}
           </div>

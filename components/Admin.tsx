@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 type DrawCheck = { ok: boolean; pool: number; drawn: number; left: number; selfMatches: number; duplicateReceivers: number };
 import type { EventSettings, LibraryItem } from "@/lib/seed";
-import { api, ApiError, type Phase } from "./api";
+import { api, ApiError, fullName, type Phase } from "./api";
 import { Portrait } from "./Art";
 import { Goat } from "./Goat";
 
@@ -221,7 +221,7 @@ function Members({ st, run, say }: { st: State; run: Run; say: (t: string, bad?:
           <article key={m.id} className={"mrow" + (open === m.id ? " is-open" : "")}>
             <button type="button" className="mrow__head" onClick={() => setOpen(open === m.id ? null : m.id)}>
               <Portrait art={m.art} photo={m.photo} alt="" className="portrait--xs" />
-              <span className="mrow__name"><b>{m.nickname}</b><small>พ. {m.character}</small></span>
+              <span className="mrow__name"><b>{m.nickname}</b><small>{fullName(m)}</small></span>
               <span className="mrow__pills">
                 <i className={"pill " + (m.inviteOpenedAt ? "pill--ok" : "")}>{m.inviteOpenedAt ? "เปิดแล้ว" : "ยังไม่เปิด"}</i>
                 <i className={"pill " + (m.rsvp === "yes" ? "pill--ok" : m.rsvp === "no" ? "pill--no" : "")}>{m.rsvp === "yes" ? "มางาน" : m.rsvp === "no" ? "ไม่มา" : "ยังไม่ตอบ"}</i>
@@ -248,7 +248,7 @@ function MemberEdit({ m, st, run, say, copy, origin, drawLocked }: {
     <div className="medit">
       <div className="agrid">
         <label className="afield"><span>ชื่อเล่น</span><input value={f.nickname} onChange={e => setF({ ...f, nickname: e.target.value })} /></label>
-        <label className="afield"><span>ชื่อตัวละคร (ต่อจาก “พ. ”)</span><input value={f.character} onChange={e => setF({ ...f, character: e.target.value })} /></label>
+        <label className="afield"><span>ชื่อตัวละคร → แสดงเป็น “{fullName({ character: f.character, nickname: f.nickname })}”</span><input value={f.character} onChange={e => setF({ ...f, character: e.target.value })} /></label>
         <label className="afield"><span>ชุดธีม พ.</span><input value={f.costume} onChange={e => setF({ ...f, costume: e.target.value })} /></label>
       </div>
       <div className="agrid">

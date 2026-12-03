@@ -42,7 +42,7 @@ export function StepInvite({ c }: { c: Ctx }) {
       </div>
 
       <div className="invite__card card card--letter">
-        <motion.h1 className="invite__name" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.3 }}>
+        <motion.h1 className={"invite__name" + (fullName(member).length > 16 ? " is-long" : "")} initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.3 }}>
           {fullName(member)}
         </motion.h1>
         <p className="invite__congrats"><Sparkle size={18} /> ขอแสดงความยินดี! <Sparkle size={18} color="#ff5fa8" /></p>

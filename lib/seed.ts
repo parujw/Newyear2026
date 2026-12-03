@@ -26,26 +26,27 @@ export const LIBRARY: LibraryItem[] = [
   { id: "s18", photo: "/art/photos/p18.jpg", character: "/art/characters/c18.jpg", costume: "แพนด้า" },
 ];
 
-// Who wears which costume portrait (matched by the organizers in /admin, 3 Dec 2026).
+// Who wears which costume portrait, and the character names set in /admin (3 Dec 2026).
+// Shown as "พ. " + character + nickname, e.g. "พ. พ่อเก๋".
 // Full list with the Canva source IDs: CAST.md. c03 is not used by anyone.
 export const SEED_MEMBERS: { nickname: string; character: string; art: string | null }[] = [
-  { nickname: "เก๋", character: "พ่อเก๋", art: "/art/characters/c17.jpg" },
-  { nickname: "เติ้ล", character: "พลังเติ้ล", art: "/art/characters/c16.jpg" },
-  { nickname: "แตง", character: "พริกแตง", art: "/art/characters/c10.jpg" },
-  { nickname: "ทวน", character: "พ่อมดทวน", art: "/art/characters/c06.jpg" },
-  { nickname: "ไต้ฝุ่น", character: "พายุไต้ฝุ่น", art: "/art/characters/c07.jpg" },
-  { nickname: "พฤกษ์", character: "พรานพฤกษ์", art: "/art/characters/c12.jpg" },
-  { nickname: "ปลา", character: "พญาปลา", art: "/art/characters/c08.jpg" },
-  { nickname: "ตัง", character: "พ่อเลี้ยงตัง", art: "/art/characters/c02.jpg" },
-  { nickname: "เมษ์", character: "พิธีกรเมษ์", art: "/art/characters/c14.jpg" },
-  { nickname: "แนน", character: "พยาบาลแนน", art: "/art/characters/c11.jpg" },
-  { nickname: "อุ่น", character: "พายอุ่น", art: "/art/characters/c13.jpg" },
-  { nickname: "อลัน", character: "พระเอกอลัน", art: "/art/characters/c04.jpg" },
-  { nickname: "วัลย์", character: "พวงวัลย์", art: "/art/characters/c05.jpg" },
-  { nickname: "ปั้น", character: "พระปั้น", art: "/art/characters/c09.jpg" },
-  { nickname: "พัตเตอร์", character: "พลังพัตเตอร์", art: "/art/characters/c01.jpg" },
-  { nickname: "อ้อน", character: "พุดดิ้งอ้อน", art: "/art/characters/c15.jpg" },
-  { nickname: "ฟ้า", character: "พระพายฟ้า", art: "/art/characters/c18.jpg" },
+  { nickname: "เก๋", character: "พ่อ", art: "/art/characters/c17.jpg" },
+  { nickname: "เติ้ล", character: "พัสดุ", art: "/art/characters/c16.jpg" },
+  { nickname: "แตง", character: "พนักงานต้อนรับบนเครื่องบิน", art: "/art/characters/c10.jpg" },
+  { nickname: "ทวน", character: "พระเอกลิเก", art: "/art/characters/c06.jpg" },
+  { nickname: "ไต้ฝุ่น", character: "พนักงานดับเพลิง", art: "/art/characters/c07.jpg" },
+  { nickname: "พฤกษ์", character: "พญานาค", art: "/art/characters/c12.jpg" },
+  { nickname: "ปลา", character: "พรรณไม้", art: "/art/characters/c08.jpg" },
+  { nickname: "ตัง", character: "พิธีกร", art: "/art/characters/c02.jpg" },
+  { nickname: "เมษ์", character: "พริก", art: "/art/characters/c14.jpg" },
+  { nickname: "แนน", character: "พราน", art: "/art/characters/c11.jpg" },
+  { nickname: "อุ่น", character: "พิซซ่า", art: "/art/characters/c13.jpg" },
+  { nickname: "อลัน", character: "พ่อค้า", art: "/art/characters/c04.jpg" },
+  { nickname: "วัลย์", character: "พยาบาล", art: "/art/characters/c05.jpg" },
+  { nickname: "ปั้น", character: "พ่อบ้าน", art: "/art/characters/c09.jpg" },
+  { nickname: "พัตเตอร์", character: "พ่อมด", art: "/art/characters/c01.jpg" },
+  { nickname: "อ้อน", character: "พร้อมนอน", art: "/art/characters/c15.jpg" },
+  { nickname: "ฟ้า", character: "แพนด้า", art: "/art/characters/c18.jpg" },
 ];
 
 export type ScheduleItem = { time: string; title: string; scene: "meeting" | "break" | "opening" | "dinner" | "party" };

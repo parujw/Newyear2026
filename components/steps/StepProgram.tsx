@@ -1,5 +1,6 @@
 "use client";
 import { motion } from "framer-motion";
+import { fullName } from "../api";
 import { Portrait } from "../Art";
 import type { Ctx } from "../Journey";
 import type { GoatProps } from "../Goat";
@@ -43,7 +44,7 @@ export function StepProgram({ c }: { c: Ctx }) {
                   ) : (
                     <>
                       {s.scene === "opening" && kae && (kae.art || kae.photo) ? (
-                        <Portrait art={kae.art} photo={kae.photo} alt={"พ. " + kae.character} className="portrait--sm" />
+                        <Portrait art={kae.art} photo={kae.photo} alt={fullName(kae)} className="portrait--sm" />
                       ) : null}
                       {sc.goats.map((g, j) => <LiveGoat key={j} size={s.scene === "opening" ? 110 : 84} {...g} moveKind={s.scene === "party" ? "dance" : "hop"} delay={j * 0.25} flip={j % 2 === 1} />)}
                     </>

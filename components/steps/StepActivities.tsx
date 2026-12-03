@@ -2,6 +2,7 @@
 import { motion } from "framer-motion";
 import type { Activity } from "@/lib/seed";
 import { Cash, GiftBox, GoldBar, Horse, Kart, Portrait, Sparkle } from "../Art";
+import { fullName } from "../api";
 import type { Ctx } from "../Journey";
 import { BigButton, LiveGoat, StepHeader } from "../ui";
 
@@ -15,7 +16,7 @@ function Scene({ a, c }: { a: Activity; c: Ctx }) {
       <div className="act__scene act__scene--runway">
         {models.length ? models.map((m, i) => (
           <motion.div key={m.id} className="act__model" initial={{ y: 30, opacity: 0 }} whileInView={{ y: 0, opacity: 1 }} transition={{ delay: i * 0.15 }} viewport={{ once: true }}>
-            <Portrait art={m.art} photo={m.photo} alt={"พ. " + m.character} className="portrait--sm" />
+            <Portrait art={m.art} photo={m.photo} alt={fullName(m)} className="portrait--sm" />
           </motion.div>
         )) : null}
         <LiveGoat size={92} outfit="tux" hat="crown" prop="trophy" moveKind="dance" />

@@ -40,4 +40,9 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
   return data as T;
 }
 
-export const fullName = (m: { character: string }) => "พ. " + m.character;
+// "พ. " + character + nickname, e.g. character "พ่อ" + nickname "เก๋" → "พ. พ่อเก๋".
+// If the character already ends with the nickname (older data), it isn't added twice.
+export const fullName = (m: { character: string; nickname: string }) => {
+  const c = m.character.trim(), n = m.nickname.trim();
+  return "พ. " + (n && c.endsWith(n) ? c : c + n);
+};
