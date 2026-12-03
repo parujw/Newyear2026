@@ -89,7 +89,7 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
   g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }
 
-// STEP 07 — the game show. The server already decided the receiver; this only stages the reveal.
+// STEP 07 — the game show. Pressing the button draws on the server (once); this stages the reveal.
 export function StepGame({ c }: { c: Ctx }) {
   const { me } = c;
   const reduce = useReducedMotion();
@@ -132,7 +132,7 @@ export function StepGame({ c }: { c: Ctx }) {
 
   // Returning after a refresh: show the same, already locked result straight away.
   // Runs once on mount only, so it never cuts into a spin started on this screen.
-  const resumed = useRef(me.canReveal && me.member.resultViewed);
+  const resumed = useRef(me.drawn);
   useEffect(() => {
     if (!resumed.current) return;
     let live = true;
@@ -185,7 +185,7 @@ export function StepGame({ c }: { c: Ctx }) {
     return (
       <section className="game">
         <StepHeader n={7} title="เวทีจับฉลาก" />
-        <p className="card waiting__msg">รอบนี้คุณไม่ได้อยู่ในรายชื่อผู้ร่วมแลกของขวัญ</p>
+        <p className="card waiting__msg">คุณเลือกไม่ร่วมแลกของขวัญ ถ้าเปลี่ยนใจกลับไปกด “พ.พร้อม!” ที่หน้ากติกาได้</p>
         <BigButton onClick={() => c.go(8)}>ไปหน้าสรุปงาน</BigButton>
       </section>
     );
@@ -228,12 +228,12 @@ export function StepGame({ c }: { c: Ctx }) {
             {me.canReveal ? (
               <>
                 <BigButton variant="pink" busy={busy} onClick={start}>พ. พร้อมลุ้น!</BigButton>
-                <p className="note">ผลถูกล็อกไว้แล้วตั้งแต่ทีมงานกดจับคู่ กดกี่ครั้งก็ได้คนเดิม</p>
+                <p className="note">{me.drawn ? "คุณจับไปแล้ว กดเพื่อดูผลเดิมอีกครั้ง" : "กดแล้วระบบสุ่มทันที ไม่มีวันได้ตัวเอง ผลจะล็อกเป็นของคุณ"}</p>
               </>
             ) : (
               <>
                 <p className="card waiting__msg">
-                  {me.phase === "ended" ? "ปิดเวทีแล้ว ติดต่อทีมจัดงานหากยังไม่ได้ดูผล" : "ยังไม่เปิดเวที รอทีมงานส่งสัญญาณก่อนนะ"}
+                  ทีมงานพักการจับฉลากไว้ชั่วคราว ลองกดเช็กอีกครั้งในอีกสักครู่
                 </p>
                 <BigButton variant="ghost" onClick={() => void c.refresh()}>เช็กอีกครั้ง</BigButton>
               </>

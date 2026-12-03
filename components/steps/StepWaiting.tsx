@@ -6,14 +6,14 @@ import type { Ctx } from "../Journey";
 import { BigButton, GoatParade, LiveGoat, StepHeader } from "../ui";
 
 const STATUS: Record<string, string> = {
-  open: "เปิดรับสมัครอยู่ รอเพื่อนๆ ตอบกลับ",
-  closed: "ปิดรับสมัครแล้ว ทีมงานกำลังเตรียมจับฉลาก",
-  matched: "ระบบจับคู่เรียบร้อย รอเปิดเวทีให้ลุ้น",
-  revealing: "เวทีเปิดแล้ว! ไปลุ้นผลได้เลย",
-  ended: "ปิดเวทีแล้ว ยังดูผลของตัวเองได้",
+  open: "เวทีเปิดอยู่! จับฉลากได้เลย",
+  closed: "ทีมงานพักการจับฉลากไว้ชั่วคราว",
+  matched: "ทีมงานพักการจับฉลากไว้ชั่วคราว",
+  revealing: "ทีมงานพักการจับฉลากไว้ชั่วคราว",
+  ended: "ทีมงานพักการจับฉลากไว้ชั่วคราว",
 };
 
-// STEP 06 — the waiting room. Polls every 20 s so the stage opens on its own.
+// STEP 06 — the lobby: who has answered and drawn. Polls every 20 s in case organizers pause or resume.
 export function StepWaiting({ c }: { c: Ctx }) {
   const { counts, phase, inDraw, canReveal } = c.me;
   const { refresh } = c;
@@ -26,7 +26,7 @@ export function StepWaiting({ c }: { c: Ctx }) {
     { n: counts.total, l: "สมาชิกทั้งหมด" },
     { n: counts.replied, l: "ตอบกลับแล้ว" },
     { n: counts.yes, l: "ยืนยันเข้าร่วมงาน" },
-    { n: counts.drawIn, l: "ร่วมแลกของขวัญ" },
+    { n: counts.drawn, l: "จับฉลากแล้ว" },
   ];
 
   return (
@@ -56,9 +56,9 @@ export function StepWaiting({ c }: { c: Ctx }) {
       </div>
       {inDraw ? (
         canReveal ? (
-          <BigButton onClick={() => c.go(7)} variant="pink">ขึ้นเวทีลุ้นผู้รับของขวัญ</BigButton>
+          <BigButton onClick={() => c.go(7)} variant="pink">{c.me.drawn ? "ดูผลจับฉลากของฉัน" : "ขึ้นเวทีจับฉลากเลย"}</BigButton>
         ) : (
-          <p className="card waiting__msg">ยังไม่ถึงเวลาเปิดผล ทีมงานจะเปิดเวทีพร้อมกันทุกคน หน้านี้จะอัปเดตเอง</p>
+          <p className="card waiting__msg">ทีมงานพักการจับฉลากไว้ชั่วคราว หน้านี้จะอัปเดตเองเมื่อเปิดอีกครั้ง</p>
         )
       ) : (
         <p className="card waiting__msg">รอบนี้คุณไม่ได้ร่วมแลกของขวัญ แต่ยังมาเชียร์และร่วมกิจกรรมอื่นได้เต็มที่</p>

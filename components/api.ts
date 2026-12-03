@@ -11,8 +11,9 @@ export type Me = {
   event: EventSettings;
   phase: Phase;
   inDraw: boolean;
+  drawn: boolean;
   canReveal: boolean;
-  counts: { total: number; yes: number; drawIn: number; replied: number };
+  counts: { total: number; yes: number; drawIn: number; replied: number; drawn: number };
 };
 export type Reveal = { first: boolean; receiver: PublicMember; roster: PublicMember[] };
 

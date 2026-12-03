@@ -31,9 +31,10 @@ export async function counts(fs: DB) {
 // Everything the signed-in member's own screens need. Never includes anyone else's result.
 export async function mePayload(fs: DB, m: MemberRow) {
   const [event, state, c, receiver] = await Promise.all([getEvent(fs), getDrawState(fs), counts(fs), receiverOf(fs, m.id)]);
-  // Before the matching exists the member's own choice counts; after it, the locked list does.
-  const inDraw = state.phase === "open" || state.phase === "closed" ? m.draw_opt === "in" : state.participants.includes(m.id);
-  const canReveal = !!receiver && (state.phase === "revealing" || (state.phase === "ended" && !!m.result_viewed_at));
+  // Live draw: everyone not opted out can draw now (unless organizers paused it); a past draw always shows.
+  const drawn = !!receiver;
+  const inDraw = drawn || m.draw_opt !== "out";
+  const canReveal = drawn || (inDraw && state.phase === "open");
   return {
     member: {
       ...publicMember(m),
@@ -47,7 +48,8 @@ export async function mePayload(fs: DB, m: MemberRow) {
     event,
     phase: state.phase,
     inDraw,
+    drawn,
     canReveal,
-    counts: { total: c.total, yes: c.yes, drawIn: c.drawIn, replied: c.total - c.noReply },
+    counts: { total: c.total, yes: c.yes, drawIn: c.drawIn, replied: c.total - c.noReply, drawn: c.viewed },
   };
 }

@@ -1,4 +1,5 @@
-import { audit, db, getDrawState, getMember, listMembers } from "@/lib/db";
+import { audit, db, drawSnapshot, getMember, listMembers } from "@/lib/db";
+import { canLeave } from "@/lib/livedraw";
 import { body, HttpError, imageUrl, json, route, str } from "@/lib/http";
 import { requireAdmin } from "@/lib/admin";
 
@@ -29,8 +30,9 @@ export const PATCH = route(async (req: Request, ctx: Ctx) => {
     if ("rsvp" in b) { if (![null, "yes", "no"].includes(b.rsvp as never)) throw new HttpError(400, "สถานะไม่ถูกต้อง"); set.rsvp = b.rsvp; set.rsvp_at = b.rsvp ? new Date() : null; }
     if ("drawOpt" in b) {
       if (![null, "in", "out"].includes(b.drawOpt as never)) throw new HttpError(400, "สถานะไม่ถูกต้อง");
-      const st = await getDrawState(fs, tx);
-      if (st.phase !== "open" && st.phase !== "closed") throw new HttpError(409, "สร้าง Matching แล้ว เปลี่ยนรายชื่อผู้ร่วมจับฉลากไม่ได้ ต้อง Reset ก่อน");
+      const s = await drawSnapshot(fs, tx);
+      if (s.drew.has(id) || s.taken.has(id)) throw new HttpError(409, "คนนี้จับฉลากแล้วหรือมีคนจับได้แล้ว เปลี่ยนไม่ได้ ต้อง Reset ก่อน");
+      if (b.drawOpt === "out" && !canLeave(s.pool, s.drew, s.taken, id)) throw new HttpError(409, "ถอนตอนนี้ไม่ได้ เพื่อนที่เหลือจะจับไม่ได้");
       set.draw_opt = b.drawOpt; set.draw_opt_at = b.drawOpt ? new Date() : null;
     }
     if (!Object.keys(set).length) throw new HttpError(400, "ไม่มีอะไรให้บันทึก");
@@ -48,8 +50,8 @@ export const DELETE = route(async (_req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
   const fs = await db();
   await fs.runTransaction(async tx => {
-    const st = await getDrawState(fs, tx);
-    if (st.participants.includes(id)) throw new HttpError(409, "สมาชิกคนนี้อยู่ในผลจับฉลากรอบนี้ ต้อง Reset Matching ก่อนลบ");
+    const s = await drawSnapshot(fs, tx);
+    if (!canLeave(s.pool, s.drew, s.taken, id)) throw new HttpError(409, "สมาชิกคนนี้อยู่ในผลจับฉลากแล้ว (หรือลบแล้วคนที่เหลือจะจับไม่ได้) ต้อง Reset ก่อนลบ");
     const m = await getMember(fs, id, tx);
     if (!m) throw new HttpError(404, "ไม่พบสมาชิก");
     tx.delete(fs.doc("members/" + id));

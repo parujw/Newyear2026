@@ -1,4 +1,4 @@
-import { db, getDrawState, listMembers } from "@/lib/db";
+import { db, listMembers } from "@/lib/db";
 import { route } from "@/lib/http";
 import { requireAdmin } from "@/lib/admin";
 
@@ -15,13 +15,13 @@ const cell = (v: unknown) => {
 export const GET = route(async () => {
   await requireAdmin();
   const fs = await db();
-  const [rows, st] = await Promise.all([listMembers(fs), getDrawState(fs)]);
-  const head = ["Member ID", "ชื่อเล่น", "ชื่อตัวละคร", "เปิดบัตรเชิญ", "ตอบรับเข้าร่วมงาน", "เวลาตอบรับ", "จับฉลาก", "เวลาเลือกจับฉลาก", "อยู่ใน Matching", "เปิดผลจับฉลาก"];
+  const rows = await listMembers(fs);
+  const head = ["Member ID", "ชื่อเล่น", "ชื่อตัวละคร", "เปิดบัตรเชิญ", "ตอบรับเข้าร่วมงาน", "เวลาตอบรับ", "จับฉลาก", "เวลาเลือกจับฉลาก", "จับฉลากแล้ว", "เวลาจับฉลาก"];
   const lines = rows.map(m => [
     m.id, m.nickname, "พ. " + m.character_name, fmt(m.invite_opened_at),
     m.rsvp === "yes" ? "เข้าร่วม" : m.rsvp === "no" ? "ไม่เข้าร่วม" : "ยังไม่ตอบ", fmt(m.rsvp_at),
     m.draw_opt === "in" ? "ร่วม" : m.draw_opt === "out" ? "ไม่ร่วม" : "ยังไม่ตอบ", fmt(m.draw_opt_at),
-    st.participants.includes(m.id) ? "ใช่" : "", fmt(m.result_viewed_at),
+    m.result_viewed_at ? "ใช่" : "", fmt(m.result_viewed_at),
   ].map(cell).join(","));
   const csv = "﻿" + [head.map(cell).join(","), ...lines].join("\r\n");
   return new Response(csv, {

@@ -1,4 +1,5 @@
-import { audit, db, getDrawState, getMember, now } from "@/lib/db";
+import { audit, db, drawSnapshot, getMember, now } from "@/lib/db";
+import { canLeave } from "@/lib/livedraw";
 import { body, HttpError, json, route } from "@/lib/http";
 import { mePayload, requireMember } from "@/lib/me";
 
@@ -17,10 +18,13 @@ export const POST = route(async (req: Request) => {
     await audit(fs, "member:" + m.id, "rsvp", { value: b.value });
   } else if (b.type === "draw") {
     if (b.value !== "in" && b.value !== "out") throw new HttpError(400, "เลือกร่วมจับฉลากหรือขอผ่าน");
-    // Reads the draw phase in the same transaction, so a change can't slip in after sign-ups close.
+    // Checked in one transaction with the live draw, so leaving can't strand the people still to draw.
     await fs.runTransaction(async tx => {
-      const st = await getDrawState(fs, tx);
-      if (st.phase !== "open") throw new HttpError(409, "ปิดรับสมัครจับฉลากแล้ว ติดต่อทีมจัดงานถ้าต้องการเปลี่ยน");
+      const s = await drawSnapshot(fs, tx);
+      if (s.drew.has(m.id)) throw new HttpError(409, "คุณจับฉลากไปแล้ว เปลี่ยนไม่ได้ ติดต่อทีมจัดงาน");
+      if (b.value === "out" && !canLeave(s.pool, s.drew, s.taken, m.id)) {
+        throw new HttpError(409, s.taken.has(m.id) ? "มีเพื่อนจับได้ชื่อคุณแล้ว ถอนตัวไม่ได้ ติดต่อทีมจัดงาน" : "ตอนนี้ถอนตัวไม่ได้ เพราะเพื่อนที่เหลือจะจับไม่ได้ ติดต่อทีมจัดงาน");
+      }
       tx.update(ref, { draw_opt: b.value, draw_opt_at: now() });
       await audit(fs, "member:" + m.id, "draw_opt", { value: b.value }, tx);
     });

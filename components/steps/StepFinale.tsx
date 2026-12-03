@@ -59,7 +59,7 @@ export function StepFinale({ c }: { c: Ctx }) {
       <div className="finale__btns">
         <BigButton variant="ghost" onClick={() => c.go(3)}>ดูรายละเอียดงาน</BigButton>
         {inDraw ? (
-          <BigButton variant="pink" onClick={() => c.go(canReveal ? 7 : 6)}>{canReveal ? "ดูผลจับฉลากของฉัน" : "ห้องรอลุ้น"}</BigButton>
+          <BigButton variant="pink" onClick={() => c.go(canReveal ? 7 : 6)}>{c.me.drawn ? "ดูผลจับฉลากของฉัน" : canReveal ? "ไปจับฉลาก" : "ห้องรอลุ้น"}</BigButton>
         ) : null}
         <BigButton variant="ghost" onClick={() => c.go(2)}>กลับไปที่บัตรเชิญ</BigButton>
       </div>

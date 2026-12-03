@@ -19,7 +19,7 @@ const STEP_KEY = "pgoat:step";
 
 // Where a returning member lands, based on what they already answered on the server.
 function resumeStep(me: Me): Step {
-  if (me.canReveal || (me.inDraw && me.phase === "revealing")) return 7;
+  if (me.drawn || me.member.drawOpt === "in") return 7;
   if (me.member.drawOpt) return 6;
   if (me.member.rsvp) return 3;
   return 2;

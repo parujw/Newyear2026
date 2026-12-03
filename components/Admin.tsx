@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { MatchCheck } from "@/lib/derange";
+type DrawCheck = { ok: boolean; pool: number; drawn: number; left: number; selfMatches: number; duplicateReceivers: number };
 import type { EventSettings, LibraryItem } from "@/lib/seed";
 import { api, ApiError, type Phase } from "./api";
 import { Portrait } from "./Art";
@@ -18,14 +18,14 @@ type AuditRow = { id: string; at: string; actor: string; action: string; detail:
 type State = {
   members: AMember[];
   counts: { total: number; opened: number; yes: number; no: number; drawIn: number; drawOut: number; noReply: number; viewed: number };
-  phase: Phase; participants: number; generatedAt: string | null; check: MatchCheck | null;
+  phase: Phase; check: DrawCheck;
   event: EventSettings; library: LibraryItem[]; uploads: { url: string; type: string; at: string }[];
   audit: AuditRow[]; budget: BudgetRow[];
 };
 type Tab = "overview" | "members" | "event" | "draw" | "budget" | "log";
 
 const PHASE_TH: Record<Phase, string> = {
-  open: "เปิดรับสมัคร", closed: "ปิดรับสมัคร", matched: "สร้าง Matching แล้ว", revealing: "เปิดให้จับฉลาก", ended: "ปิดระบบจับฉลาก",
+  open: "เปิดให้จับอยู่", closed: "พักการจับฉลาก", matched: "พักการจับฉลาก", revealing: "พักการจับฉลาก", ended: "พักการจับฉลาก",
 };
 const baht = (n: number) => n.toLocaleString("th-TH", { maximumFractionDigits: 2 }) + " บาท";
 const when = (d: string | null) => (d ? new Date(d).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "short", timeStyle: "short" }) : "—");
@@ -141,7 +141,7 @@ function Overview({ st }: { st: State }) {
   const c = st.counts;
   const tiles = [
     ["สมาชิกทั้งหมด", c.total], ["เปิดบัตรเชิญแล้ว", c.opened], ["ยืนยันเข้าร่วม", c.yes], ["ไม่เข้าร่วม", c.no],
-    ["ร่วมจับฉลาก", c.drawIn], ["ไม่ร่วมจับฉลาก", c.drawOut], ["ยังไม่ตอบ", c.noReply], ["เปิดผลแล้ว", c.viewed],
+    ["ร่วมจับฉลาก", c.total - c.drawOut], ["ไม่ร่วมจับฉลาก", c.drawOut], ["ยังไม่ตอบ", c.noReply], ["จับฉลากแล้ว", c.viewed],
   ] as const;
   return (
     <section>
@@ -204,7 +204,7 @@ function ImagePick({ label, value, st, onPick, say }: {
 function Members({ st, run, say }: { st: State; run: Run; say: (t: string, bad?: boolean) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [nn, setNn] = useState("");
-  const locked = !["open", "closed"].includes(st.phase);
+  const locked = false;
   const origin = typeof window === "undefined" ? "" : location.origin;
   const copy = async (t: string) => { try { await navigator.clipboard.writeText(t); say("คัดลอกแล้ว"); } catch { say("คัดลอกไม่ได้ กดค้างที่ข้อความแล้วคัดลอกเอง", true); } };
 
@@ -360,41 +360,41 @@ function Draw({ st, run }: { st: State; run: Run }) {
   const [confirmText, setConfirmText] = useState("");
   const [reason, setReason] = useState("");
   const act = (action: string, ok: string, extra?: object) => run("/api/admin/draw", { json: { action, ...extra } }, ok);
-  const ready = st.members.filter(m => m.drawOpt === "in");
   const c = st.check;
+  const live = st.phase === "open";
+  const waiting = st.members.filter(m => m.drawOpt !== "out" && !m.matched);
   return (
     <section>
-      <h2>ระบบจับฉลาก</h2>
-      <ol className="phases">
-        {(["open", "closed", "matched", "revealing", "ended"] as Phase[]).map(p => <li key={p} className={p === st.phase ? "is-on" : ""}>{PHASE_TH[p]}</li>)}
-      </ol>
-      <p>ผู้ประสงค์ร่วมจับฉลาก: <b>{ready.length}</b> คน{st.participants ? <> · ล็อกใน Matching: <b>{st.participants}</b> คน ({when(st.generatedAt)})</> : null}</p>
-      <div className="arow">
-        <button type="button" className="abtn" disabled={st.phase !== "closed" || st.participants > 0} onClick={() => act("open", "เปิดรับสมัครแล้ว")}>เปิดรับสมัคร</button>
-        <button type="button" className="abtn" disabled={st.phase !== "open"} onClick={() => confirm("ปิดรับสมัคร? สมาชิกจะเปลี่ยนใจเรื่องจับฉลากไม่ได้") && act("close", "ปิดรับสมัครแล้ว")}>ปิดรับสมัคร</button>
-        <button type="button" className="abtn" disabled={st.phase !== "closed" || ready.length < 2} onClick={() => confirm(`สร้าง Matching สำหรับ ${ready.length} คน? รายชื่อจะถูกล็อก`) && act("generate", "สร้าง Matching แล้ว")}>Generate Matching</button>
-        <button type="button" className="abtn abtn--pink" disabled={!["matched", "ended"].includes(st.phase)} onClick={() => act("reveal", "เปิดให้สมาชิกจับฉลากแล้ว")}>เปิดให้จับฉลาก</button>
-        <button type="button" className="abtn" disabled={st.phase !== "revealing"} onClick={() => confirm("ปิดระบบจับฉลาก? คนที่ยังไม่เปิดผลจะเปิดไม่ได้") && act("end", "ปิดระบบจับฉลากแล้ว")}>ปิดระบบ</button>
+      <h2>ระบบจับฉลาก (จับสด)</h2>
+      <p>สมาชิกกดจับได้ทันทีที่เข้ามา ระบบสุ่มจากคนที่ยังไม่มีใครจับได้ ไม่มีวันจับได้ตัวเอง และคนสุดท้ายจะไม่ค้าง</p>
+      <p className="amuted">สถานะ: <b className={"pill pill--" + (live ? "open" : "closed")}>{live ? "เปิดให้จับอยู่" : "พักการจับฉลาก"}</b></p>
+      <div className="tiles">
+        <div className="tile"><b>{c.pool}</b><span>ร่วมจับฉลาก</span></div>
+        <div className="tile"><b>{c.drawn}</b><span>จับแล้ว</span></div>
+        <div className="tile"><b>{c.left}</b><span>ยังไม่จับ</span></div>
       </div>
+      <div className="arow">
+        {live
+          ? <button type="button" className="abtn" onClick={() => confirm("พักการจับฉลาก? คนที่ยังไม่จับจะกดไม่ได้จนกว่าจะเปิดใหม่") && act("close", "พักการจับฉลากแล้ว")}>พักการจับฉลาก</button>
+          : <button type="button" className="abtn abtn--pink" onClick={() => act("open", "เปิดให้จับฉลากแล้ว")}>เปิดให้จับฉลาก</button>}
+      </div>
+      <h3>ยังไม่จับ</h3>
+      <p>{waiting.map(m => m.nickname).join(", ") || "จับครบทุกคนแล้ว"}</p>
 
-      <h3>ตรวจสอบ Matching (ไม่แสดงชื่อ)</h3>
-      {c ? (
-        <ul className={"check " + (c.ok ? "check--ok" : "check--bad")}>
-          <li>{c.ok ? "ถูกต้องครบทุกเงื่อนไข" : "พบปัญหา! ต้อง Reset แล้วสร้างใหม่"}</li>
-          <li>ผู้ร่วม {c.participants} คน · คู่ {c.pairs} คู่</li>
-          <li>จับได้ตัวเอง: {c.selfMatches} · ผู้รับซ้ำ: {c.duplicateReceivers}</li>
-          <li>ไม่มีผู้รับ: {c.missingGivers} · ไม่มีคนให้: {c.missingReceivers} · คนนอกรายชื่อ: {c.strangers}</li>
-        </ul>
-      ) : <p className="amuted">ยังไม่มี Matching</p>}
+      <h3>ตรวจสอบผล (ไม่แสดงชื่อ)</h3>
+      <ul className={"check " + (c.ok ? "check--ok" : "check--bad")}>
+        <li>{c.ok ? "ถูกต้อง: ไม่มีใครจับได้ตัวเอง ไม่มีผู้รับซ้ำ" : "พบปัญหา! ควร Reset"}</li>
+        <li>จับได้ตัวเอง: {c.selfMatches} · ผู้รับซ้ำ: {c.duplicateReceivers}</li>
+      </ul>
       <p className="amuted">ระบบนี้ไม่แสดงว่าใครได้ใคร แม้แต่ผู้ดูแล สมาชิกแต่ละคนเห็นได้เฉพาะผลของตัวเอง</p>
 
       <div className="acard danger">
-        <h3>Reset Matching</h3>
-        <p>ลบผลจับคู่ทั้งหมด ล้างสถานะ “เปิดผลแล้ว” และกลับไปที่ “ปิดรับสมัคร” บันทึกลง Audit Log</p>
+        <h3>Reset ผลจับฉลาก</h3>
+        <p>ลบผลที่จับไปแล้วทั้งหมด แล้วพักการจับฉลากไว้ (กดเปิดใหม่เมื่อพร้อม) บันทึกลง Audit Log</p>
         <label className="afield"><span>เหตุผล</span><input value={reason} onChange={e => setReason(e.target.value)} placeholder="เช่น มีสมาชิกขอถอนตัว" /></label>
         <label className="afield"><span>พิมพ์ RESET เพื่อยืนยัน</span><input value={confirmText} onChange={e => setConfirmText(e.target.value)} /></label>
-        <button type="button" className="abtn abtn--danger" disabled={confirmText !== "RESET" || !reason.trim() || st.participants === 0}
-          onClick={async () => { if (await act("reset", "Reset แล้ว", { confirm: confirmText, reason })) { setConfirmText(""); setReason(""); } }}>Reset Matching</button>
+        <button type="button" className="abtn abtn--danger" disabled={confirmText !== "RESET" || !reason.trim() || c.drawn === 0}
+          onClick={async () => { if (await act("reset", "Reset แล้ว", { confirm: confirmText, reason })) { setConfirmText(""); setReason(""); } }}>Reset ผลจับฉลาก</button>
       </div>
     </section>
   );

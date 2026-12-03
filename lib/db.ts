@@ -5,7 +5,7 @@ import { DEFAULT_EVENT, SEED_BUDGET, SEED_MEMBERS, type EventSettings } from "./
 // Firestore layout
 //   members/{m01..}        one member (PIN, token, answers)
 //   meta/event             event settings shown to members
-//   meta/draw              { phase, participants[], generated_at }
+//   meta/draw              { phase }   open = members can draw now, closed = paused by organizers
 //   matches/{giverId}      { receiver_id }   — only the server reads these
 //   receivers/{receiverId} { giver_id }      — exists to make each receiver unique (create() fails on a duplicate)
 //   auditLog/{auto}        { at, actor, action, detail }
@@ -197,4 +197,16 @@ export const now = () => FieldValue.serverTimestamp();
 // What any visitor may see about a member: no PIN, token, statuses or results.
 export function publicMember(m: Pick<MemberRow, "id" | "nickname" | "character_name" | "costume" | "photo_url" | "character_url">) {
   return { id: m.id, nickname: m.nickname, character: m.character_name, costume: m.costume, photo: m.photo_url, art: m.character_url };
+}
+
+// Who is in the live draw right now. Everyone not opted out takes part.
+export async function drawSnapshot(fs: Firestore, tx?: Transaction) {
+  const [members, pairs] = await Promise.all([listMembers(fs, tx), allPairs(fs, tx)]);
+  return {
+    members,
+    pairs,
+    pool: members.filter(m => m.draw_opt !== "out").map(m => m.id),
+    drew: new Set(pairs.map(p => p.giver)),
+    taken: new Set(pairs.map(p => p.receiver)),
+  };
 }

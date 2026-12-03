@@ -6,11 +6,10 @@ import type { Ctx } from "../Journey";
 import { sfx } from "../sound";
 import { BigButton, LiveGoat, StepHeader } from "../ui";
 
-// STEP 05 — gift exchange rules, then opt in or out of the draw (separate from the RSVP).
+// STEP 05 — gift exchange rules, then opt in (and go straight to the draw) or out.
 export function StepRules({ c }: { c: Ctx }) {
-  const { event, member, phase, inDraw } = c.me;
+  const { event, member, drawn } = c.me;
   const [busy, setBusy] = useState<"in" | "out" | null>(null);
-  const open = phase === "open";
   const money = event.minGift.toLocaleString("th-TH");
 
   async function choose(v: "in" | "out") {
@@ -18,7 +17,7 @@ export function StepRules({ c }: { c: Ctx }) {
     const ok = await c.act("draw", v);
     setBusy(null);
     if (!ok) return;
-    if (v === "in") { sfx.bleat(1.1); sfx.fanfare(); c.celebrate({ ms: 1500 }); c.toast("ลงชื่อร่วมแลกของขวัญแล้ว!"); c.go(6); }
+    if (v === "in") { sfx.bleat(1.1); sfx.fanfare(); c.celebrate({ ms: 1500 }); c.toast("ไปจับฉลากกันเลย!"); c.go(7); }
     else c.toast("บันทึกแล้ว ไม่ร่วมแลกของขวัญรอบนี้");
   }
 
@@ -45,9 +44,9 @@ export function StepRules({ c }: { c: Ctx }) {
 
       <div className="card optin">
         <h3>จะร่วมแลกของขวัญไหม?</h3>
-        {open ? (
+        {!drawn ? (
           <>
-            <p className="note">{event.closeAtText} · เปลี่ยนใจได้จนกว่าจะปิดรับ</p>
+            <p className="note">กด “พ.พร้อม!” แล้วไปจับฉลากได้ทันที</p>
             <div className="choice">
               <button type="button" className={"choice__btn" + (member.drawOpt === "in" ? " is-on" : "")} disabled={!!busy} onClick={() => choose("in")}>
                 <b>พ.พร้อม!</b><span>ร่วมจับฉลากแลกของขวัญ</span>
@@ -59,12 +58,12 @@ export function StepRules({ c }: { c: Ctx }) {
           </>
         ) : (
           <p className="optin__closed">
-            ปิดรับสมัครแล้ว · {inDraw ? "คุณอยู่ในรายชื่อผู้ร่วมแลกของขวัญ" : "คุณไม่ได้อยู่ในรายชื่อแลกของขวัญรอบนี้"}
+            คุณจับฉลากแล้ว · ดูผลของคุณได้ที่เวทีจับฉลาก
           </p>
         )}
       </div>
-      <BigButton onClick={() => c.go(member.drawOpt === "in" || inDraw ? 6 : 8)} variant={member.drawOpt ? "gold" : "ghost"}>
-        {member.drawOpt === "in" || inDraw ? "เข้าห้องรอลุ้น" : "ข้ามไปหน้าสรุป"}
+      <BigButton onClick={() => c.go(member.drawOpt === "in" || drawn ? 7 : 8)} variant={member.drawOpt ? "gold" : "ghost"}>
+        {drawn ? "ดูผลจับฉลากของฉัน" : member.drawOpt === "in" ? "ไปจับฉลาก" : "ข้ามไปหน้าสรุป"}
       </BigButton>
     </section>
   );

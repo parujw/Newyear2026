@@ -1,5 +1,4 @@
 import { allPairs, db, getDrawState, getEvent, listMembers, plain } from "@/lib/db";
-import { checkMatching } from "@/lib/derange";
 import { json, route } from "@/lib/http";
 import { tally } from "@/lib/me";
 import { requireAdmin } from "@/lib/admin";
@@ -21,7 +20,13 @@ export const GET = route(async () => {
     fs.collection("assets").select("content_type", "created_at").orderBy("created_at", "desc").limit(100).get(),
   ]);
   const givers = new Set(pairs.map(p => p.giver));
-  const check = pairs.length ? checkMatching(state.participants, pairs) : null;
+  // Live-draw health without names: how many drew, and that nobody drew themself or a taken person.
+  const pool = members.filter(m => m.draw_opt !== "out").map(m => m.id);
+  const recv = new Map<string, number>();
+  for (const p of pairs) recv.set(p.receiver, (recv.get(p.receiver) ?? 0) + 1);
+  const selfMatches = pairs.filter(p => p.giver === p.receiver).length;
+  const duplicateReceivers = [...recv.values()].filter(n => n > 1).length;
+  const check = { ok: selfMatches === 0 && duplicateReceivers === 0, pool: pool.length, drawn: pairs.length, left: pool.filter(id => !givers.has(id)).length, selfMatches, duplicateReceivers };
   const KIND = { income: 0, plan: 1, expense: 2 } as Record<string, number>;
   const budget = budgetSnap.docs
     .map(d => ({ id: d.id, ...plain<{ kind: string; label: string; amount: number; category: string | null; note: string | null; spent_on: string | null; sort: number }>(d.data()) }))
@@ -33,12 +38,10 @@ export const GET = route(async () => {
       locked: !!m.pin_locked_until && m.pin_locked_until > new Date(),
       inviteOpenedAt: m.invite_opened_at, rsvp: m.rsvp, rsvpAt: m.rsvp_at,
       drawOpt: m.draw_opt, drawOptAt: m.draw_opt_at, resultViewedAt: m.result_viewed_at,
-      matched: givers.has(m.id), participant: state.participants.includes(m.id),
+      matched: givers.has(m.id), participant: m.draw_opt !== "out" || givers.has(m.id),
     })),
     counts: tally(members),
     phase: state.phase,
-    participants: state.participants.length,
-    generatedAt: state.generated_at,
     check,
     event,
     library: LIBRARY,

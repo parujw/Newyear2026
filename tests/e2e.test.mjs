@@ -36,7 +36,7 @@ function client() {
   };
 }
 
-test("full flow: invite → rsvp → opt in → generate → reveal", { skip: !BASE || !EMU }, async () => {
+test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EMU }, async () => {
   const admin = client();
   assert.equal((await admin("/api/admin/state")).status, 401);
   await client()("/api/public"); // first request creates the keys
@@ -57,7 +57,7 @@ test("full flow: invite → rsvp → opt in → generate → reveal", { skip: !B
   // an unknown name is refused; picking a real name signs in (no PIN)
   assert.equal((await client()("/api/auth/login", { json: { memberId: "nobody" } })).status, 404);
 
-  // sign everyone in: 12 join the draw, 3 opt out, 2 stay silent
+  // sign everyone in: 12 join the draw, 3 opt out, 2 stay silent (silent people are still in the draw)
   const people = [];
   for (const [i, m] of st.members.entries()) {
     const c = client();
@@ -70,44 +70,49 @@ test("full flow: invite → rsvp → opt in → generate → reveal", { skip: !B
       assert.equal((await c("/api/me/action", { json: { type: "rsvp", value: i === 3 ? "no" : "yes" } })).status, 200);
       assert.equal((await c("/api/me/action", { json: { type: "draw", value: i < 12 ? "in" : "out" } })).status, 200);
     }
-    people.push({ m, c });
+    people.push({ m, c, inPool: !(i >= 12 && i < 15) });
   }
-  // revealing before the organizers open the stage is refused
-  assert.equal((await people[0].c("/api/me/reveal", { json: {} })).status, 409);
+  const pool = people.filter(p => p.inPool);
+  assert.equal(pool.length, 14);
 
-  // generate needs closed sign-ups first
-  assert.equal((await admin("/api/admin/draw", { json: { action: "generate" } })).status, 409);
+  // organizers can pause the live draw
   assert.equal((await admin("/api/admin/draw", { json: { action: "close" } })).status, 200);
-  assert.equal((await people[0].c("/api/me/action", { json: { type: "draw", value: "out" } })).status, 409);
-  const gen = await admin("/api/admin/draw", { json: { action: "generate" } });
-  assert.equal(gen.status, 200);
-  assert.equal(gen.data.check.ok, true);
-  assert.equal(gen.data.check.participants, 12);
-  assert.equal((await admin("/api/admin/draw", { json: { action: "generate" } })).status, 409);
+  assert.equal((await people[0].c("/api/me/reveal", { json: {} })).status, 409);
+  assert.equal((await admin("/api/admin/draw", { json: { action: "open" } })).status, 200);
+
+  // opted-out members can't draw
+  assert.equal((await people[12].c("/api/me/reveal", { json: {} })).status, 403);
+
+  // everyone in the pool draws right away; half of them at the same moment
+  const received = new Map();
+  const draw = async p => {
+    const r = await p.c("/api/me/reveal", { json: {} });
+    assert.equal(r.status, 200, p.m.nickname + " " + JSON.stringify(r.data));
+    assert.equal(r.data.first, true);
+    assert.notEqual(r.data.receiver.id, p.m.id, "drew self");
+    assert.ok(!JSON.stringify(r.data).includes('"giver'), "reveal leaks others");
+    return [p, r.data.receiver.id];
+  };
+  const results = [...await Promise.all(pool.slice(0, 7).map(draw))];
+  for (const p of pool.slice(7)) results.push(await draw(p));
+  for (const [p, rid] of results) {
+    assert.ok(!received.has(rid), "duplicate receiver");
+    received.set(rid, p.m.id);
+    const again = await p.c("/api/me/reveal", { json: {} });
+    assert.equal(again.data.receiver.id, rid, "result changed on refresh");
+    assert.equal(again.data.first, false);
+  }
+  assert.equal(received.size, 14);
+  assert.deepEqual([...received.keys()].sort(), pool.map(p => p.m.id).sort(), "every participant receives exactly once");
+
+  // after drawing (or being drawn) you can't leave
+  assert.equal((await pool[0].c("/api/me/action", { json: { type: "draw", value: "out" } })).status, 409);
+
   st = (await admin("/api/admin/state")).data;
   assert.equal(st.check.ok, true);
+  assert.equal(st.check.drawn, 14);
+  assert.equal(st.check.left, 0);
   assert.ok(!JSON.stringify(st).includes("receiver_id"), "admin state leaks who-got-whom");
-
-  assert.equal((await admin("/api/admin/draw", { json: { action: "reveal" } })).status, 200);
-
-  const received = new Map();
-  for (const [i, p] of people.entries()) {
-    const r = await p.c("/api/me/reveal", { json: {} });
-    if (i < 12) {
-      assert.equal(r.status, 200, p.m.nickname + " " + JSON.stringify(r.data));
-      assert.notEqual(r.data.receiver.id, p.m.id, "drew self");
-      assert.ok(!received.has(r.data.receiver.id), "duplicate receiver");
-      received.set(r.data.receiver.id, p.m.id);
-      assert.equal(r.data.first, true);
-      const again = await p.c("/api/me/reveal", { json: {} });
-      assert.equal(again.data.receiver.id, r.data.receiver.id, "result changed on refresh");
-      assert.equal(again.data.first, false);
-      assert.ok(!JSON.stringify(r.data).includes('"giver'), "reveal leaks others");
-    } else {
-      assert.equal(r.status, 403);
-    }
-  }
-  assert.equal(received.size, 12);
 
   // reset needs the word RESET and a reason
   assert.equal((await admin("/api/admin/draw", { json: { action: "reset", confirm: "reset", reason: "x" } })).status, 400);
@@ -115,6 +120,7 @@ test("full flow: invite → rsvp → opt in → generate → reveal", { skip: !B
   assert.equal((await admin("/api/admin/draw", { json: { action: "reset", confirm: "RESET", reason: "ทดสอบระบบ" } })).status, 200);
   st = (await admin("/api/admin/state")).data;
   assert.equal(st.phase, "closed");
+  assert.equal(st.check.drawn, 0);
   assert.ok(st.audit.some(a => a.action === "draw_reset" && a.detail.reason === "ทดสอบระบบ"));
 
   // CSV export, budget, event edit
