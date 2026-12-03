@@ -1,6 +1,6 @@
 # Cast: who wears which costume
 
-Matched by the organizers in `/admin` on 3 Dec 2026. A fresh database is seeded with the same matches (`lib/seed.ts` → `SEED_MEMBERS`).
+Matched by the organizers in `/admin` on 3 Dec 2026. A fresh database is seeded with the same matches (`lib/seed.ts` → `SEED_MEMBERS`). ฟิว joined after launch; the live database gets him once through the migration in `lib/db.ts`.
 
 Each costume portrait `cNN` was made in Canva from real photo `pNN` (same number). Only the costume portrait is set for each member; the real-photo field is empty.
 
@@ -23,6 +23,7 @@ Each costume portrait `cNN` was made in Canva from real photo `pNN` (same number
 | m15 | พัตเตอร์ | พ. พ่อมดพัตเตอร์ | c01 | p01 | wizard (พ่อมด) |
 | m16 | อ้อน | พ. พร้อมนอนอ้อน | c15 | p15 | vacation mode (พนักงานพร้อมพัก) |
 | m17 | ฟ้า | พ. แพนด้าฟ้า | c18 | p18 | panda onesie (แพนด้า) |
+| m18 | ฟิว | พ. พ่อครัวฟิว | c19 | p19 | chef (พ่อครัว) — added 3 Dec 2026 |
 
 Not used: **c03** (chef, from p03).
 
@@ -51,6 +52,7 @@ Source photos uploaded to Canva (use as the image reference):
 | p07 | MAHco9qzjnQ | | p16 | MAHco06ZijQ |
 | p08 | MAHco_Sq_VU | | p17 | MAHcozFlSZg |
 | p09 | MAHcoyEbkUA | | p18 | MAHcozEIWgg |
+| | | | p19 | MAHcpV8fjJQ |
 
 Designs the portraits were exported from:
 
@@ -66,6 +68,7 @@ Designs the portraits were exported from:
 | c11 | DAHcpMefOkc |
 | c12 | DAHcpB7lhIo |
 | c15 | DAHcpDacvCY |
+| c19 | DAHcpXz3a44 (generated image MAHcpUFdJ5g) |
 | c06 | DAHcpE2k83Q (multi-page, s06–s12 batch; page order may not match) |
 | c13, c14, c16, c17, c18 | DAHcpHZZN1M (multi-page, s13–s18 batch; page order may not match) |
 

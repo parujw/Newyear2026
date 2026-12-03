@@ -47,11 +47,11 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   const ok = await admin("/a/" + (await adminKey()), { raw: true });
   assert.ok([302, 303, 307].includes(ok.status));
   let st = (await admin("/api/admin/state")).data;
-  assert.equal(st.members.length, 17);
+  assert.equal(st.members.length, 18);
   assert.equal(st.phase, "open");
 
   const pub = (await client()("/api/public")).data;
-  assert.equal(pub.members.length, 17);
+  assert.equal(pub.members.length, 18);
   for (const m of pub.members) assert.ok(!("pin" in m) && !("token" in m), "public list leaks secrets");
 
   // an unknown name is refused; picking a real name signs in (no PIN)
@@ -73,7 +73,7 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
     people.push({ m, c, inPool: !(i >= 12 && i < 15) });
   }
   const pool = people.filter(p => p.inPool);
-  assert.equal(pool.length, 14);
+  assert.equal(pool.length, 15);
 
   // organizers can pause the live draw
   assert.equal((await admin("/api/admin/draw", { json: { action: "close" } })).status, 200);
@@ -102,7 +102,7 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
     assert.equal(again.data.receiver.id, rid, "result changed on refresh");
     assert.equal(again.data.first, false);
   }
-  assert.equal(received.size, 14);
+  assert.equal(received.size, 15);
   assert.deepEqual([...received.keys()].sort(), pool.map(p => p.m.id).sort(), "every participant receives exactly once");
 
   // after drawing (or being drawn) you can't leave
@@ -110,7 +110,7 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
 
   st = (await admin("/api/admin/state")).data;
   assert.equal(st.check.ok, true);
-  assert.equal(st.check.drawn, 14);
+  assert.equal(st.check.drawn, 15);
   assert.equal(st.check.left, 0);
   assert.ok(!JSON.stringify(st).includes("receiver_id"), "admin state leaks who-got-whom");
 

@@ -24,6 +24,7 @@ export const LIBRARY: LibraryItem[] = [
   { id: "s16", photo: "/art/photos/p16.jpg", character: "/art/characters/c16.jpg", costume: "พนักงานส่งพัสดุ" },
   { id: "s17", photo: "/art/photos/p17.jpg", character: "/art/characters/c17.jpg", costume: "พ่อค้าแพะ" },
   { id: "s18", photo: "/art/photos/p18.jpg", character: "/art/characters/c18.jpg", costume: "แพนด้า" },
+  { id: "s19", photo: "/art/photos/p19.jpg", character: "/art/characters/c19.jpg", costume: "พ่อครัว" },
 ];
 
 // Who wears which costume portrait, and the character names set in /admin (3 Dec 2026).
@@ -47,6 +48,7 @@ export const SEED_MEMBERS: { nickname: string; character: string; art: string | 
   { nickname: "พัตเตอร์", character: "พ่อมด", art: "/art/characters/c01.jpg" },
   { nickname: "อ้อน", character: "พร้อมนอน", art: "/art/characters/c15.jpg" },
   { nickname: "ฟ้า", character: "แพนด้า", art: "/art/characters/c18.jpg" },
+  { nickname: "ฟิว", character: "พ่อครัว", art: "/art/characters/c19.jpg" },
 ];
 
 export type ScheduleItem = { time: string; title: string; scene: "meeting" | "break" | "opening" | "dinner" | "party" };

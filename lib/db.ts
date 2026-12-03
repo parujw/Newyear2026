@@ -110,10 +110,40 @@ export function adminKey(): string | undefined {
   return globalThis.__adminKey;
 }
 
+// One-time changes to a database that already exists (a fresh one gets them from the seed).
+// Each runs once, in a transaction, and is recorded in meta/migrations.
+const MIGRATIONS: { id: string; nickname: string }[] = [
+  { id: "2026-12-03-add-fiw", nickname: "ฟิว" }, // new member added after launch
+];
+
+async function migrate(fs: Firestore) {
+  const ref = fs.doc("meta/migrations");
+  for (const mg of MIGRATIONS) {
+    await fs.runTransaction(async tx => {
+      const done: string[] = (await tx.get(ref)).data()?.done ?? [];
+      if (done.includes(mg.id)) return;
+      const all = await listMembers(fs, tx);
+      if (!all.some(m => m.nickname === mg.nickname)) {
+        const s = SEED_MEMBERS.find(m => m.nickname === mg.nickname)!;
+        const next = Math.max(0, ...all.map(m => (/^m\d+$/.test(m.id) ? Number(m.id.slice(1)) : 0))) + 1;
+        const id = "m" + String(next).padStart(2, "0");
+        tx.create(fs.doc("members/" + id), {
+          nickname: s.nickname, character_name: s.character, costume: "", photo_url: null, character_url: s.art,
+          pin: randomPin(), token: randomToken(), sort: Math.max(0, ...all.map(m => m.sort)) + 1, pin_fails: 0, pin_locked_until: null,
+          invite_opened_at: null, rsvp: null, rsvp_at: null, draw_opt: null, draw_opt_at: null, result_viewed_at: null,
+          created_at: FieldValue.serverTimestamp(),
+        });
+        tx.set(fs.collection("auditLog").doc(), { at: FieldValue.serverTimestamp(), actor: "system", action: "member_add", detail: { id, nickname: s.nickname, migration: mg.id } });
+      }
+      tx.set(ref, { done: [...done, mg.id] }, { merge: true });
+    });
+  }
+}
+
 export async function db(): Promise<Firestore> {
   const fs = store();
   if (!globalThis.__fsReady) {
-    globalThis.__fsReady = seed(fs).then(() => loadSecret(fs)).catch(e => {
+    globalThis.__fsReady = seed(fs).then(() => migrate(fs)).then(() => loadSecret(fs)).catch(e => {
       globalThis.__fsReady = undefined;
       throw e;
     });
