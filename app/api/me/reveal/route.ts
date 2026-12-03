@@ -7,7 +7,7 @@ import { memberId } from "@/lib/auth";
 export const POST = route(async () => {
   const fs = await db();
   const id = await memberId();
-  if (!id) throw new HttpError(401, "กรุณาเลือกชื่อและใส่ PIN ก่อน");
+  if (!id) throw new HttpError(401, "กรุณาเลือกชื่อของคุณก่อน");
   const res = await fs.runTransaction(async tx => {
     const m = await getMember(fs, id, tx);
     if (!m) throw new HttpError(401, "ไม่พบชื่อนี้ในรายชื่อแล้ว เลือกชื่อใหม่อีกครั้ง");

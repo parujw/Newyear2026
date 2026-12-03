@@ -7,12 +7,11 @@ import { Goat } from "../Goat";
 import { sfx } from "../sound";
 import { BigButton, GoatParade, LiveGoat } from "../ui";
 
-// STEP 01 — Who are you? Pick a nickname, type the personal PIN, open the envelope.
+// STEP 01 — Who are you? Pick a nickname and open the envelope.
 export function StepWho({ members, onIn, toast, resumeName }: {
   members: PublicMember[]; onIn: (m: Me) => void; toast: (m: string) => void; resumeName?: string;
 }) {
   const [id, setId] = useState("");
-  const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState<Me | null>(null);
   const reduce = useReducedMotion();
@@ -22,10 +21,9 @@ export function StepWho({ members, onIn, toast, resumeName }: {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!id) return toast("เลือกชื่อเล่นของคุณก่อน");
-    if (!/^\d{4}$/.test(pin)) return toast("PIN เป็นตัวเลข 4 หลัก ดูได้จากข้อความที่ทีมงานส่งให้");
     setBusy(true);
     try {
-      const me = await api<Me>("/api/auth/login", { json: { memberId: id, pin } });
+      const me = await api<Me>("/api/auth/login", { json: { memberId: id } });
       await api<Me>("/api/me/action", { json: { type: "open" } }).catch(() => me);
       setOpening(me);
       sfx.whoosh();
@@ -78,15 +76,8 @@ export function StepWho({ members, onIn, toast, resumeName }: {
             {members.map(m => <option key={m.id} value={m.id}>{m.nickname}</option>)}
           </select>
         </label>
-        <label className="field">
-          <span>PIN ส่วนตัว 4 หลัก</span>
-          <input
-            id="who-pin" inputMode="numeric" pattern="\d{4}" maxLength={4} autoComplete="one-time-code"
-            value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="••••"
-          />
-        </label>
         <BigButton type="submit" busy={busy}>เปิดบัตรเชิญ</BigButton>
-        <p className="note">ไม่มี PIN? ขอจากทีมจัดงาน หรือเปิดจากลิงก์บัตรเชิญส่วนตัวใน LINE</p>
+        <p className="note">เลือกชื่อของตัวเองนะ ห้ามแอบเปิดของเพื่อน!</p>
       </form>
 
       {opening ? (

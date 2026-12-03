@@ -227,7 +227,6 @@ function Members({ st, run, say }: { st: State; run: Run; say: (t: string, bad?:
                 <i className={"pill " + (m.rsvp === "yes" ? "pill--ok" : m.rsvp === "no" ? "pill--no" : "")}>{m.rsvp === "yes" ? "มางาน" : m.rsvp === "no" ? "ไม่มา" : "ยังไม่ตอบ"}</i>
                 <i className={"pill " + (m.drawOpt === "in" ? "pill--ok" : m.drawOpt === "out" ? "pill--no" : "")}>{m.drawOpt === "in" ? "ร่วมจับ" : m.drawOpt === "out" ? "ไม่จับ" : "จับ?"}</i>
                 {m.participant ? <i className="pill pill--gold">{m.resultViewedAt ? "ดูผลแล้ว" : "ใน Matching"}</i> : null}
-                {m.locked ? <i className="pill pill--no">PIN ถูกล็อก</i> : null}
               </span>
             </button>
             {open === m.id ? <MemberEdit m={m} st={st} run={run} say={say} copy={copy} origin={origin} drawLocked={locked} /> : null}
@@ -244,7 +243,7 @@ function MemberEdit({ m, st, run, say, copy, origin, drawLocked }: {
   const [f, setF] = useState({ nickname: m.nickname, character: m.character, costume: m.costume, photo: m.photo, art: m.art });
   const path = "/api/admin/members/" + m.id;
   const link = origin + "/i/" + m.token;
-  const invite = `บัตรเชิญ พ.แพะ พาเฮ 2027 ของ ${m.nickname}\n${link}\n(หรือเลือกชื่อแล้วใส่ PIN ${m.pin})`;
+  const invite = `บัตรเชิญ พ.แพะ พาเฮ 2027 ของ ${m.nickname}\n${link}`;
   return (
     <div className="medit">
       <div className="agrid">
@@ -260,13 +259,10 @@ function MemberEdit({ m, st, run, say, copy, origin, drawLocked }: {
         <button type="button" className="abtn" onClick={() => run(path, { method: "PATCH", json: f }, "บันทึกแล้ว")}>บันทึก</button>
       </div>
       <div className="medit__access">
-        <div><span className="amuted">PIN</span> <b className="mono">{m.pin}</b></div>
         <div className="medit__link"><span className="amuted">ลิงก์ส่วนตัว</span> <code>{link}</code></div>
         <div className="arow">
           <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => copy(invite)}>คัดลอกข้อความส่ง LINE</button>
-          <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => confirm("สุ่ม PIN ใหม่ให้ " + m.nickname + "?") && run(path + "/reset-pin", { json: { what: "pin" } }, "ออก PIN ใหม่แล้ว")}>สุ่ม PIN ใหม่</button>
           <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => confirm("ออกลิงก์ใหม่? ลิงก์เดิมจะใช้ไม่ได้") && run(path + "/reset-pin", { json: { what: "token" } }, "ออกลิงก์ใหม่แล้ว")}>ออกลิงก์ใหม่</button>
-          {m.locked ? <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => run(path, { method: "PATCH", json: { unlock: true } }, "ปลดล็อกแล้ว")}>ปลดล็อก PIN</button> : null}
         </div>
       </div>
       <div className="arow">

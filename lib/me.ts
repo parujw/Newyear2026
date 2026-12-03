@@ -4,7 +4,7 @@ import { memberId } from "./auth";
 
 export async function requireMember(fs: DB): Promise<MemberRow> {
   const id = await memberId();
-  if (!id) throw new HttpError(401, "กรุณาเลือกชื่อและใส่ PIN ก่อน");
+  if (!id) throw new HttpError(401, "กรุณาเลือกชื่อของคุณก่อน");
   const m = await getMember(fs, id);
   if (!m) throw new HttpError(401, "ไม่พบชื่อนี้ในรายชื่อแล้ว เลือกชื่อใหม่อีกครั้ง");
   return m;

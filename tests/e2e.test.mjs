@@ -54,16 +54,14 @@ test("full flow: invite → rsvp → opt in → generate → reveal", { skip: !B
   assert.equal(pub.members.length, 17);
   for (const m of pub.members) assert.ok(!("pin" in m) && !("token" in m), "public list leaks secrets");
 
-  // wrong PIN is refused, right PIN signs in
-  const m0 = st.members[0];
-  const wrong = client();
-  assert.equal((await wrong("/api/auth/login", { json: { memberId: m0.id, pin: m0.pin === "0000" ? "1111" : "0000" } })).status, 401);
+  // an unknown name is refused; picking a real name signs in (no PIN)
+  assert.equal((await client()("/api/auth/login", { json: { memberId: "nobody" } })).status, 404);
 
   // sign everyone in: 12 join the draw, 3 opt out, 2 stay silent
   const people = [];
   for (const [i, m] of st.members.entries()) {
     const c = client();
-    const r = i % 2 ? await c("/api/auth/login", { json: { memberId: m.id, pin: m.pin } }) : await c("/i/" + m.token, { raw: true }).then(x => ({ status: x.status }));
+    const r = i % 2 ? await c("/api/auth/login", { json: { memberId: m.id } }) : await c("/i/" + m.token, { raw: true }).then(x => ({ status: x.status }));
     assert.ok([200, 302, 303, 307].includes(r.status), "login " + m.nickname + " " + r.status);
     const me = await c("/api/me");
     assert.equal(me.status, 200);

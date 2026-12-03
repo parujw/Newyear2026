@@ -3,7 +3,7 @@
 The invitation and gift-exchange site for the บขย. New Year party. It is mobile first and shared through LINE.
 
 - Members see eight steps: who are you → personal invitation and RSVP → timeline → activities → gift rules and opt in → waiting room → game-show draw → "แล้วมาเจอกัน!" poster.
-- Organizers use `/admin`: overview, members, PINs and links, photos, event details, draw control, matching check, CSV export, budget, and audit log.
+- Organizers use `/admin`: overview, members (sign in by picking their name; no PIN), personal links, photos, event details, draw control, matching check, CSV export, budget, and audit log.
 
 Stack: Next.js 15 (App Router), TypeScript, Tailwind v4, Framer Motion, **Firebase**: Firestore as the database and App Hosting to run Next.js. Every database call happens on the server through `firebase-admin`. Browsers never connect to Firestore directly, and `firestore.rules` blocks all client access.
 
@@ -18,7 +18,7 @@ npm run emulator                # terminal 1: Firestore emulator on port 8080
 npm run dev                     # terminal 2: http://localhost:3000 , organizers at /admin
 ```
 
-On first start, the app seeds the 17 members, the event details and the budget by itself. Each member gets a random 4-digit PIN and a personal link.
+On first start, the app seeds the 17 members, the event details and the budget by itself. Each member gets a personal link. Members can also sign in by picking their name (there is no PIN).
 
 | Variable | What it is |
 |---|---|
@@ -43,7 +43,7 @@ Project: `newyearparty2026-323e8` (Blaze plan, which App Hosting requires).
 4. **Get the admin link (no password)**: Firestore Database → `meta` → `secret` → copy `admin_link_path` (`/a/…`) → append it to the site address → open it. That browser stays signed in as an organizer for 30 days.
    - If the link leaks, delete the `admin_key` field. The server issues a new link after its next restart or rollout.
    - Want a password as well? Set an `ADMIN_PASSWORD` environment variable on the backend (Settings → Environment, as a secret) and roll out again.
-5. In `/admin`: match each member to their real photo and costume portrait (s01–s18), then send each person their link and PIN on LINE.
+5. In `/admin`: match each member to their real photo and costume portrait (s01–s18), then send the site (or each person's link) on LINE.
 
 You don't need `SESSION_SECRET`: the server generates the cookie-signing key itself and keeps it in `meta/secret`.
 

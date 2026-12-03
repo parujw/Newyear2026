@@ -85,7 +85,7 @@ export default function Journey() {
     setSoundState(soundOn());
     void boot();
     const q = new URLSearchParams(location.search).get("e");
-    if (q === "link") toast("ลิงก์บัตรเชิญนี้ใช้ไม่ได้แล้ว เลือกชื่อแล้วใส่ PIN แทนได้เลย");
+    if (q === "link") toast("ลิงก์บัตรเชิญนี้ใช้ไม่ได้แล้ว เลือกชื่อของคุณแทนได้เลย");
     if (q) history.replaceState(null, "", "/");
   }, [boot, toast]);
 
