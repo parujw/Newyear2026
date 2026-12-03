@@ -113,22 +113,36 @@ export function StepGame({ c }: { c: Ctx }) {
     celebrate({ fireworks: true, ms: 4000 });
   }, [celebrate]);
 
+  // The slot always spins, also with "Reduce Motion" on (then shorter); only the shaking is dropped.
   const spin = useCallback((r: Reveal) => {
     clear();
     setMode("spinning");
-    if (reduce) { timers.current.push(setTimeout(() => land(r), 600)); return; }
     const pool = r.roster.filter(p => p.id !== me.member.id);
-    const { seq, delays } = buildSpin(pool, r.receiver, 46);
-    const total = delays.reduce((a, b) => a + b, 0);
-    sfx.drumroll(total / 1000);
-    sfx.bleat(0.9);
+    const { seq, delays } = buildSpin(pool, r.receiver, reduce ? 20 : 46);
     let t = 0;
     seq.forEach((p, i) => {
       t += delays[i];
       timers.current.push(setTimeout(() => { setShown(p); sfx.tick(i); }, t));
     });
     timers.current.push(setTimeout(() => land(r), t + 450));
+    sfx.drumroll(t / 1000);
+    sfx.bleat(0.9);
   }, [land, me.member.id, reduce]);
+
+  // Spins at full speed while the server draws, so the stage moves the moment the button is pressed.
+  const preSpin = useCallback(() => {
+    clear();
+    setMode("spinning");
+    const pool = c.members.filter(p => p.id !== me.member.id);
+    if (!pool.length) return;
+    let i = 0;
+    const step = () => {
+      setShown(pool[Math.floor(Math.random() * pool.length)]);
+      sfx.tick(i++);
+      timers.current.push(setTimeout(step, 60));
+    };
+    step();
+  }, [c.members, me.member.id]);
 
   // Returning after a refresh: show the same, already locked result straight away.
   // Runs once on mount only, so it never cuts into a spin started on this screen.
@@ -145,12 +159,14 @@ export function StepGame({ c }: { c: Ctx }) {
 
   async function start() {
     setBusy(true);
+    preSpin();
     try {
       const r = await api<Reveal>("/api/me/reveal", { json: {} });
       setData(r);
       spin(r);
       void c.refresh();
     } catch (e) {
+      clear(); setShown(null); setMode("ready");
       c.toast(e instanceof Error ? e.message : "เปิดผลไม่สำเร็จ");
       void c.refresh();
     } finally {

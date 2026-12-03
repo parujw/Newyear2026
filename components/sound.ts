@@ -41,7 +41,7 @@ function noise(dur: number, vol: number, when = 0, hp = 800) {
   s.buffer = buf; s.connect(f).connect(g).connect(a.destination); s.start(a.currentTime + when);
 }
 
-export const sfx = {
+const raw = {
   tap: () => tone(880, 0.05, "triangle", 0.05),
   tick: (i: number) => tone(620 + (i % 4) * 90, 0.04, "square", 0.03),
   // "แบ๊ะะะ": a sawtooth with fast vibrato through a vowel-ish band-pass filter
@@ -68,3 +68,10 @@ export const sfx = {
   whoosh: () => noise(0.35, 0.08, 0, 2000),
   chime: () => { tone(1047, 0.25, "sine", 0.07); tone(1568, 0.35, "sine", 0.05, 0.08); },
 };
+
+// Sound must never break the show: on phones the audio engine can be blocked or interrupted
+// (e.g. iPhone on the first tap), so every effect swallows its own errors.
+type Sfx = typeof raw;
+export const sfx = Object.fromEntries(
+  Object.entries(raw).map(([k, f]) => [k, (...a: unknown[]) => { try { (f as (...x: unknown[]) => void)(...a); } catch {} }]),
+) as Sfx;
