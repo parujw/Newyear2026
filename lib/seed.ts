@@ -25,30 +25,50 @@ export const LIBRARY: LibraryItem[] = [
   { id: "s17", photo: "/art/photos/p17.jpg", character: "/art/characters/c17.jpg", costume: "พ่อค้าแพะ" },
   { id: "s18", photo: "/art/photos/p18.jpg", character: "/art/characters/c18.jpg", costume: "แพนด้า" },
   { id: "s19", photo: "/art/photos/p19.jpg", character: "/art/characters/c19.jpg", costume: "พ่อครัว" },
+  // Second set of costumes (3 Dec 2026). Same photo numbers; files in /art/characters/v2/.
+  { id: "v17", photo: "/art/photos/p17.jpg", character: "/art/characters/v2/c17.jpg", costume: "ร็อกสตาร์ (พี่เสก)" },
+  { id: "v16", photo: "/art/photos/p16.jpg", character: "/art/characters/v2/c16.jpg", costume: "พระถังซัมจั๋ง" },
+  { id: "v10", photo: "/art/photos/p10.jpg", character: "/art/characters/v2/c10.jpg", costume: "พยาบาล" },
+  { id: "v06", photo: "/art/photos/p06.jpg", character: "/art/characters/v2/c06.jpg", costume: "โพไซดอน" },
+  { id: "v07", photo: "/art/photos/p07.jpg", character: "/art/characters/v2/c07.jpg", costume: "แพะ" },
+  { id: "v12", photo: "/art/photos/p12.jpg", character: "/art/characters/v2/c12.jpg", costume: "พยากรณ์อากาศ" },
+  { id: "v08", photo: "/art/photos/p08.jpg", character: "/art/characters/v2/c08.jpg", costume: "พจมาน" },
+  { id: "v02", photo: "/art/photos/p02.jpg", character: "/art/characters/v2/c02.jpg", costume: "ผู้พิพากษา" },
+  { id: "v14", photo: "/art/photos/p14.jpg", character: "/art/characters/v2/c14.jpg", costume: "พาวเวอร์พัฟเกิร์ล (ชมพู)" },
+  { id: "v11", photo: "/art/photos/p11.jpg", character: "/art/characters/v2/c11.jpg", costume: "พิลาทิส" },
+  { id: "v13", photo: "/art/photos/p13.jpg", character: "/art/characters/v2/c13.jpg", costume: "พาวเวอร์พัฟเกิร์ล (ฟ้า)" },
+  { id: "v04", photo: "/art/photos/p04.jpg", character: "/art/characters/v2/c04.jpg", costume: "เพนกวิน" },
+  { id: "v05", photo: "/art/photos/p05.jpg", character: "/art/characters/v2/c05.jpg", costume: "พริตตี้" },
+  { id: "v09", photo: "/art/photos/p09.jpg", character: "/art/characters/v2/c09.jpg", costume: "นักร้องเพื่อชีวิต (พงษ์สิทธิ์)" },
+  { id: "v01", photo: "/art/photos/p01.jpg", character: "/art/characters/v2/c01.jpg", costume: "พาวเวอร์พัฟเกิร์ล (เขียว)" },
+  { id: "v15", photo: "/art/photos/p15.jpg", character: "/art/characters/v2/c15.jpg", costume: "พญานาค" },
+  { id: "v18", photo: "/art/photos/p18.jpg", character: "/art/characters/v2/c18.jpg", costume: "พะยูน" },
+  { id: "v19", photo: "/art/photos/p19.jpg", character: "/art/characters/v2/c19.jpg", costume: "พระเอกลิเก" },
 ];
 
-// Who wears which costume portrait, and the character names set in /admin (3 Dec 2026).
-// Shown as "พ. " + character + nickname, e.g. "พ. พ่อเก๋".
-// Full list with the Canva source IDs: CAST.md. c03 is not used by anyone.
+// Who wears which costume portrait, and their character names (second set, 3 Dec 2026).
+// Shown as "พ. " + character + nickname, e.g. "พ. พี่เสกเก๋". The first set (c01–c19) is kept
+// in LIBRARY and listed in CAST.md. The live database gets this set through the "new-cast"
+// migration in lib/db.ts.
 export const SEED_MEMBERS: { nickname: string; character: string; art: string | null }[] = [
-  { nickname: "เก๋", character: "พ่อ", art: "/art/characters/c17.jpg" },
-  { nickname: "เติ้ล", character: "พัสดุ", art: "/art/characters/c16.jpg" },
-  { nickname: "แตง", character: "พนักงานต้อนรับบนเครื่องบิน", art: "/art/characters/c10.jpg" },
-  { nickname: "ทวน", character: "พระเอกลิเก", art: "/art/characters/c06.jpg" },
-  { nickname: "ไต้ฝุ่น", character: "พนักงานดับเพลิง", art: "/art/characters/c07.jpg" },
-  { nickname: "พฤกษ์", character: "พญานาค", art: "/art/characters/c12.jpg" },
-  { nickname: "ปลา", character: "พรรณไม้", art: "/art/characters/c08.jpg" },
-  { nickname: "ตัง", character: "พิธีกร", art: "/art/characters/c02.jpg" },
-  { nickname: "เมษ์", character: "พริก", art: "/art/characters/c14.jpg" },
-  { nickname: "แนน", character: "พราน", art: "/art/characters/c11.jpg" },
-  { nickname: "อุ่น", character: "พิซซ่า", art: "/art/characters/c13.jpg" },
-  { nickname: "อลัน", character: "พ่อค้า", art: "/art/characters/c04.jpg" },
-  { nickname: "วัลย์", character: "พยาบาล", art: "/art/characters/c05.jpg" },
-  { nickname: "ปั้น", character: "พ่อบ้าน", art: "/art/characters/c09.jpg" },
-  { nickname: "พัตเตอร์", character: "พ่อมด", art: "/art/characters/c01.jpg" },
-  { nickname: "อ้อน", character: "พร้อมนอน", art: "/art/characters/c15.jpg" },
-  { nickname: "ฟ้า", character: "แพนด้า", art: "/art/characters/c18.jpg" },
-  { nickname: "ฟิว", character: "พ่อครัว", art: "/art/characters/c19.jpg" },
+  { nickname: "เก๋", character: "พี่เสก", art: "/art/characters/v2/c17.jpg" },
+  { nickname: "เติ้ล", character: "พระถังซัมจั๋ง", art: "/art/characters/v2/c16.jpg" },
+  { nickname: "แตง", character: "พยาบาล", art: "/art/characters/v2/c10.jpg" },
+  { nickname: "ทวน", character: "โพไซดอน", art: "/art/characters/v2/c06.jpg" },
+  { nickname: "ไต้ฝุ่น", character: "แพะ", art: "/art/characters/v2/c07.jpg" },
+  { nickname: "พฤกษ์", character: "พยากรณ์อากาศ", art: "/art/characters/v2/c12.jpg" },
+  { nickname: "ปลา", character: "พจมาน", art: "/art/characters/v2/c08.jpg" },
+  { nickname: "ตัง", character: "พิพากษา", art: "/art/characters/v2/c02.jpg" },
+  { nickname: "เมษ์", character: "พาวเวอร์พัฟเกิร์ล", art: "/art/characters/v2/c14.jpg" },
+  { nickname: "แนน", character: "พิลาทิส", art: "/art/characters/v2/c11.jpg" },
+  { nickname: "อุ่น", character: "พาวเวอร์พัฟเกิร์ล", art: "/art/characters/v2/c13.jpg" },
+  { nickname: "อลัน", character: "เพนกวิน", art: "/art/characters/v2/c04.jpg" },
+  { nickname: "วัลย์", character: "พริตตี้", art: "/art/characters/v2/c05.jpg" },
+  { nickname: "ปั้น", character: "พงษ์สิทธิ์ คำภีร์", art: "/art/characters/v2/c09.jpg" },
+  { nickname: "พัตเตอร์", character: "พาวเวอร์พัฟเกิร์ล", art: "/art/characters/v2/c01.jpg" },
+  { nickname: "อ้อน", character: "พญานาค", art: "/art/characters/v2/c15.jpg" },
+  { nickname: "ฟ้า", character: "พะยูน", art: "/art/characters/v2/c18.jpg" },
+  { nickname: "ฟิว", character: "พระเอกลิเก", art: "/art/characters/v2/c19.jpg" },
 ];
 
 export type ScheduleItem = { time: string; title: string; scene: "travel" | "temple" | "meeting" | "break" | "opening" | "dinner" | "party" };

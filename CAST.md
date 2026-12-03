@@ -1,6 +1,35 @@
 # Cast: who wears which costume
 
-Matched by the organizers in `/admin` on 3 Dec 2026. A fresh database is seeded with the same matches (`lib/seed.ts` → `SEED_MEMBERS`). ฟิว joined after launch; the live database gets him once through the migration in `lib/db.ts`.
+Current cast: **second set**, chosen on 3 Dec 2026 and in use in the app. A fresh database is seeded with it (`lib/seed.ts` → `SEED_MEMBERS`); the live database got it once through the `2026-12-03-new-cast` migration in `lib/db.ts` (matched by nickname; each change is in the audit log with the old values).
+
+Each new portrait is `public/art/characters/v2/cNN.jpg`, made in Canva from real photo `pNN` (same number). The first-set files `public/art/characters/cNN.jpg` are kept unchanged, and both sets can be picked in `/admin` → สมาชิก (first set: s01–s19, second set: v01–v19).
+
+| Member | Nickname | Shown as | Portrait | Made from photo | Costume | Canva image | Canva design |
+|---|---|---|---|---|---|---|---|
+| m01 | เก๋ | พ. พี่เสกเก๋ | v2/c17 | p17 | rock star: studded leather jacket, bandana, electric guitar | MAHcq0z2KG4 | DAHcq7kQIwo |
+| m02 | เติ้ล | พ. พระถังซัมจั๋งเติ้ล | v2/c16 | p16 | pilgrim monk: red-gold kasaya, five-Buddha crown, staff | MAHcq-j3l1g | DAHcq8GXp6U |
+| m03 | แตง | พ. พยาบาลแตง | v2/c10 | p10 | nurse: white uniform, cap, stethoscope | MAHcq2SwGmg | DAHcq5R9ec4 |
+| m04 | ทวน | พ. โพไซดอนทวน | v2/c06 | p06 | Poseidon: toga, gold crown, trident | MAHcq8n4MK4 | DAHcq5ne6zo |
+| m05 | ไต้ฝุ่น | พ. แพะไต้ฝุ่น | v2/c07 | p07 | fluffy white goat suit with horns, bell collar | MAHcq2D28ys | DAHcqyAJfAY |
+| m06 | พฤกษ์ | พ. พยากรณ์อากาศพฤกษ์ | v2/c12 | p12 | TV weather presenter: suit, pointer, umbrella, sun/cloud props | MAHcq9jSn3k | DAHcq_M5QiI |
+| m07 | ปลา | พ. พจมานปลา | v2/c08 | p08 | 1950s Thai lady: pink silk blouse and pha sin, bun with jasmine | MAHcq3Y6Fd8 | DAHcqxM_vbA |
+| m08 | ตัง | พ. พิพากษาตัง | v2/c02 | p02 | judge: black robe, gavel | MAHcq5q6vVA | DAHcq2MnXkY |
+| m09 | เมษ์ | พ. พาวเวอร์พัฟเกิร์ลเมษ์ | v2/c14 | p14 | pink superhero-girl dress, black belt, red bow | MAHcqzME7eo | DAHcq7DYnd0 |
+| m10 | แนน | พ. พิลาทิสแนน | v2/c11 | p11 | pilates activewear, pilates ring | MAHcqzhkchc | DAHcq_wEKYk |
+| m11 | อุ่น | พ. พาวเวอร์พัฟเกิร์ลอุ่น | v2/c13 | p13 | blue superhero-girl dress, black belt, pigtails | MAHcq8pDwco | DAHcq4aGTCY |
+| m12 | อลัน | พ. เพนกวินอลัน | v2/c04 | p04 | penguin onesie, orange bow tie | MAHcq_2rlSo | DAHcq7QE-Po |
+| m13 | วัลย์ | พ. พริตตี้วัลย์ | v2/c05 | p05 | event presenter: sparkly dress, sash, microphone | MAHcq1D5XRs | DAHcqwnMFUs |
+| m14 | ปั้น | พ. พงษ์สิทธิ์ คำภีร์ ปั้น | v2/c09 | p09 | folk-rock singer style: denim shirt, red bandana, acoustic guitar (own face, not the celebrity's) | MAHcq4F6caA | DAHcq1U_Ccc |
+| m15 | พัตเตอร์ | พ. พาวเวอร์พัฟเกิร์ลพัตเตอร์ | v2/c01 | p01 | green superhero-girl dress, black belt | MAHcqwNPGaA | DAHcq4JF-G0 |
+| m16 | อ้อน | พ. พญานาคอ้อน | v2/c15 | p15 | golden naga armour and crown | MAHcqwbVHm8 | DAHcqyyzA7U |
+| m17 | ฟ้า | พ. พะยูนฟ้า | v2/c18 | p18 | grey dugong onesie with sea-grass | MAHcq9_wexA | DAHcq7Czz4Y |
+| m18 | ฟิว | พ. พระเอกลิเกฟิว | v2/c19 | p19 | likay hero: sequinned jacket, jeweled headdress with plume | MAHcq3Na-3E | DAHcq1vj8og |
+
+Names are shown as “พ. ” + character + nickname. When the character has a space in it, a space is added before the nickname (พ. พงษ์สิทธิ์ คำภีร์ ปั้น).
+
+## First set (kept, no longer used)
+
+Used from launch until 3 Dec 2026. Files: `public/art/characters/cNN.jpg`.
 
 Each costume portrait `cNN` was made in Canva from real photo `pNN` (same number). Only the costume portrait is set for each member; the real-photo field is empty.
 
@@ -32,7 +61,7 @@ Character names are set in `/admin` and shown as “พ. ” + character + nickn
 ## Changing a costume
 
 1. In Canva, generate a new image with the person's source photo (below) as the reference. Keep the face the same: no text on the image and no sunglasses.
-2. Export at 1080 px wide, crop/resize to 600×800 (3:4) and replace `public/art/characters/cNN.jpg` **using the same file name**. Nothing needs to change in `/admin` or Firestore.
+2. Export at 1080 px wide, crop/resize to 600×800 (3:4) and replace `public/art/characters/v2/cNN.jpg` **using the same file name**. Nothing needs to change in `/admin` or Firestore.
 3. Push to `main`; Vercel redeploys by itself.
 
 To give someone a different existing portrait instead, change it in `/admin` → สมาชิก, and update this table and `SEED_MEMBERS`.
@@ -54,7 +83,7 @@ Source photos uploaded to Canva (use as the image reference):
 | p09 | MAHcoyEbkUA | | p18 | MAHcozEIWgg |
 | | | | p19 | MAHcpV8fjJQ |
 
-Designs the portraits were exported from:
+Designs the first-set portraits were exported from:
 
 | Portrait | Canva design |
 |---|---|
@@ -72,4 +101,4 @@ Designs the portraits were exported from:
 | c06 | DAHcpE2k83Q (multi-page, s06–s12 batch; page order may not match) |
 | c13, c14, c16, c17, c18 | DAHcpHZZN1M (multi-page, s13–s18 batch; page order may not match) |
 
-The files in `public/art/characters/` are the source of truth. If the Canva copies are gone, regenerate from `public/art/photos/pNN.jpg`.
+The files in `public/art/characters/` (and `v2/`) are the source of truth. If the Canva copies are gone, regenerate from `public/art/photos/pNN.jpg`.

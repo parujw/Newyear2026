@@ -163,9 +163,30 @@ function setEvent(id: string, patch: Partial<EventSettings>): Migration {
   };
 }
 
+// Give every member (matched by nickname) the character name and portrait in SEED_MEMBERS.
+// Members added in /admin that are not in SEED_MEMBERS are left alone.
+function setCast(id: string): Migration {
+  return {
+    id,
+    run: async (fs, tx) => {
+      const all = await listMembers(fs, tx);
+      for (const s of SEED_MEMBERS) {
+        const cur = all.find(m => m.nickname === s.nickname);
+        if (!cur || (cur.character_name === s.character && cur.character_url === s.art)) continue;
+        tx.update(fs.doc("members/" + cur.id), { character_name: s.character, character_url: s.art });
+        logSystem(fs, tx, "member_edit", {
+          id: cur.id, fields: ["character_name", "character_url"], migration: id,
+          before: { character_name: cur.character_name, character_url: cur.character_url },
+        });
+      }
+    },
+  };
+}
+
 const MIGRATIONS: Migration[] = [
   addMember("2026-12-03-add-fiw-v2", "ฟิว"),
   setEvent("2026-12-03-date-schedule", { dateText: DEFAULT_EVENT.dateText, schedule: DEFAULT_EVENT.schedule }),
+  setCast("2026-12-03-new-cast"),
 ];
 
 async function migrate(fs: Firestore) {
