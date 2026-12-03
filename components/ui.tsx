@@ -3,14 +3,20 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Goat, type GoatProps } from "./Goat";
 import { sfx } from "./sound";
 
-export function BigButton({ children, onClick, disabled, variant = "gold", type = "button", busy }: {
+// `next` marks the step's next action for the guide (lower number = first); `hint` finishes
+// "เลื่อนลงเพื่อ…", `tap` is the bubble text shown over it.
+export function BigButton({ children, onClick, disabled, variant = "gold", type = "button", busy, next, hint, tap }: {
   children: React.ReactNode; onClick?: () => void; disabled?: boolean; variant?: "gold" | "pink" | "ghost"; type?: "button" | "submit"; busy?: boolean;
+  next?: number; hint?: string; tap?: string;
 }) {
   return (
     <motion.button
       type={type}
       className={"bigbtn bigbtn--" + variant}
       disabled={disabled || busy}
+      data-next={next}
+      data-hint={next ? hint : undefined}
+      data-tap={next ? tap ?? "แตะตรงนี้" : undefined}
       whileTap={{ scale: 0.95 }}
       onClick={() => { sfx.tap(); onClick?.(); }}
     >

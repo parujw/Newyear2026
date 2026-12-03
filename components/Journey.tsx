@@ -5,6 +5,7 @@ import { api, ApiError, type Me, type PublicMember } from "./api";
 import { Confetti, type ConfettiHandle } from "./Confetti";
 import { setSound, soundOn } from "./sound";
 import { Toast } from "./ui";
+import { GuideCard, NextPointer } from "./Guide";
 import { StepWho } from "./steps/StepWho";
 import { StepInvite } from "./steps/StepInvite";
 import { StepProgram } from "./steps/StepProgram";
@@ -147,6 +148,7 @@ export default function Journey() {
             exit={{ opacity: 0, y: -24 }}
             transition={{ duration: 0.35 }}
           >
+            {ctx && step > 1 ? <GuideCard step={step} me={ctx.me} /> : null}
             {step === 1 || !ctx ? (
               <StepWho
                 members={members ?? []}
@@ -180,6 +182,7 @@ export default function Journey() {
           ))}
         </nav>
       ) : null}
+      {!booting && !bootError ? <NextPointer step={step} /> : null}
       <Confetti ref={confetti} />
       <Toast msg={msg} />
     </div>

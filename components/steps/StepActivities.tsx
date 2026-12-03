@@ -76,7 +76,7 @@ export function StepActivities({ c }: { c: Ctx }) {
           </motion.article>
         ))}
       </div>
-      <BigButton onClick={() => c.go(5)}>ไปดูกติกาแลกของขวัญ</BigButton>
+      <BigButton onClick={() => c.go(5)} next={1} hint="ไปขั้นต่อไป" tap="แตะเพื่อไปต่อ">ไปดูกติกาแลกของขวัญ</BigButton>
     </section>
   );
 }

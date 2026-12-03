@@ -268,7 +268,7 @@ export function StepGame({ c }: { c: Ctx }) {
           <motion.div key="ready" className="game__cta" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             {me.canReveal ? (
               <>
-                <BigButton variant="pink" busy={busy} onClick={start}>พ. พร้อมลุ้น!</BigButton>
+                <BigButton variant="pink" busy={busy} onClick={start} next={1} hint="เริ่มจับฉลาก" tap="แตะเพื่อเริ่มจับฉลาก">พ. พร้อมลุ้น!</BigButton>
                 <p className="note">{me.drawn ? "คุณจับไปแล้ว กดเพื่อดูผลเดิมอีกครั้ง" : "กดแล้วระบบสุ่มทันที ไม่มีวันได้ตัวเอง ผลจะล็อกเป็นของคุณ"}</p>
               </>
             ) : (
@@ -282,7 +282,7 @@ export function StepGame({ c }: { c: Ctx }) {
           </motion.div>
         ) : mode === "curtain" ? (
           <motion.div key="curtain" className="game__cta" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <BigButton variant="pink" onClick={openCurtain}>เปิดม่าน!</BigButton>
+            <BigButton variant="pink" onClick={openCurtain} next={1} hint="เปิดม่าน" tap="แตะเพื่อเปิดม่าน">เปิดม่าน!</BigButton>
             <p className="note">ผู้รับของขวัญของคุณอยู่หลังม่านนี้ พร้อมแล้วกดเปิดเลย</p>
           </motion.div>
         ) : mode === "result" && data ? (
@@ -293,7 +293,7 @@ export function StepGame({ c }: { c: Ctx }) {
             <div className="result__btns">
               <BigButton busy={saving} onClick={save}>บันทึกภาพผลลัพธ์</BigButton>
               <BigButton variant="ghost" onClick={() => spin(data)}>ดูแอนิเมชันอีกครั้ง</BigButton>
-              <BigButton variant="pink" onClick={() => c.go(8)}>ไปหน้าสรุปงาน</BigButton>
+              <BigButton variant="pink" onClick={() => c.go(8)} next={1} hint="ไปหน้าสรุปงาน" tap="แตะเพื่อไปหน้าสรุป">ไปหน้าสรุปงาน</BigButton>
             </div>
           </motion.div>
         ) : null}

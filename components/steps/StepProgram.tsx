@@ -61,7 +61,7 @@ export function StepProgram({ c }: { c: Ctx }) {
           );
         })}
       </ol>
-      <BigButton onClick={() => c.go(4)}>เปิดกิจกรรมสุดพิเศษ</BigButton>
+      <BigButton onClick={() => c.go(4)} next={1} hint="ไปขั้นต่อไป" tap="แตะเพื่อไปต่อ">เปิดกิจกรรมสุดพิเศษ</BigButton>
     </section>
   );
 }

@@ -69,14 +69,14 @@ export function StepWho({ members, onIn, toast, resumeName }: {
       <form className="card who__form" onSubmit={submit}>
         <h1 className="who__q">“จดหมายเชิญฉบับนี้เป็นของใคร?”</h1>
         {resumeName ? <p className="note">ยินดีต้อนรับกลับ {resumeName}</p> : null}
-        <label className="field">
+        <label className="field" data-next="1" data-done={id ? "1" : "0"} data-hint="เลือกชื่อของคุณ" data-tap="แตะเพื่อเลือกชื่อของคุณ">
           <span>ชื่อเล่นของคุณ</span>
           <select id="who-name" value={id} onChange={e => setId(e.target.value)} required>
             <option value="">— เลือกชื่อ —</option>
             {members.map(m => <option key={m.id} value={m.id}>{m.nickname}</option>)}
           </select>
         </label>
-        <BigButton type="submit" busy={busy}>เปิดบัตรเชิญ</BigButton>
+        <BigButton type="submit" busy={busy} next={2} hint="เปิดบัตรเชิญ" tap="แตะเพื่อเปิดบัตรเชิญ">เปิดบัตรเชิญ</BigButton>
         <p className="note">เลือกชื่อของตัวเองนะ ห้ามแอบเปิดของเพื่อน!</p>
       </form>
 

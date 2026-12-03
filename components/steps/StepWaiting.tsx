@@ -56,14 +56,14 @@ export function StepWaiting({ c }: { c: Ctx }) {
       </div>
       {inDraw ? (
         canReveal ? (
-          <BigButton onClick={() => c.go(7)} variant="pink">{c.me.drawn ? "ดูผลจับฉลากของฉัน" : "ขึ้นเวทีจับฉลากเลย"}</BigButton>
+          <BigButton onClick={() => c.go(7)} variant="pink" next={1} hint="ไปเวทีจับฉลาก" tap="แตะเพื่อไปจับฉลาก">{c.me.drawn ? "ดูผลจับฉลากของฉัน" : "ขึ้นเวทีจับฉลากเลย"}</BigButton>
         ) : (
           <p className="card waiting__msg">ทีมงานพักการจับฉลากไว้ชั่วคราว หน้านี้จะอัปเดตเองเมื่อเปิดอีกครั้ง</p>
         )
       ) : (
         <p className="card waiting__msg">รอบนี้คุณไม่ได้ร่วมแลกของขวัญ แต่ยังมาเชียร์และร่วมกิจกรรมอื่นได้เต็มที่</p>
       )}
-      <BigButton variant="ghost" onClick={() => c.go(8)}>ไปหน้าสรุปงาน</BigButton>
+      <BigButton variant="ghost" onClick={() => c.go(8)} next={inDraw ? undefined : 1} hint="ไปหน้าสรุป">ไปหน้าสรุปงาน</BigButton>
       <GoatParade count={4} speed={16} />
     </section>
   );

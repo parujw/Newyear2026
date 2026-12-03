@@ -47,7 +47,7 @@ export function StepRules({ c }: { c: Ctx }) {
         {!drawn ? (
           <>
             <p className="note">กด “พ.พร้อม!” แล้วไปจับฉลากได้ทันที</p>
-            <div className="choice">
+            <div className="choice" data-next="1" data-done={member.drawOpt ? "1" : "0"} data-hint="เลือกร่วมแลกของขวัญ" data-tap="เลือกตรงนี้">
               <button type="button" className={"choice__btn" + (member.drawOpt === "in" ? " is-on" : "")} disabled={!!busy} onClick={() => choose("in")}>
                 <b>พ.พร้อม!</b><span>ร่วมจับฉลากแลกของขวัญ</span>
               </button>
@@ -62,7 +62,7 @@ export function StepRules({ c }: { c: Ctx }) {
           </p>
         )}
       </div>
-      <BigButton onClick={() => c.go(member.drawOpt === "in" || drawn ? 7 : 8)} variant={member.drawOpt ? "gold" : "ghost"}>
+      <BigButton onClick={() => c.go(member.drawOpt === "in" || drawn ? 7 : 8)} variant={member.drawOpt ? "gold" : "ghost"} next={member.drawOpt || drawn ? 2 : undefined} hint={drawn ? "ดูผลจับฉลาก" : "ไปขั้นต่อไป"} tap="แตะเพื่อไปต่อ">
         {drawn ? "ดูผลจับฉลากของฉัน" : member.drawOpt === "in" ? "ไปจับฉลาก" : "ข้ามไปหน้าสรุป"}
       </BigButton>
     </section>

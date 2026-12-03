@@ -55,7 +55,7 @@ export function StepInvite({ c }: { c: Ctx }) {
         </dl>
         {event.announcement ? <p className="note">{event.announcement}</p> : null}
 
-        <div className="choice" role="group" aria-label="ตอบรับเข้าร่วมงาน">
+        <div className="choice" role="group" aria-label="ตอบรับเข้าร่วมงาน" data-next="1" data-done={member.rsvp ? "1" : "0"} data-hint="ตอบรับบัตรเชิญ" data-tap="เลือกคำตอบตรงนี้">
           <button type="button" className={"choice__btn" + (member.rsvp === "yes" ? " is-on" : "")} disabled={!!busy} onClick={() => answer("yes")}>
             <b>ประสงค์เข้าร่วมงาน</b><span>ไปแน่นอน แพะไม่พลาด</span>
           </button>
@@ -66,7 +66,8 @@ export function StepInvite({ c }: { c: Ctx }) {
         {member.rsvp ? (
           <p className="note">คำตอบของคุณ: <b>{member.rsvp === "yes" ? "เข้าร่วมงาน" : "ไม่เข้าร่วมงาน"}</b> · เปลี่ยนได้จนถึงวันงาน</p>
         ) : null}
-        <BigButton onClick={() => c.go(3)} disabled={!member.rsvp}>ไปดูกันว่ามีอะไรบ้าง</BigButton>
+        <BigButton onClick={() => c.go(3)} disabled={!member.rsvp} next={2} hint="ไปขั้นต่อไป" tap="แตะเพื่อไปต่อ">ไปดูกันว่ามีอะไรบ้าง</BigButton>
+        {!member.rsvp ? <p className="note">ตอบรับด้านบนก่อน ปุ่มนี้จะกดได้</p> : null}
         <button type="button" className="linkbtn" onClick={() => void c.logout()}>ไม่ใช่ฉัน? เปลี่ยนชื่อ</button>
       </div>
     </section>
