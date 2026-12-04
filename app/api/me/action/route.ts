@@ -4,8 +4,8 @@ import { body, HttpError, json, route } from "@/lib/http";
 import { mePayload, requireMember } from "@/lib/me";
 import { cleanWish } from "@/lib/wish";
 import { isTravel } from "@/lib/travel";
-import { isTeam, TEAMS } from "@/lib/teams";
-import { cryptoRandomInt } from "@/lib/derange";
+import { isTeam } from "@/lib/teams";
+import { pickTeam, sizesOf } from "@/lib/teamassign";
 
 // One endpoint for the member's own answers: open the invitation, RSVP, join the draw or not.
 export const POST = route(async (req: Request) => {
@@ -22,10 +22,7 @@ export const POST = route(async (req: Request) => {
       const all = await listMembers(fs, tx);
       const me = all.find(x => x.id === m.id);
       if (!me || isTeam(me.team)) return;
-      const size = (n: number) => all.filter(x => x.team === n).length;
-      const min = Math.min(...TEAMS.map(t => size(t.n)));
-      const pick = TEAMS.filter(t => size(t.n) === min);
-      const team = pick[cryptoRandomInt(pick.length)].n;
+      const team = pickTeam(sizesOf(all));
       tx.update(ref, { team, team_at: now() });
       await audit(fs, "member:" + m.id, "team", { team }, tx);
     });

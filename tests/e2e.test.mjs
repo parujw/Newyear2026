@@ -100,6 +100,31 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
     assert.equal(sizes.reduce((a, b) => a + b, 0), 15);
     assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1, "teams " + sizes);
   }
+  // team back office: swap, move, shuffle (balanced), reset needs RESET + reason, fill
+  {
+    const T = (x) => admin("/api/admin/teams", { json: x });
+    const ms = () => admin("/api/admin/state").then(r => r.data.members);
+    let all = await ms();
+    const [p1, p2] = [all.find(x => x.team === 1), all.find(x => x.team === 2)];
+    assert.equal((await T({ action: "swap", a: p1.id, b: p2.id })).status, 200);
+    all = await ms();
+    assert.equal(all.find(x => x.id === p1.id).team, 2); assert.equal(all.find(x => x.id === p2.id).team, 1);
+    assert.equal((await T({ action: "swap", a: p1.id, b: p1.id })).status, 400);
+    assert.equal((await T({ action: "move", id: p1.id, team: 9 })).status, 400);
+    assert.equal((await T({ action: "move", id: p1.id, team: 1 })).status, 200);
+    assert.equal((await T({ action: "shuffle", confirm: "RESET" })).status, 400);
+    assert.equal((await T({ action: "shuffle", confirm: "RESET", reason: "ทดสอบ" })).status, 200);
+    all = await ms();
+    const sz = [1, 2, 3, 4].map(n => all.filter(x => x.team === n).length);
+    assert.equal(sz.reduce((x, y) => x + y, 0), 15); assert.ok(Math.max(...sz) - Math.min(...sz) <= 1, "shuffle " + sz);
+    assert.equal((await T({ action: "reset", confirm: "reset", reason: "x" })).status, 400);
+    assert.equal((await T({ action: "reset", confirm: "RESET", reason: "ทดสอบ" })).status, 200);
+    assert.ok((await ms()).every(x => !x.team));
+    assert.equal((await T({ action: "fill" })).status, 200);
+    all = await ms();
+    assert.ok(all.filter(x => x.rsvp !== "no").every(x => x.team) && all.filter(x => x.rsvp === "no").every(x => !x.team));
+    assert.ok((await admin("/api/admin/state")).data.audit.some(x => x.action === "team_reset" && x.detail.reason === "ทดสอบ"));
+  }
   // five wrong unlock tries lock the name; the team can unlock it in /admin
   {
     const m = st.members[17], c = client();
@@ -161,6 +186,21 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal(st.phase, "closed");
   assert.equal(st.check.drawn, 0);
   assert.ok(st.audit.some(a => a.action === "draw_reset" && a.detail.reason === "ทดสอบระบบ"));
+
+  // member reset: one member, then everyone (RESET + reason), answers cleared, audited
+  {
+    const R = (x) => admin("/api/admin/members/reset", { json: x });
+    const one = people[0];
+    assert.equal((await R({ who: one.m.id, confirm: "RESET" })).status, 400);
+    assert.equal((await R({ who: one.m.id, confirm: "RESET", reason: "ทดสอบคนเดียว" })).status, 200);
+    const me1 = (await one.c("/api/me")).data.member;
+    assert.ok(!me1.rsvp && !me1.travel && !me1.team && !me1.wish && !me1.inviteOpened);
+    assert.ok((await people[1].c("/api/me")).data.member.rsvp, "others untouched");
+    assert.equal((await R({ who: "all", confirm: "RESET", reason: "ทดสอบทุกคน" })).status, 200);
+    const st2 = (await admin("/api/admin/state")).data;
+    assert.ok(st2.members.every(m => !m.rsvp && !m.travel && !m.team && !m.wish));
+    assert.ok(st2.audit.some(a => a.action === "members_reset" && a.detail.who === "all"));
+  }
 
   // CSV export, budget, event edit
   const csv = await admin("/api/admin/export", { raw: true });

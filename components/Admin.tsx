@@ -24,7 +24,7 @@ type State = {
   event: EventSettings; library: LibraryItem[]; uploads: { url: string; type: string; at: string }[];
   audit: AuditRow[]; budget: BudgetRow[];
 };
-type Tab = "overview" | "members" | "event" | "draw" | "budget" | "log";
+type Tab = "overview" | "members" | "teams" | "event" | "draw" | "budget" | "log";
 
 const PHASE_TH: Record<Phase, string> = {
   open: "เปิดให้จับอยู่", closed: "พักการจับฉลาก", matched: "พักการจับฉลาก", revealing: "พักการจับฉลาก", ended: "พักการจับฉลาก",
@@ -73,7 +73,7 @@ export default function Admin() {
   if (authed === false) return <Login onIn={() => void load()} />;
   if (!st) return <div className="adm adm--boot">กำลังโหลด…</div>;
 
-  const tabs: [Tab, string][] = [["overview", "ภาพรวม"], ["members", "สมาชิก"], ["event", "ข้อมูลงาน"], ["draw", "จับฉลาก"], ["budget", "งบประมาณ"], ["log", "Audit Log"]];
+  const tabs: [Tab, string][] = [["overview", "ภาพรวม"], ["members", "สมาชิก"], ["teams", "ทีมแพะ"], ["event", "ข้อมูลงาน"], ["draw", "จับฉลาก"], ["budget", "งบประมาณ"], ["log", "Audit Log"]];
   return (
     <div className="adm">
       <header className="adm__bar">
@@ -86,6 +86,7 @@ export default function Admin() {
       <main className="adm__main">
         {tab === "overview" ? <Overview st={st} /> :
           tab === "members" ? <Members st={st} run={run} say={say} /> :
+          tab === "teams" ? <Teams st={st} run={run} /> :
           tab === "event" ? <EventEditor st={st} run={run} say={say} /> :
           tab === "draw" ? <Draw st={st} run={run} /> :
           tab === "budget" ? <Budget st={st} run={run} /> :
@@ -252,6 +253,8 @@ function Members({ st, run, say }: { st: State; run: Run; say: (t: string, bad?:
         ))}
       </div>
 
+      <MembersReset st={st} run={run} />
+
       <h3>เฉลยรหัสปลดล็อก</h3>
       <p className="amuted">ตอนเลือกชื่อ ทุกคนต้องพิมพ์คำที่หายไปในประโยคของตัวเอง (ช่องละคำ) ไว้ช่วยคนที่นึกไม่ออก · ระบบไม่สนเว้นวรรค และรับคำสะกดใกล้เคียงบางแบบ · ผิด 5 ครั้งติดกันชื่อนั้นถูกล็อก 5 นาที ปลดได้ในหน้าสมาชิก</p>
       <div className="atable-wrap">
@@ -397,6 +400,106 @@ function EventEditor({ st, run, say }: { st: State; run: Run; say: (t: string, b
           },
         }, "บันทึกข้อมูลงานแล้ว")}>บันทึกข้อมูลงาน</button>
         <button type="button" className="abtn abtn--ghost" onClick={() => setE(st.event)}>ยกเลิกการแก้ไข</button>
+      </div>
+    </section>
+  );
+}
+
+// Danger zone on the members page: clear one member's answers, or everyone's (RESET + reason, audited).
+function MembersReset({ st, run }: { st: State; run: Run }) {
+  const [who, setWho] = useState("");
+  const [reason, setReason] = useState("");
+  const [confirmText, setConfirmText] = useState("");
+  const label = who === "all" ? "ทุกคน" : st.members.find(m => m.id === who)?.nickname ?? "";
+  return (
+    <div className="acard danger">
+      <h3>Reset ข้อมูลสมาชิก</h3>
+      <p>ล้างคำตอบของสมาชิก: การเปิดบัตรเชิญ, ล็อกรหัส, การตอบรับ, การเดินทาง, ทีมแพะ, ของที่อยากได้ และการเลือกร่วมจับฉลาก ให้กลับไปเริ่มใหม่ · <b>ไม่ลบผลจับฉลาก</b> (ใช้ Reset ในหน้าจับฉลาก) คนที่จับแล้วหรือมีคนจับได้แล้วจะยังอยู่ในการจับฉลาก · บันทึกลง Audit Log</p>
+      <label className="afield"><span>Reset ของใคร</span>
+        <select value={who} onChange={e => setWho(e.target.value)}>
+          <option value="">— เลือก —</option>
+          <option value="all">ทุกคน ({st.members.length} คน)</option>
+          {st.members.map(m => <option key={m.id} value={m.id}>{m.nickname}</option>)}
+        </select>
+      </label>
+      <label className="afield"><span>เหตุผล</span><input value={reason} onChange={e => setReason(e.target.value)} placeholder="เช่น ทดสอบระบบก่อนส่งลิงก์จริง" /></label>
+      <label className="afield"><span>พิมพ์ RESET เพื่อยืนยัน</span><input value={confirmText} onChange={e => setConfirmText(e.target.value)} /></label>
+      <button type="button" className="abtn abtn--danger" disabled={!who || confirmText !== "RESET" || !reason.trim()}
+        onClick={async () => { if (await run("/api/admin/members/reset", { json: { who, reason, confirm: confirmText } }, "Reset ข้อมูลของ " + label + " แล้ว")) { setWho(""); setReason(""); setConfirmText(""); } }}>
+        Reset ข้อมูล{label ? "ของ " + label : "สมาชิก"}
+      </button>
+    </div>
+  );
+}
+
+// Goat teams back office: see the four teams, move or swap people, fill in or redraw, reset.
+function Teams({ st, run }: { st: State; run: Run }) {
+  const [a, setA] = useState("");
+  const [b, setB] = useState("");
+  const [reason, setReason] = useState("");
+  const [confirmText, setConfirmText] = useState("");
+  const act = (action: string, ok: string, extra?: object) => run("/api/admin/teams", { json: { action, ...extra } }, ok);
+  const none = st.members.filter(m => !m.team);
+  const teamLabel = (n: number | null) => (n ? "ทีม " + n : "ไม่มีทีม");
+  const who = (id: string) => st.members.find(m => m.id === id);
+  const ok2 = () => { setReason(""); setConfirmText(""); };
+  return (
+    <section>
+      <h2>ทีมแพะ</h2>
+      <p className="amuted">สมาชิกกดสุ่มทีมเองในหน้า “กิจกรรมสุดพิเศษ” ระบบจัดให้แต่ละทีมมีคนเท่า ๆ กัน · ย้ายหรือสลับคนได้ที่นี่ ทุกครั้งบันทึกลง Audit Log</p>
+      <div className="teamgrid">
+        {TEAMS.map(t => {
+          const ms = st.members.filter(m => m.team === t.n);
+          return (
+            <div key={t.n} className="acard teambox" style={{ ["--team" as string]: t.color }}>
+              <h3><i>{t.n}</i> {t.name} <small>({ms.length})</small></h3>
+              <ul>
+                {ms.map(m => (
+                  <li key={m.id}>
+                    <span>{m.nickname}{m.rsvp === "no" ? " (ไม่มา)" : ""}</span>
+                    <select aria-label={"ย้าย " + m.nickname} value={m.team ?? ""} onChange={e => void act("move", "ย้าย " + m.nickname + " แล้ว", { id: m.id, team: e.target.value ? Number(e.target.value) : null })}>
+                      {TEAMS.map(x => <option key={x.n} value={x.n}>ทีม {x.n}</option>)}<option value="">เอาออกจากทีม</option>
+                    </select>
+                  </li>
+                ))}
+                {!ms.length ? <li className="amuted">ยังไม่มีใคร</li> : null}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+      <h3>ยังไม่มีทีม ({none.length})</h3>
+      <p>{none.map(m => m.nickname + (m.rsvp === "no" ? " (ไม่มา)" : "")).join(", ") || "ทุกคนมีทีมแล้ว"}</p>
+      <div className="arow">
+        <button type="button" className="abtn" disabled={!none.some(m => m.rsvp !== "no")} onClick={() => void act("fill", "สุ่มทีมให้คนที่ยังไม่มีทีมแล้ว")}>สุ่มทีมให้คนที่ยังไม่มีทีม (ยกเว้นคนที่ตอบว่าไม่มา)</button>
+      </div>
+
+      <div className="acard">
+        <h3>สลับทีม 2 คน</h3>
+        <div className="arow">
+          <select value={a} onChange={e => setA(e.target.value)}>
+            <option value="">— คนที่ 1 —</option>{st.members.map(m => <option key={m.id} value={m.id}>{m.nickname} · {teamLabel(m.team)}</option>)}
+          </select>
+          <span>⇄</span>
+          <select value={b} onChange={e => setB(e.target.value)}>
+            <option value="">— คนที่ 2 —</option>{st.members.map(m => <option key={m.id} value={m.id}>{m.nickname} · {teamLabel(m.team)}</option>)}
+          </select>
+          <button type="button" className="abtn" disabled={!a || !b || a === b || (who(a)?.team ?? null) === (who(b)?.team ?? null)}
+            onClick={async () => { if (await act("swap", "สลับ " + who(a)?.nickname + " กับ " + who(b)?.nickname + " แล้ว", { a, b })) { setA(""); setB(""); } }}>สลับ</button>
+        </div>
+      </div>
+
+      <div className="acard danger">
+        <h3>สุ่มใหม่ / Reset ทีม</h3>
+        <p><b>สุ่มใหม่ทั้งหมด</b>: จัดทีมใหม่ให้ทุกคนที่มีทีมอยู่แล้ว (คนเท่า ๆ กัน) · <b>Reset ทีม</b>: ล้างทีมทุกคน ให้สมาชิกกดสุ่มเองใหม่ · บันทึกลง Audit Log</p>
+        <label className="afield"><span>เหตุผล</span><input value={reason} onChange={e => setReason(e.target.value)} placeholder="เช่น จัดทีมใหม่ให้สมดุลชาย-หญิง" /></label>
+        <label className="afield"><span>พิมพ์ RESET เพื่อยืนยัน</span><input value={confirmText} onChange={e => setConfirmText(e.target.value)} /></label>
+        <div className="arow">
+          <button type="button" className="abtn abtn--danger" disabled={confirmText !== "RESET" || !reason.trim() || !st.members.some(m => m.team)}
+            onClick={async () => { if (await act("shuffle", "สุ่มทีมใหม่ทั้งหมดแล้ว", { confirm: confirmText, reason })) ok2(); }}>สุ่มใหม่ทั้งหมด</button>
+          <button type="button" className="abtn abtn--danger" disabled={confirmText !== "RESET" || !reason.trim() || !st.members.some(m => m.team)}
+            onClick={async () => { if (await act("reset", "Reset ทีมแล้ว", { confirm: confirmText, reason })) ok2(); }}>Reset ทีม</button>
+        </div>
       </div>
     </section>
   );

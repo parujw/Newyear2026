@@ -617,3 +617,10 @@ img { max-width: 100%; display: block; }
 .chudthai__goats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; width: 100%; max-width: 420px; align-items: end; }
 .chudthai__goat { display: grid; justify-items: center; gap: 2px; padding-bottom: 8px; }
 .chudthai__goat span { padding: 2px 10px; border-radius: 999px; background: var(--team); color: var(--night); font-weight: 800; font-size: 13px; }
+.teamgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.teambox { margin: 0; border-top: 6px solid var(--team); align-content: start; }
+.teambox h3 { margin: 0; font-size: 16px; line-height: 1.35; }
+.teambox h3 i { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--team); font-style: normal; font-weight: 800; }
+.teambox ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.teambox li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.teambox select { max-width: 130px; }
