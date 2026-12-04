@@ -300,6 +300,7 @@ function EventEditor({ st, run, say }: { st: State; run: Run; say: (t: string, b
       <div className="agrid">
         <label className="afield"><span>วันที่</span><input value={e.dateText} onChange={x => set("dateText", x.target.value)} /></label>
         <label className="afield"><span>สถานที่</span><input value={e.venue} onChange={x => set("venue", x.target.value)} /></label>
+        <label className="afield"><span>ลิงก์แผนที่</span><input value={e.venueUrl} onChange={x => set("venueUrl", x.target.value)} /></label>
         <label className="afield"><span>ข้อความปิดรับสมัคร</span><input value={e.closeAtText} onChange={x => set("closeAtText", x.target.value)} /></label>
         <label className="afield"><span>ของขวัญขั้นต่ำ (บาท)</span><input type="number" min={0} value={e.minGift} onChange={x => set("minGift", Number(x.target.value))} /></label>
       </div>
@@ -311,7 +312,7 @@ function EventEditor({ st, run, say }: { st: State; run: Run; say: (t: string, b
           <input className="w-time" value={s.time} onChange={x => set("schedule", e.schedule.map((y, j) => j === i ? { ...y, time: x.target.value } : y))} />
           <input value={s.title} onChange={x => set("schedule", e.schedule.map((y, j) => j === i ? { ...y, title: x.target.value } : y))} />
           <select value={s.scene} onChange={x => set("schedule", e.schedule.map((y, j) => j === i ? { ...y, scene: x.target.value as typeof s.scene } : y))}>
-            <option value="travel">เดินทาง</option><option value="temple">ไหว้พระ</option><option value="meeting">ประชุม</option><option value="break">พักเบรก</option><option value="opening">เปิดงาน</option><option value="dinner">อาหาร</option><option value="party">ปาร์ตี้</option>
+            <option value="travel">เดินทาง</option><option value="dress">ชุดไทย</option><option value="mission">ภารกิจ</option><option value="temple">ไหว้พระ</option><option value="meeting">ประชุม</option><option value="break">พักเบรก</option><option value="opening">เปิดงาน</option><option value="dinner">อาหาร</option><option value="party">ปาร์ตี้</option>
           </select>
           <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => set("schedule", e.schedule.filter((_, j) => j !== i))}>ลบ</button>
         </div>

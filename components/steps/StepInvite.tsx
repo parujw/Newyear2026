@@ -50,7 +50,7 @@ export function StepInvite({ c }: { c: Ctx }) {
         <Logo compact />
         <dl className="invite__facts">
           <div><dt>วันที่</dt><dd>{event.dateText}</dd></div>
-          <div><dt>สถานที่</dt><dd>{event.venue}</dd></div>
+          <div><dt>สถานที่</dt><dd>{event.venueUrl ? <a href={event.venueUrl} target="_blank" rel="noopener noreferrer">{event.venue}</a> : event.venue}</dd></div>
         </dl>
         {event.announcement ? <p className="note">{event.announcement}</p> : null}
 

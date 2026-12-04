@@ -9,6 +9,8 @@ import { BigButton, LiveGoat, StepHeader } from "../ui";
 
 const SCENE: Record<ScheduleItem["scene"], { goats: GoatProps[]; caption: string }> = {
   travel: { goats: [{ hat: "cap", prop: "flag", mood: "laugh" }, { hat: "cap", prop: "coffee", mood: "wink" }, { hat: "cap", prop: "sign" }], caption: "แพะออกเดินทาง" },
+  dress: { goats: [{ outfit: "party", mood: "wink" }, { outfit: "party", prop: "sign", mood: "laugh" }], caption: "แพะใส่ชุดไทย" },
+  mission: { goats: [{ hat: "cap", prop: "cards", mood: "wow" }, { prop: "trophy", mood: "laugh" }, { hat: "cap", prop: "flag" }], caption: "แพะทำภารกิจ" },
   temple: { goats: [{ mood: "happy" }, { mood: "happy" }], caption: "แพะไหว้พระขอพร" },
   meeting: { goats: [{ outfit: "suit", glasses: "round", prop: "laptop" }, { outfit: "suit", prop: "sign", mood: "wow" }], caption: "แพะประชุม" },
   break: { goats: [{ prop: "coffee", mood: "wink" }, { hat: "cap", prop: "coffee" }], caption: "แพะพักเบรก" },
@@ -19,11 +21,11 @@ const SCENE: Record<ScheduleItem["scene"], { goats: GoatProps[]; caption: string
 
 // STEP 03 — the event program as an animated timeline, one goat scene per slot.
 export function StepProgram({ c }: { c: Ctx }) {
-  const { schedule, dateText, venue, images } = c.me.event;
+  const { schedule, dateText, venue, venueUrl, venuePhoto, images } = c.me.event;
   const kae = c.members.find(m => m.nickname === "เก๋");
   return (
     <section className="program">
-      <StepHeader n={3} kicker={dateText + " · " + venue} title="กำหนดการวันแพะเฮ" />
+      <StepHeader n={3} kicker={dateText + " · " + venue} title="กำหนดการวันแพะแบ๊ะๆ" />
       <ol className="timeline">
         {schedule.map((s, i) => {
           const sc = SCENE[s.scene] ?? SCENE.party;
@@ -61,6 +63,19 @@ export function StepProgram({ c }: { c: Ctx }) {
           );
         })}
       </ol>
+      {venuePhoto || venueUrl ? (
+        <div className="venue card">
+          {venuePhoto ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={venuePhoto} alt={"บรรยากาศร้าน " + venue} className="venue__img" loading="lazy" />
+          ) : null}
+          <div className="venue__text">
+            <span className="venue__cap">ประชุม กินข้าว และปาร์ตี้ที่</span>
+            <h3>{venue}</h3>
+            {venueUrl ? <a className="venue__map" href={venueUrl} target="_blank" rel="noopener noreferrer">เปิดแผนที่</a> : null}
+          </div>
+        </div>
+      ) : null}
       <BigButton onClick={() => c.go(4)} next={1} hint="ไปขั้นต่อไป" tap="แตะเพื่อไปต่อ">เปิดกิจกรรมสุดพิเศษ</BigButton>
     </section>
   );

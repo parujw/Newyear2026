@@ -74,12 +74,14 @@ export const SEED_MEMBERS: { nickname: string; character: string; art: string | 
   { nickname: "ฟิว", character: "พระเอกลิเก", art: "/art/characters/v2/c19.jpg" },
 ];
 
-export type ScheduleItem = { time: string; title: string; scene: "travel" | "temple" | "meeting" | "break" | "opening" | "dinner" | "party" };
+export type ScheduleItem = { time: string; title: string; scene: "travel" | "dress" | "mission" | "temple" | "meeting" | "break" | "opening" | "dinner" | "party" };
 export type Activity = { key: "costume" | "lucky" | "games" | "gift"; title: string; body: string; items?: string[] };
 
 export type EventSettings = {
   dateText: string;
   venue: string;
+  venueUrl: string; // map link for the venue (empty: no link)
+  venuePhoto: string; // photo of the venue (empty: none)
   announcement: string;
   schedule: ScheduleItem[];
   activities: Activity[];
@@ -92,14 +94,19 @@ export type EventSettings = {
 
 export const DEFAULT_EVENT: EventSettings = {
   dateText: "14 ธันวาคม 2569",
-  venue: "Coming Soon",
+  venue: "Singkaln Isan Izakaya อารีย์",
+  venueUrl: "https://share.google/q1h77PJa9rMVBTwWS",
+  venuePhoto: "/art/venue.jpg",
   announcement: "ปีนี้แพะแบ๊ะๆ! แต่งตัวธีม พ. มาให้สุด เตรียมของขวัญ พ. ไว้แลก แล้วมาลุ้นรางวัลด้วยกัน",
   schedule: [
-    { time: "14.00 น.", title: "ออกเดินทาง", scene: "travel" },
-    { time: "15.00 น.", title: "ไหว้พระร่วมกัน", scene: "temple" },
-    { time: "16.30 น.", title: "ประชุมฝ่าย บขย.", scene: "meeting" },
-    { time: "18.00 น.", title: "เปิดงาน และรับประทานอาหารร่วมกัน", scene: "opening" },
-    { time: "19.00 น. เป็นต้นไป", title: "กิจกรรมปีใหม่และสังสรรค์", scene: "party" },
+    { time: "12.00 น.", title: "นัดขึ้นรถตู้ ณ ลานเข็มทิศ ปตท.", scene: "travel" },
+    { time: "13.00 น.", title: "พบกันที่วัดอรุณ และเปลี่ยนชุดไทย ณ ร้าน TBC", scene: "dress" },
+    { time: "13.30 น.", title: "เดินชมวัดอรุณ และทำ Mission พิเศษ", scene: "mission" },
+    { time: "14.00 น.", title: "เปลี่ยนและคืนชุดไทย", scene: "dress" },
+    { time: "14.30 น.", title: "ข้ามฟากไปท่าเตียน เดินชมย่านเมืองเก่า และสักการะพระที่วัดโพธิ์", scene: "temple" },
+    { time: "16.00 น.", title: "เดินทางไปอารีย์", scene: "travel" },
+    { time: "17.00 น.", title: "ประชุมฝ่าย ณ ร้าน Singkaln Isan Izakaya อารีย์", scene: "meeting" },
+    { time: "18.00 น.", title: "รับประทานอาหาร และเริ่มกิจกรรมสานสัมพันธ์", scene: "opening" },
   ],
   activities: [
     {

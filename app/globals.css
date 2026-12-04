@@ -549,3 +549,12 @@ img { max-width: 100%; display: block; }
 .portrait--md { width: 128px; border-radius: 18px; }
 .runway__row .portrait--sm { width: 100%; }
 .invite__card .logo__line0 { color: var(--hot); }
+.tl--dress .tl__scene { background: linear-gradient(180deg, rgba(255,207,63,.45), rgba(214,64,120,.4)); }
+.tl--mission .tl__scene { background: radial-gradient(circle at 50% 30%, rgba(120,220,200,.45), rgba(155,63,217,.4) 70%); }
+.venue { overflow: hidden; padding: 0; }
+.venue__img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.venue__text { display: grid; gap: 6px; padding: 14px 16px 16px; }
+.venue__cap { font-size: 14px; color: var(--gold); font-weight: 700; }
+.venue h3 { margin: 0; font-family: var(--display); font-size: 22px; line-height: 1.2; }
+.venue__map { justify-self: start; margin-top: 4px; padding: 8px 16px; border-radius: 999px; background: var(--gold); color: var(--night); font-weight: 800; text-decoration: none; }
+.invite__facts dd a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }

@@ -9,7 +9,7 @@ export const GET = route(async () => {
   const [members, event, state] = await Promise.all([listMembers(fs), getEvent(fs), getDrawState(fs)]);
   return json({
     members: members.map(publicMember),
-    event: { dateText: event.dateText, venue: event.venue, images: event.images },
+    event: { dateText: event.dateText, venue: event.venue, venueUrl: event.venueUrl, venuePhoto: event.venuePhoto, images: event.images },
     phase: state.phase,
   });
 });

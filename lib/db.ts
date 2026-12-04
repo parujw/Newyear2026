@@ -200,6 +200,7 @@ const MIGRATIONS: Migration[] = [
   setCast("2026-12-03-new-cast"),
   setCast("2026-12-03-new-cast-3", ["แนน", "พัตเตอร์"]),
   renameAnnouncement,
+  setEvent("2026-12-04-trip-schedule", { venue: DEFAULT_EVENT.venue, venueUrl: DEFAULT_EVENT.venueUrl, venuePhoto: DEFAULT_EVENT.venuePhoto, schedule: DEFAULT_EVENT.schedule }),
 ];
 
 async function migrate(fs: Firestore) {
