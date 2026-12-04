@@ -1,5 +1,6 @@
 "use client";
 import { TRAVEL } from "@/lib/travel";
+import { TEAMS } from "@/lib/teams";
 import { useCallback, useEffect, useMemo, useState } from "react";
 type DrawCheck = { ok: boolean; pool: number; drawn: number; left: number; selfMatches: number; duplicateReceivers: number };
 import type { EventSettings, LibraryItem } from "@/lib/seed";
@@ -9,7 +10,7 @@ import { Goat } from "./Goat";
 
 type AMember = {
   id: string; nickname: string; character: string; costume: string; photo: string | null; art: string | null;
-  pin: string; token: string; sort: number; locked: boolean; wish: string | null; travel: string | null; unlockLine: string | null; unlockAnswers: string[] | null;
+  pin: string; token: string; sort: number; locked: boolean; wish: string | null; travel: string | null; team: number | null; unlockLine: string | null; unlockAnswers: string[] | null;
   inviteOpenedAt: string | null; rsvp: "yes" | "no" | null; rsvpAt: string | null;
   drawOpt: "in" | "out" | null; drawOptAt: string | null; resultViewedAt: string | null;
   matched: boolean; participant: boolean;
@@ -151,6 +152,14 @@ function Overview({ st }: { st: State }) {
       <div className="tiles">{tiles.map(([l, n]) => <div key={l} className="tile"><b>{n}</b><span>{l}</span></div>)}</div>
       <h3>ยังไม่ตอบกลับ</h3>
       <p>{st.members.filter(m => !m.rsvp).map(m => m.nickname).join(", ") || "ตอบครบทุกคนแล้ว"}</p>
+      <h3>ทีมแพะ</h3>
+      <ul className="travelsum">
+        {TEAMS.map(t => {
+          const who = st.members.filter(m => m.team === t.n);
+          return <li key={t.n}><b>ทีม {t.n} {t.name} ({who.length})</b> {who.map(m => m.nickname).join(", ") || "—"}</li>;
+        })}
+        <li><b>ยังไม่สุ่มทีม ({st.members.filter(m => !m.team).length})</b> {st.members.filter(m => !m.team).map(m => m.nickname).join(", ") || "—"}</li>
+      </ul>
       <h3>การเดินทาง</h3>
       <ul className="travelsum">
         {(Object.keys(TRAVEL) as (keyof typeof TRAVEL)[]).map(k => {
@@ -299,6 +308,11 @@ function MemberEdit({ m, st, run, say, copy, origin, drawLocked }: {
         <label className="afield afield--inline"><span>แก้สถานะตอบรับ</span>
           <select value={m.rsvp ?? ""} onChange={e => run(path, { method: "PATCH", json: { rsvp: e.target.value || null } }, "บันทึกแล้ว")}>
             <option value="">ยังไม่ตอบ</option><option value="yes">เข้าร่วม</option><option value="no">ไม่เข้าร่วม</option>
+          </select>
+        </label>
+        <label className="afield afield--inline"><span>ทีมแพะ</span>
+          <select value={m.team ?? ""} onChange={e => run(path, { method: "PATCH", json: { team: e.target.value ? Number(e.target.value) : null } }, "บันทึกแล้ว")}>
+            <option value="">ยังไม่สุ่ม</option>{TEAMS.map(t => <option key={t.n} value={t.n}>ทีม {t.n} {t.name}</option>)}
           </select>
         </label>
         <label className="afield afield--inline"><span>แก้สถานะจับฉลาก</span>

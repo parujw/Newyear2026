@@ -111,10 +111,10 @@ export const DEFAULT_EVENT: EventSettings = {
   activities: [
     {
       key: "costume",
-      title: "Mission Chud Thai",
-      body: "ความงามที่จับต้องไม่ได้",
+      title: "Mission 1 · Chud Thai",
+      body: "ระหว่างเดินชมวัดอรุณ ให้แต่ละทีมถ่ายรูปประกวดในธีม Chud Thai ความงามที่จับต้องไม่ได้",
     },
-    { key: "lucky", title: "Lucky Draw", body: "ลุ้นรางวัลที่ทุกคนอยากได้ กล่องปริศนา ทองคำ เงินสด และของรางวัลพรีเมียม รางวัลจริงเปิดในงานเท่านั้น!" },
+    { key: "lucky", title: "Mission 2 · Lucky Draw", body: "ลุ้นรางวัลสุดพิเศษจากพี่ๆ สุดน่ารัก" },
     {
       key: "games",
       title: "เกมสานสามัคคี",
@@ -122,7 +122,7 @@ export const DEFAULT_EVENT: EventSettings = {
       body: "4 ส่วนงานแข่งกันแบบไม่มีใครยอมใคร",
       items: ["Horse Racing — เกมแข่งม้า", "Doraemon Card Game — เกมการ์ดโดราเอมอน", "SPARK Racing Challenge — เกมขับรถ"],
     },
-    { key: "gift", title: "Gift Exchange", body: "จับฉลากแลกของขวัญธีม พ. ทุกคนจะได้ชื่อผู้รับของขวัญของตัวเองแบบลับเฉพาะ" },
+    { key: "gift", title: "Mission 3 · Gift Exchange", body: "จับฉลากแลกของขวัญธีม พ. ทุกคนจะได้ชื่อผู้รับของขวัญของตัวเองแบบลับเฉพาะ" },
   ],
   rules: [
     "ของขวัญมูลค่าไม่ต่ำกว่า {min} บาท",

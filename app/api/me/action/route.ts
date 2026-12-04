@@ -1,9 +1,11 @@
-import { audit, db, drawSnapshot, getMember, now } from "@/lib/db";
+import { audit, db, drawSnapshot, getMember, listMembers, now } from "@/lib/db";
 import { canLeave } from "@/lib/livedraw";
 import { body, HttpError, json, route } from "@/lib/http";
 import { mePayload, requireMember } from "@/lib/me";
 import { cleanWish } from "@/lib/wish";
 import { isTravel } from "@/lib/travel";
+import { isTeam, TEAMS } from "@/lib/teams";
+import { cryptoRandomInt } from "@/lib/derange";
 
 // One endpoint for the member's own answers: open the invitation, RSVP, join the draw or not.
 export const POST = route(async (req: Request) => {
@@ -14,6 +16,19 @@ export const POST = route(async (req: Request) => {
 
   if (b.type === "open") {
     if (!m.invite_opened_at) await ref.update({ invite_opened_at: now() });
+  } else if (b.type === "team") {
+    // Random goat team, balanced: one of the smallest teams. Drawn once; the team can change it in /admin.
+    await fs.runTransaction(async tx => {
+      const all = await listMembers(fs, tx);
+      const me = all.find(x => x.id === m.id);
+      if (!me || isTeam(me.team)) return;
+      const size = (n: number) => all.filter(x => x.team === n).length;
+      const min = Math.min(...TEAMS.map(t => size(t.n)));
+      const pick = TEAMS.filter(t => size(t.n) === min);
+      const team = pick[cryptoRandomInt(pick.length)].n;
+      tx.update(ref, { team, team_at: now() });
+      await audit(fs, "member:" + m.id, "team", { team }, tx);
+    });
   } else if (b.type === "travel") {
     if (!isTravel(b.value)) throw new HttpError(400, "เลือกวิธีเดินทางก่อน");
     await ref.update({ travel: b.value, travel_at: now() });

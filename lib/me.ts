@@ -1,3 +1,4 @@
+import { isTeam } from "./teams";
 import { solvedLine } from "./unlock";
 import { getDrawState, getEvent, getMember, listMembers, publicMember, receiverOf, type DB, type MemberRow } from "./db";
 import { HttpError } from "./http";
@@ -31,7 +32,10 @@ export async function counts(fs: DB) {
 
 // Everything the signed-in member's own screens need. Never includes anyone else's result.
 export async function mePayload(fs: DB, m: MemberRow) {
-  const [event, state, c, receiver] = await Promise.all([getEvent(fs), getDrawState(fs), counts(fs), receiverOf(fs, m.id)]);
+  const [event, state, all, receiver] = await Promise.all([getEvent(fs), getDrawState(fs), listMembers(fs), receiverOf(fs, m.id)]);
+  const c = tally(all);
+  const team = isTeam(m.team) ? m.team : null;
+  const teammates = team ? all.filter(x => x.team === team && x.id !== m.id).sort((a, b) => a.sort - b.sort).map(x => x.nickname) : [];
   // Live draw: everyone not opted out can draw now (unless organizers paused it); a past draw always shows.
   const drawn = !!receiver;
   const inDraw = drawn || m.draw_opt !== "out";
@@ -43,6 +47,8 @@ export async function mePayload(fs: DB, m: MemberRow) {
       line: solvedLine(m.nickname),
       wish: m.wish ?? null,
       travel: m.travel ?? null,
+      team,
+      teammates,
       rsvp: m.rsvp,
       rsvpAt: m.rsvp_at,
       drawOpt: m.draw_opt,

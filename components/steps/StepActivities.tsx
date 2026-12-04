@@ -1,7 +1,9 @@
 "use client";
 import { motion } from "framer-motion";
 import type { Activity } from "@/lib/seed";
-import { Cash, GiftBox, GoldBar, Horse, Kart, Portrait, Sparkle } from "../Art";
+import { GiftBox, Horse, Kart, Portrait, Sparkle } from "../Art";
+import { TEAMS } from "@/lib/teams";
+import { TeamDraw } from "../TeamDraw";
 import { fullName } from "../api";
 import type { Ctx } from "../Journey";
 import { BigButton, LiveGoat, StepHeader } from "../ui";
@@ -10,15 +12,15 @@ function Scene({ a, c }: { a: Activity; c: Ctx }) {
   const custom = c.me.event.images?.["activity_" + a.key];
   // eslint-disable-next-line @next/next/no-img-element
   if (custom) return <img src={custom} alt={a.title} className="act__img" />;
-  if (a.key === "costume") {
-    // เก๋ on top, then เติ้ล แตง ทวน ไต้ฝุ่น in the row below (by nickname; anyone missing is skipped).
+  if (a.key === "lucky") {
+    // Prizes from the seniors: เก๋ on top, then เติ้ล แตง ทวน ไต้ฝุ่น in the row below (by nickname; anyone missing is skipped).
     const pick = (names: string[]) => names.map(n => c.members.find(m => m.nickname === n && (m.art || m.photo))).filter(m => !!m);
     const top = pick(["เก๋"]);
     const row = pick(["เติ้ล", "แตง", "ทวน", "ไต้ฝุ่น"]);
     const model = (m: (typeof top)[number], i: number, cls: string) => (
       <motion.figure key={m.id} className="act__model" initial={{ y: 30, opacity: 0 }} whileInView={{ y: 0, opacity: 1 }} transition={{ delay: i * 0.12 }} viewport={{ once: true }}>
         <Portrait art={m.art} photo={m.photo} alt={fullName(m)} className={cls} />
-        <figcaption>{fullName(m)}</figcaption>
+        <figcaption>พี่{m.nickname}</figcaption>
       </motion.figure>
     );
     return (
@@ -32,13 +34,18 @@ function Scene({ a, c }: { a: Activity; c: Ctx }) {
       </div>
     );
   }
-  if (a.key === "lucky") {
+  if (a.key === "costume") {
+    // Team photo contest in Thai dress at Wat Arun: one goat per team, holding its team colour.
     return (
-      <div className="act__scene act__scene--lucky">
-        <motion.div animate={{ rotate: [-4, 4, -4] }} transition={{ duration: 1.2, repeat: Infinity }}><GiftBox size={96} question /></motion.div>
-        <GoldBar size={80} />
-        <Cash size={80} />
-        <LiveGoat size={86} hat="party" mood="wow" moveKind="hop" />
+      <div className="act__scene act__scene--chudthai">
+        <div className="chudthai__goats">
+          {TEAMS.map((t, i) => (
+            <div key={t.n} className="chudthai__goat" style={{ ["--team" as string]: t.color }}>
+              <LiveGoat size={74} prop={i % 2 ? "trophy" : "flag"} mood={i % 2 ? "laugh" : "wink"} moveKind={i % 2 ? "sway" : "hop"} flip={i % 2 === 1} delay={i * 0.2} />
+              <span>ทีม {t.n}</span>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -63,9 +70,11 @@ function Scene({ a, c }: { a: Activity; c: Ctx }) {
 
 // STEP 04 — four activity cards, each with its own goat scene.
 export function StepActivities({ c }: { c: Ctx }) {
+  const needTeam = c.me.member.rsvp !== "no" && !c.me.member.team;
   return (
     <section className="acts">
-      <StepHeader n={4} kicker="มีอะไรให้ลุ้นบ้าง" title="กิจกรรมสุดพิเศษ" />
+      <StepHeader n={4} kicker="สุ่มทีม แล้วลุยภารกิจ" title="กิจกรรมสุดพิเศษ" />
+      <TeamDraw c={c} />
       <div className="acts__grid">
         {c.me.event.activities.filter(a => !a.hidden).map((a, i) => (
           <motion.article
@@ -85,7 +94,8 @@ export function StepActivities({ c }: { c: Ctx }) {
           </motion.article>
         ))}
       </div>
-      <BigButton onClick={() => c.go(5)} next={1} hint="ไปขั้นต่อไป" tap="แตะเพื่อไปต่อ">ไปดูกติกาแลกของขวัญ</BigButton>
+      {needTeam ? <p className="note">สุ่มทีมด้านบนก่อน ปุ่มนี้จะกดได้</p> : null}
+      <BigButton onClick={() => c.go(5)} disabled={needTeam} next={2} hint="ไปขั้นต่อไป" tap="แตะเพื่อไปต่อ">ไปดูกติกาแลกของขวัญ</BigButton>
     </section>
   );
 }

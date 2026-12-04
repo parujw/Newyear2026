@@ -78,6 +78,9 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
     assert.equal(me.status, 200);
     assert.equal(me.data.member.id, m.id);
     if (i < 15) {
+      const t1 = (await c("/api/me/action", { json: { type: "team" } })).data.member.team;
+      assert.ok([1, 2, 3, 4].includes(t1));
+      assert.equal((await c("/api/me/action", { json: { type: "team" } })).data.member.team, t1, "team is drawn once");
       assert.equal((await c("/api/me/action", { json: { type: "travel", value: "bus" } })).status, 400);
       assert.equal((await c("/api/me/action", { json: { type: "travel", value: ["own", "van_ptt", "van_arun"][i % 3] } })).data.member.travel, ["own", "van_ptt", "van_arun"][i % 3]);
       if (i < 12) {
@@ -89,6 +92,13 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
       assert.equal((await c("/api/me/action", { json: { type: "draw", value: i < 12 ? "in" : "out" } })).status, 200);
     }
     people.push({ m, c, inPool: !(i >= 12 && i < 15) });
+  }
+  // teams stay balanced (sizes differ by at most one)
+  {
+    const ms = (await admin("/api/admin/state")).data.members;
+    const sizes = [1, 2, 3, 4].map(n => ms.filter(x => x.team === n).length);
+    assert.equal(sizes.reduce((a, b) => a + b, 0), 15);
+    assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1, "teams " + sizes);
   }
   // five wrong unlock tries lock the name; the team can unlock it in /admin
   {

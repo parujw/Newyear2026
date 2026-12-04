@@ -208,6 +208,21 @@ const missionChudThai: Migration = {
   },
 };
 
+// Activities become Mission 1–3 (Chud Thai photo contest, Lucky Draw, Gift Exchange).
+const missions: Migration = {
+  id: "2026-12-04-missions",
+  run: async (fs, tx) => {
+    const ev = await getEvent(fs, tx);
+    const def = (k: string) => DEFAULT_EVENT.activities.find(a => a.key === k);
+    const activities = ev.activities.map(a => {
+      const d = a.key === "games" ? null : def(a.key);
+      return d ? { ...a, title: d.title, body: d.body, items: [] } : a;
+    });
+    tx.set(fs.doc("meta/event"), { value: { ...ev, activities }, updated_at: FieldValue.serverTimestamp() }, { merge: true });
+    logSystem(fs, tx, "event_edit", { fields: ["activities"], migration: "2026-12-04-missions" });
+  },
+};
+
 const MIGRATIONS: Migration[] = [
   addMember("2026-12-03-add-fiw-v2", "ฟิว"),
   setEvent("2026-12-03-date-schedule", { dateText: DEFAULT_EVENT.dateText, schedule: DEFAULT_EVENT.schedule }),
@@ -216,6 +231,7 @@ const MIGRATIONS: Migration[] = [
   renameAnnouncement,
   setEvent("2026-12-04-trip-schedule", { venue: DEFAULT_EVENT.venue, venueUrl: DEFAULT_EVENT.venueUrl, venuePhoto: DEFAULT_EVENT.venuePhoto, schedule: DEFAULT_EVENT.schedule }),
   missionChudThai,
+  missions,
 ];
 
 async function migrate(fs: Firestore) {
@@ -274,7 +290,7 @@ export type MemberRow = {
   id: string; nickname: string; character_name: string; costume: string;
   photo_url: string | null; character_url: string | null; pin: string; token: string; sort: number;
   pin_fails: number; pin_locked_until: Date | null;
-  invite_opened_at: Date | null; unlocked_at?: Date | null; wish?: string | null; wish_at?: Date | null; travel?: string | null; travel_at?: Date | null; rsvp: "yes" | "no" | null; rsvp_at: Date | null;
+  invite_opened_at: Date | null; unlocked_at?: Date | null; wish?: string | null; wish_at?: Date | null; travel?: string | null; travel_at?: Date | null; team?: number | null; team_at?: Date | null; rsvp: "yes" | "no" | null; rsvp_at: Date | null;
   draw_opt: "in" | "out" | null; draw_opt_at: Date | null; result_viewed_at: Date | null;
 };
 

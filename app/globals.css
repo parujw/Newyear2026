@@ -598,3 +598,22 @@ img { max-width: 100%; display: block; }
 .travel__btn.is-on .travel__n { background: var(--hot); }
 .travel__group { margin: 6px 0 -2px; font-family: var(--display); font-weight: 800; font-size: 17px; }
 .travelsum { display: grid; gap: 6px; padding-left: 18px; }
+/* สุ่มแพะ 4 ทีม */
+.teamdraw { display: grid; gap: 10px; }
+.teamdraw h3 { margin: 0; font-size: 24px; color: var(--gold); }
+.teamdraw__list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.teamdraw__team { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.18); font-weight: 700; line-height: 1.35; transition: background .12s, transform .12s, border-color .12s; }
+.teamdraw__team i { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--team); color: var(--night); font-style: normal; font-family: var(--display); font-weight: 900; }
+.teamdraw__team.is-lit { background: color-mix(in srgb, var(--team) 35%, transparent); border-color: var(--team); transform: scale(1.02); }
+.teamdraw__team.is-mine { box-shadow: 0 0 0 3px var(--team), 0 0 22px color-mix(in srgb, var(--team) 60%, transparent); }
+.teamdraw__mine { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 4px; border-radius: 18px; background: #fff; color: var(--night); border: 3px solid var(--team); }
+.teamdraw__mine div { display: grid; gap: 2px; }
+.teamdraw__mine span { font-size: 14px; color: var(--purple); font-weight: 700; }
+.teamdraw__mine b { font-family: var(--display); font-size: 20px; line-height: 1.25; color: var(--hot); }
+.teamdraw__mine small { font-size: 14px; }
+.teamdraw__go { min-height: 56px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #ff6aa9, var(--hot)); color: #fff; font-family: var(--display); font-weight: 800; font-size: 21px; cursor: pointer; box-shadow: 0 5px 0 #b3105a; }
+.teamdraw__go:disabled { opacity: .7; cursor: default; }
+.act--costume .act__scene--chudthai { background: radial-gradient(circle at 50% 30%, rgba(255,207,63,.55), rgba(214,64,120,.3) 55%, transparent 80%); }
+.chudthai__goats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; width: 100%; max-width: 420px; align-items: end; }
+.chudthai__goat { display: grid; justify-items: center; gap: 2px; padding-bottom: 8px; }
+.chudthai__goat span { padding: 2px 10px; border-radius: 999px; background: var(--team); color: var(--night); font-weight: 800; font-size: 13px; }

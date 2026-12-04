@@ -2,6 +2,7 @@ import { audit, db, drawSnapshot, getMember, listMembers } from "@/lib/db";
 import { canLeave } from "@/lib/livedraw";
 import { body, HttpError, imageUrl, json, route, str } from "@/lib/http";
 import { requireAdmin } from "@/lib/admin";
+import { isTeam } from "@/lib/teams";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -27,6 +28,7 @@ export const PATCH = route(async (req: Request, ctx: Ctx) => {
     if ("sort" in b && Number.isInteger(b.sort)) set.sort = b.sort;
     if ("pin" in b) { const p = str(b.pin, 4); if (!/^\d{4}$/.test(p)) throw new HttpError(400, "PIN ต้องเป็นตัวเลข 4 หลัก"); set.pin = p; set.pin_fails = 0; set.pin_locked_until = null; }
     if ("unlock" in b) { set.pin_fails = 0; set.pin_locked_until = null; }
+    if ("team" in b) { if (b.team !== null && !isTeam(b.team)) throw new HttpError(400, "ทีมไม่ถูกต้อง"); set.team = b.team; set.team_at = b.team ? new Date() : null; }
     if ("rsvp" in b) { if (![null, "yes", "no"].includes(b.rsvp as never)) throw new HttpError(400, "สถานะไม่ถูกต้อง"); set.rsvp = b.rsvp; set.rsvp_at = b.rsvp ? new Date() : null; }
     if ("drawOpt" in b) {
       if (![null, "in", "out"].includes(b.drawOpt as never)) throw new HttpError(400, "สถานะไม่ถูกต้อง");
@@ -40,6 +42,7 @@ export const PATCH = route(async (req: Request, ctx: Ctx) => {
     const logged: Record<string, unknown> = { id, fields: Object.keys(set) };
     if ("drawOpt" in b) logged.drawOpt = b.drawOpt;
     if ("rsvp" in b) logged.rsvp = b.rsvp;
+    if ("team" in b) logged.team = b.team;
     await audit(fs, "admin", "member_edit", logged, tx);
   });
   return json({ ok: true });
