@@ -259,7 +259,7 @@ export type MemberRow = {
   id: string; nickname: string; character_name: string; costume: string;
   photo_url: string | null; character_url: string | null; pin: string; token: string; sort: number;
   pin_fails: number; pin_locked_until: Date | null;
-  invite_opened_at: Date | null; rsvp: "yes" | "no" | null; rsvp_at: Date | null;
+  invite_opened_at: Date | null; unlocked_at?: Date | null; rsvp: "yes" | "no" | null; rsvp_at: Date | null;
   draw_opt: "in" | "out" | null; draw_opt_at: Date | null; result_viewed_at: Date | null;
 };
 

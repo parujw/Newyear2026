@@ -2,6 +2,7 @@ import { audit, db, drawSnapshot, getMember, now } from "@/lib/db";
 import { canLeave } from "@/lib/livedraw";
 import { body, HttpError, json, route } from "@/lib/http";
 import { mePayload, requireMember } from "@/lib/me";
+import { checkUnlock, quizFor } from "@/lib/unlock";
 
 // One endpoint for the member's own answers: open the invitation, RSVP, join the draw or not.
 export const POST = route(async (req: Request) => {
@@ -12,7 +13,18 @@ export const POST = route(async (req: Request) => {
 
   if (b.type === "open") {
     if (!m.invite_opened_at) await ref.update({ invite_opened_at: now() });
+  } else if (b.type === "unlock") {
+    const i = Number(b.value);
+    if (!m.unlocked_at) {
+      if (!checkUnlock(m.nickname, i)) {
+        await audit(fs, "member:" + m.id, "unlock_miss", { choice: i });
+        throw new HttpError(400, "รหัสผิด! แพะยังงงอยู่ ลองใหม่อีกที");
+      }
+      await ref.update({ unlocked_at: now() });
+      await audit(fs, "member:" + m.id, "unlock", {});
+    }
   } else if (b.type === "rsvp") {
+    if (!m.unlocked_at && quizFor(m.nickname)) throw new HttpError(403, "ปลดล็อกรหัสก่อน แล้วค่อยตอบรับนะ");
     if (b.value !== "yes" && b.value !== "no") throw new HttpError(400, "เลือกเข้าร่วมหรือไม่เข้าร่วม");
     await ref.update({ rsvp: b.value, rsvp_at: now() });
     await audit(fs, "member:" + m.id, "rsvp", { value: b.value });

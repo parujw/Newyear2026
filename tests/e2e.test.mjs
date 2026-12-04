@@ -67,6 +67,16 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
     assert.equal(me.status, 200);
     assert.equal(me.data.member.id, m.id);
     if (i < 15) {
+      // RSVP is locked until the member picks the right words for their line
+      assert.equal((await c("/api/me/action", { json: { type: "rsvp", value: "yes" } })).status, 403);
+      assert.ok(me.data.member.unlock && me.data.member.unlock.solved === null && me.data.member.unlock.choices.length === 3);
+      let unlocked = 0, misses = 0;
+      for (let k = 0; k < 3 && !unlocked; k++) {
+        const r = await c("/api/me/action", { json: { type: "unlock", value: String(k) } });
+        if (r.status === 200) { unlocked = 1; assert.ok(r.data.member.unlock.solved && !r.data.member.unlock.solved.includes("xxx")); }
+        else { assert.equal(r.status, 400); misses++; }
+      }
+      assert.ok(unlocked && misses < 3, "unlock " + m.nickname);
       assert.equal((await c("/api/me/action", { json: { type: "rsvp", value: i === 3 ? "no" : "yes" } })).status, 200);
       assert.equal((await c("/api/me/action", { json: { type: "draw", value: i < 12 ? "in" : "out" } })).status, 200);
     }

@@ -18,7 +18,8 @@ const LABEL: Record<Exclude<Step, 1>, string> = {
 function task(step: Exclude<Step, 1>, me: Me): string {
   const { member, drawn, inDraw, canReveal } = me;
   switch (step) {
-    case 2: return member.rsvp
+    case 2: if (member.unlock && !member.unlock.solved) return "ปลดล็อกบัตรเชิญก่อน: เลื่อนลงไปที่ “รหัสปลดล็อก” แล้วเลือกคำที่หายไปให้ถูก (A, B หรือ C)";
+      return member.rsvp
       ? "ตอบรับแล้ว! เลื่อนลงแล้วกดปุ่มสีทอง “ไปดูกันว่ามีอะไรบ้าง”"
       : "เลื่อนลงแล้วกดตอบรับว่าจะมางานไหม จากนั้นกดปุ่มสีทองเพื่อไปต่อ";
     case 3: return "ดูกำหนดการวันงาน แล้วเลื่อนลงล่างสุดกดปุ่มสีทองเพื่อไปต่อ";

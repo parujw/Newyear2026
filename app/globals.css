@@ -558,3 +558,25 @@ img { max-width: 100%; display: block; }
 .venue h3 { margin: 0; font-family: var(--display); font-size: 22px; line-height: 1.2; }
 .venue__map { justify-self: start; margin-top: 4px; padding: 8px 16px; border-radius: 999px; background: var(--gold); color: var(--night); font-weight: 800; text-decoration: none; }
 .invite__facts dd a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+/* รหัสปลดล็อก */
+.unlock { width: 100%; display: grid; gap: 12px; padding: 16px; border-radius: 20px; background: linear-gradient(160deg, #2a0b52, #5b1fa8); color: #fff; border: 3px solid var(--gold); box-shadow: 0 8px 24px rgba(42,11,82,.35); text-align: left; }
+.unlock__head { display: flex; gap: 12px; align-items: center; }
+.unlock__head b { display: block; font-family: var(--display); font-size: 22px; color: var(--gold); line-height: 1.1; }
+.unlock__head span { font-size: 14px; opacity: .85; }
+.unlock__lock { flex: none; width: 40px; height: 44px; position: relative; }
+.unlock__lock::before { content: ""; position: absolute; left: 9px; top: 0; width: 22px; height: 24px; border: 5px solid var(--gold); border-bottom: 0; border-radius: 14px 14px 0 0; }
+.unlock__lock::after { content: ""; position: absolute; left: 0; bottom: 0; width: 40px; height: 26px; border-radius: 8px; background: var(--gold); box-shadow: inset 0 -4px 0 var(--gold-d); }
+.unlock__line { margin: 0; padding: 14px; border-radius: 14px; background: rgba(255,255,255,.1); font-size: 18px; line-height: 1.75; }
+.unlock__blank { display: inline-block; min-width: 2.6em; margin: 0 3px; padding: 0 8px; border-radius: 8px; background: rgba(255,207,63,.18); border-bottom: 3px dashed var(--gold); color: var(--gold); font-weight: 800; text-align: center; line-height: 1.5; }
+.unlock__blank.is-filled { background: var(--gold); color: var(--night); border-bottom-style: solid; }
+.unlock__choices { display: grid; gap: 8px; }
+.unlock__opt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 14px; border: 2px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: #fff; font: inherit; font-size: 17px; font-weight: 600; text-align: left; cursor: pointer; }
+.unlock__opt i { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fff; color: var(--purple); font-style: normal; font-family: var(--display); font-weight: 900; }
+.unlock__opt.is-on { border-color: var(--gold); background: rgba(255,207,63,.2); box-shadow: 0 0 0 3px rgba(255,207,63,.3); }
+.unlock__opt.is-on i { background: var(--gold); color: var(--night); }
+.unlock__opt:active { transform: scale(.98); }
+.unlock__go { min-height: 54px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #ff6aa9, var(--hot)); color: #fff; font-family: var(--display); font-weight: 800; font-size: 20px; cursor: pointer; box-shadow: 0 5px 0 #b3105a; }
+.unlock__go:disabled { background: rgba(255,255,255,.18); box-shadow: none; color: rgba(255,255,255,.7); cursor: default; }
+.unlock.is-next, .unlock__go:not(:disabled) { outline-offset: 3px; }
+.unlock__done { width: 100%; margin: 0; padding: 10px 14px; border-radius: 14px; background: #efe4ff; color: var(--purple); font-size: 15px; line-height: 1.6; }
+.unlock__done b { color: var(--hot); margin-right: 4px; }
