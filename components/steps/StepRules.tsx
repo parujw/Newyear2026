@@ -10,10 +10,26 @@ import { BigButton, LiveGoat, StepHeader } from "../ui";
 export function StepRules({ c }: { c: Ctx }) {
   const { event, member, drawn } = c.me;
   const [busy, setBusy] = useState<"in" | "out" | null>(null);
+  const [words, setWords] = useState<string[]>(() => {
+    const w = (member.wish ?? "").split(" ").filter(Boolean);
+    return [w[0] ?? "", w[1] ?? "", w[2] ?? ""];
+  });
+  const wish = words.map(w => w.trim().replace(/\s+/g, "")).filter(Boolean).join(" ");
+  const wishChanged = wish !== (member.wish ?? "");
+
+  async function saveWish() {
+    if (!wish) { c.toast("กรอกของที่อยากได้อย่างน้อย 1 คำ"); return false; }
+    if (!wishChanged) return true;
+    const ok = await c.act("wish", wish);
+    if (ok) c.toast("บันทึกของที่อยากได้แล้ว");
+    return ok;
+  }
   const money = event.minGift.toLocaleString("th-TH");
 
   async function choose(v: "in" | "out") {
     if (v === "in") {
+      if (!wish) { c.toast("บอกของที่อยากได้ก่อน (ไม่เกิน 3 คำ)"); document.getElementById("wish-1")?.focus(); return; }
+      if (!(await saveWish())) return;
       // Go to the stage straight away; the answer is saved in the background.
       sfx.bleat(1.1); sfx.fanfare(); c.celebrate({ ms: 1500 }); c.toast("ไปจับฉลากกันเลย!");
       c.patch(m => ({ ...m, inDraw: true, canReveal: m.drawn || m.phase === "open", member: { ...m.member, drawOpt: "in" } }));
@@ -49,12 +65,30 @@ export function StepRules({ c }: { c: Ctx }) {
         <ul className="ideas__chips">{event.giftExamples.map(g => <li key={g}>{g}</li>)}</ul>
       </div>
 
+      <div className="card wishcard" data-next="1" data-done={member.wish && !wishChanged ? "1" : "0"} data-hint="กรอกของที่อยากได้" data-tap="พิมพ์ของที่อยากได้ตรงนี้">
+        <h3>ของที่อยากได้</h3>
+        <p className="note">ไม่เกิน 3 คำ ช่องละคำ เช่น “ของ · แต่ง · บ้าน” คนที่จับได้ชื่อคุณจะเห็นคำนี้</p>
+        <div className="wish__boxes">
+          {words.map((w, i) => (
+            <input key={i} id={"wish-" + (i + 1)} value={w} maxLength={20} placeholder={["ของ", "แต่ง", "บ้าน"][i]}
+              aria-label={`ของที่อยากได้ คำที่ ${i + 1}`} autoComplete="off" enterKeyHint={i < 2 ? "next" : "done"}
+              onChange={e => setWords(ws => ws.map((x, j) => (j === i ? e.target.value.replace(/\s+/g, "") : x)))}
+              onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); if (i < 2) document.getElementById("wish-" + (i + 2))?.focus(); else void saveWish(); } }} />
+          ))}
+        </div>
+        {member.wish || member.drawOpt || drawn ? (
+          <button type="button" className="wish__save" disabled={!wish || !wishChanged} onClick={() => void saveWish()}>
+            {wishChanged ? "บันทึก" : "บันทึกแล้ว"}
+          </button>
+        ) : null}
+      </div>
+
       <div className="card optin">
         <h3>จะร่วมแลกของขวัญไหม?</h3>
         {!drawn ? (
           <>
             <p className="note">กด “พ.พร้อม!” แล้วไปจับฉลากได้ทันที</p>
-            <div className="choice" data-next="1" data-done={member.drawOpt ? "1" : "0"} data-hint="เลือกร่วมแลกของขวัญ" data-tap="เลือกตรงนี้">
+            <div className="choice" data-next="2" data-done={member.drawOpt ? "1" : "0"} data-hint="เลือกร่วมแลกของขวัญ" data-tap="เลือกตรงนี้">
               <button type="button" className={"choice__btn" + (member.drawOpt === "in" ? " is-on" : "")} disabled={!!busy} onClick={() => choose("in")}>
                 <b>พ.พร้อม!</b><span>ร่วมจับฉลากแลกของขวัญ</span>
               </button>
@@ -69,7 +103,7 @@ export function StepRules({ c }: { c: Ctx }) {
           </p>
         )}
       </div>
-      <BigButton onClick={() => c.go(member.drawOpt === "in" || drawn ? 7 : 8)} variant={member.drawOpt ? "gold" : "ghost"} next={member.drawOpt || drawn ? 2 : undefined} hint={drawn ? "ดูผลจับฉลาก" : "ไปขั้นต่อไป"} tap="แตะเพื่อไปต่อ">
+      <BigButton onClick={() => c.go(member.drawOpt === "in" || drawn ? 7 : 8)} variant={member.drawOpt ? "gold" : "ghost"} next={member.drawOpt || drawn ? 3 : undefined} hint={drawn ? "ดูผลจับฉลาก" : "ไปขั้นต่อไป"} tap="แตะเพื่อไปต่อ">
         {drawn ? "ดูผลจับฉลากของฉัน" : member.drawOpt === "in" ? "ไปจับฉลาก" : "ข้ามไปหน้าสรุป"}
       </BigButton>
     </section>

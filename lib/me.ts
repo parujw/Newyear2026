@@ -1,4 +1,4 @@
-import { unlockView } from "./unlock";
+import { solvedLine } from "./unlock";
 import { getDrawState, getEvent, getMember, listMembers, publicMember, receiverOf, type DB, type MemberRow } from "./db";
 import { HttpError } from "./http";
 import { memberId } from "./auth";
@@ -40,7 +40,8 @@ export async function mePayload(fs: DB, m: MemberRow) {
     member: {
       ...publicMember(m),
       inviteOpened: !!m.invite_opened_at,
-      unlock: unlockView(m.nickname, !!m.unlocked_at),
+      line: solvedLine(m.nickname),
+      wish: m.wish ?? null,
       rsvp: m.rsvp,
       rsvpAt: m.rsvp_at,
       drawOpt: m.draw_opt,

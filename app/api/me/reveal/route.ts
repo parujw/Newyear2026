@@ -38,5 +38,5 @@ export const POST = route(async () => {
   const roster = res.snap.members.filter(r => res.snap.pool.includes(r.id) || r.id === res.receiverId);
   const receiver = roster.find(r => r.id === res.receiverId);
   if (!receiver) throw new HttpError(500, "ข้อมูลผู้รับไม่ครบ ติดต่อทีมจัดงาน");
-  return json({ first: res.first, receiver: publicMember(receiver), roster: roster.map(publicMember) });
+  return json({ first: res.first, receiver: publicMember(receiver), wish: receiver.wish ?? null, roster: roster.map(publicMember) });
 });

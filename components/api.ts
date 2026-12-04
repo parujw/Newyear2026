@@ -5,7 +5,7 @@ export type PublicMember = { id: string; nickname: string; character: string; co
 export type Phase = "open" | "closed" | "matched" | "revealing" | "ended";
 export type Me = {
   member: PublicMember & {
-    inviteOpened: boolean; unlock: { parts: string[]; choices: string[][]; solved: string | null } | null; rsvp: "yes" | "no" | null; rsvpAt: string | null;
+    inviteOpened: boolean; line: string | null; wish: string | null; rsvp: "yes" | "no" | null; rsvpAt: string | null;
     drawOpt: "in" | "out" | null; drawOptAt: string | null; resultViewed: boolean;
   };
   event: EventSettings;
@@ -15,7 +15,7 @@ export type Me = {
   canReveal: boolean;
   counts: { total: number; yes: number; drawIn: number; replied: number; drawn: number };
 };
-export type Reveal = { first: boolean; receiver: PublicMember; roster: PublicMember[] };
+export type Reveal = { first: boolean; receiver: PublicMember; wish: string | null; roster: PublicMember[] };
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }

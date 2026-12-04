@@ -1,7 +1,8 @@
 "use client";
 import { motion, useReducedMotion } from "framer-motion";
 import { useMemo, useState } from "react";
-import { api, fullName, type Me, type PublicMember } from "../api";
+import { api, ApiError, fullName, type Me, type PublicMember } from "../api";
+import { UnlockCard, type Quiz } from "../Unlock";
 import { Envelope, Logo, Portrait, Sparkle } from "../Art";
 import { Goat } from "../Goat";
 import { sfx } from "../sound";
@@ -14,6 +15,7 @@ export function StepWho({ members, onIn, toast, resumeName }: {
   const [id, setId] = useState("");
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState<Me | null>(null);
+  const [quiz, setQuiz] = useState<Quiz | null>(null);
   const reduce = useReducedMotion();
   const faces = useMemo(() => members.filter(m => m.art || m.photo), [members]);
   const crowd = faces.length ? [...faces, ...faces].slice(0, Math.max(12, faces.length)) : [];
@@ -23,16 +25,38 @@ export function StepWho({ members, onIn, toast, resumeName }: {
     if (!id) return toast("เลือกชื่อเล่นของคุณก่อน");
     setBusy(true);
     try {
-      const me = await api<Me>("/api/auth/login", { json: { memberId: id } });
+      // Ask for the name's unlock question first (so nobody opens a friend's invitation).
+      const q = await api<{ quiz: Quiz | null; lockedFor: number }>("/api/auth/quiz?memberId=" + encodeURIComponent(id));
+      if (q.lockedFor) { toast(`ชื่อนี้ถูกล็อกไว้ เพราะตอบรหัสผิดหลายครั้ง ลองใหม่ในอีก ${q.lockedFor} นาที`); setBusy(false); return; }
+      if (q.quiz) { setQuiz(q.quiz); setBusy(false); return; }
+      await signIn();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "เข้าสู่ระบบไม่สำเร็จ");
+      setBusy(false);
+    }
+  }
+
+  async function unlock(typed: string[]) {
+    try {
+      await signIn(typed);
+      return true;
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "เข้าสู่ระบบไม่สำเร็จ");
+      if (err instanceof ApiError && err.status === 429) setQuiz(null);
+      return false;
+    }
+  }
+
+  async function signIn(typed?: string[]) {
+    {
+      const me = await api<Me>("/api/auth/login", { json: { memberId: id, unlock: typed } });
+      sfx.fanfare();
       await api<Me>("/api/me/action", { json: { type: "open" } }).catch(() => me);
       setOpening(me);
       sfx.whoosh();
       setTimeout(() => sfx.bleat(1), 900);
       setTimeout(() => sfx.bleat(1.25), 1300);
       setTimeout(() => onIn(me), reduce ? 400 : 3200);
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "เข้าสู่ระบบไม่สำเร็จ");
-      setBusy(false);
     }
   }
 
@@ -65,7 +89,9 @@ export function StepWho({ members, onIn, toast, resumeName }: {
         <Sparkle size={30} /><Logo /><Sparkle size={22} color="#ff5fa8" />
       </div>
 
-      <form className="card who__form" onSubmit={submit}>
+      {quiz ? (
+        <UnlockCard name={members.find(m => m.id === id)?.nickname ?? ""} quiz={quiz} onSubmit={unlock} onBack={() => { setQuiz(null); setId(""); }} />
+      ) : <form className="card who__form" onSubmit={submit}>
         <h1 className="who__q">“จดหมายเชิญฉบับนี้เป็นของใคร?”</h1>
         {resumeName ? <p className="note">ยินดีต้อนรับกลับ {resumeName}</p> : null}
         <label className="field" data-next="1" data-done={id ? "1" : "0"} data-hint="เลือกชื่อของคุณ" data-tap="แตะเพื่อเลือกชื่อของคุณ">
@@ -76,8 +102,8 @@ export function StepWho({ members, onIn, toast, resumeName }: {
           </select>
         </label>
         <BigButton type="submit" busy={busy} next={2} hint="เปิดบัตรเชิญ" tap="แตะเพื่อเปิดบัตรเชิญ">เปิดบัตรเชิญ</BigButton>
-        <p className="note">เลือกชื่อของตัวเองนะ ห้ามแอบเปิดของเพื่อน!</p>
-      </form>
+        <p className="note">เลือกชื่อของตัวเองนะ ต้องตอบรหัสปลดล็อกให้ถูกด้วย ห้ามแอบเปิดของเพื่อน!</p>
+      </form>}
 
       {opening ? (
         <div className="opening" role="dialog" aria-label="กำลังเปิดบัตรเชิญ">

@@ -1,3 +1,4 @@
+import { answersFor, solvedLine } from "@/lib/unlock";
 import { allPairs, db, getDrawState, getEvent, listMembers, plain } from "@/lib/db";
 import { json, route } from "@/lib/http";
 import { tally } from "@/lib/me";
@@ -36,7 +37,7 @@ export const GET = route(async () => {
       id: m.id, nickname: m.nickname, character: m.character_name, costume: m.costume,
       photo: m.photo_url, art: m.character_url, pin: m.pin, token: m.token, sort: m.sort,
       locked: !!m.pin_locked_until && m.pin_locked_until > new Date(),
-      inviteOpenedAt: m.invite_opened_at, rsvp: m.rsvp, rsvpAt: m.rsvp_at,
+      wish: m.wish ?? null, unlockLine: solvedLine(m.nickname), unlockAnswers: answersFor(m.nickname), inviteOpenedAt: m.invite_opened_at, rsvp: m.rsvp, rsvpAt: m.rsvp_at,
       drawOpt: m.draw_opt, drawOptAt: m.draw_opt_at, resultViewedAt: m.result_viewed_at,
       matched: givers.has(m.id), participant: m.draw_opt !== "out" || givers.has(m.id),
     })),

@@ -61,26 +61,43 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   const people = [];
   for (const [i, m] of st.members.entries()) {
     const c = client();
-    const r = i % 2 ? await c("/api/auth/login", { json: { memberId: m.id } }) : await c("/i/" + m.token, { raw: true }).then(x => ({ status: x.status }));
+    // signing in by name needs the unlock words (typed, one per blank); the personal link skips it
+    let r;
+    if (i % 2) {
+      const q = (await client()("/api/auth/quiz?memberId=" + m.id)).data;
+      assert.ok(q.quiz && q.quiz.parts.length === m.unlockAnswers.length + 1 && !JSON.stringify(q).includes("answers"));
+      assert.equal((await c("/api/auth/login", { json: { memberId: m.id } })).status, 400);
+      assert.equal((await c("/api/auth/login", { json: { memberId: m.id, unlock: m.unlockAnswers.map(() => "ผิดแน่ๆ") } })).status, 400);
+      assert.equal((await c("/api/me")).status, 401);
+      r = await c("/api/auth/login", { json: { memberId: m.id, unlock: m.unlockAnswers.map(a => " " + a + " ") } });
+    } else {
+      r = await c("/i/" + m.token, { raw: true }).then(x => ({ status: x.status }));
+    }
     assert.ok([200, 302, 303, 307].includes(r.status), "login " + m.nickname + " " + r.status);
     const me = await c("/api/me");
     assert.equal(me.status, 200);
     assert.equal(me.data.member.id, m.id);
     if (i < 15) {
-      // RSVP is locked until the member picks the right words for their line
-      assert.equal((await c("/api/me/action", { json: { type: "rsvp", value: "yes" } })).status, 403);
-      assert.ok(me.data.member.unlock && me.data.member.unlock.solved === null && me.data.member.unlock.choices.length === 3);
-      let unlocked = 0, misses = 0;
-      for (let k = 0; k < 3 && !unlocked; k++) {
-        const r = await c("/api/me/action", { json: { type: "unlock", value: String(k) } });
-        if (r.status === 200) { unlocked = 1; assert.ok(r.data.member.unlock.solved && !r.data.member.unlock.solved.includes("xxx")); }
-        else { assert.equal(r.status, 400); misses++; }
+      if (i < 12) {
+        assert.equal((await c("/api/me/action", { json: { type: "draw", value: "in" } })).status, 400); // wish first
+        assert.equal((await c("/api/me/action", { json: { type: "wish", value: "a b c d" } })).status, 400); // max 3 words
+        assert.equal((await c("/api/me/action", { json: { type: "wish", value: "ของ แต่ง บ้าน" } })).data.member.wish, "ของ แต่ง บ้าน");
       }
-      assert.ok(unlocked && misses < 3, "unlock " + m.nickname);
       assert.equal((await c("/api/me/action", { json: { type: "rsvp", value: i === 3 ? "no" : "yes" } })).status, 200);
       assert.equal((await c("/api/me/action", { json: { type: "draw", value: i < 12 ? "in" : "out" } })).status, 200);
     }
     people.push({ m, c, inPool: !(i >= 12 && i < 15) });
+  }
+  // five wrong unlock tries lock the name; the team can unlock it in /admin
+  {
+    const m = st.members[17], c = client();
+    const codes = [];
+    for (let k = 0; k < 5; k++) codes.push((await c("/api/auth/login", { json: { memberId: m.id, unlock: m.unlockAnswers.map(() => "x" + k) } })).status);
+    assert.deepEqual(codes, [400, 400, 400, 400, 429]);
+    assert.equal((await c("/api/auth/login", { json: { memberId: m.id, unlock: m.unlockAnswers } })).status, 429);
+    assert.ok((await admin("/api/admin/state")).data.members.find(x => x.id === m.id).locked);
+    assert.equal((await admin("/api/admin/members/" + m.id, { method: "PATCH", json: { unlock: true } })).status, 200);
+    assert.equal((await c("/api/auth/login", { json: { memberId: m.id, unlock: m.unlockAnswers } })).status, 200);
   }
   const pool = people.filter(p => p.inPool);
   assert.equal(pool.length, 15);

@@ -303,6 +303,10 @@ export function StepGame({ c }: { c: Ctx }) {
             <p className="result__kicker"><Sparkle size={20} /> ยินดีด้วย! <Sparkle size={20} color="#ff5fa8" /></p>
             <h2 className={"result__name" + (fullName(data.receiver).length > 16 ? " is-long" : "")}>{fullName(data.receiver)}</h2>
             <p className="result__body">คือผู้รับของขวัญ พ. ของคุณ ห้ามบอกใครจนถึงวันงานนะ</p>
+            <div className="result__wish">
+              <span>ของที่ {data.receiver.nickname} อยากได้</span>
+              <b>{data.wish || "ยังไม่ได้บอก ลองกลับมาดูใหม่ภายหลังนะ"}</b>
+            </div>
             <div className="result__btns">
               <BigButton busy={saving} onClick={save}>บันทึกภาพผลลัพธ์</BigButton>
               <BigButton variant="ghost" onClick={() => spin(data)}>ดูแอนิเมชันอีกครั้ง</BigButton>

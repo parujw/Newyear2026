@@ -67,7 +67,7 @@ export function StepActivities({ c }: { c: Ctx }) {
     <section className="acts">
       <StepHeader n={4} kicker="มีอะไรให้ลุ้นบ้าง" title="กิจกรรมสุดพิเศษ" />
       <div className="acts__grid">
-        {c.me.event.activities.map((a, i) => (
+        {c.me.event.activities.filter(a => !a.hidden).map((a, i) => (
           <motion.article
             key={a.key + i}
             className={"act card act--" + a.key}

@@ -75,7 +75,7 @@ export const SEED_MEMBERS: { nickname: string; character: string; art: string | 
 ];
 
 export type ScheduleItem = { time: string; title: string; scene: "travel" | "dress" | "mission" | "temple" | "meeting" | "break" | "opening" | "dinner" | "party" };
-export type Activity = { key: "costume" | "lucky" | "games" | "gift"; title: string; body: string; items?: string[] };
+export type Activity = { key: "costume" | "lucky" | "games" | "gift"; title: string; body: string; items?: string[]; hidden?: boolean };
 
 export type EventSettings = {
   dateText: string;
@@ -111,14 +111,14 @@ export const DEFAULT_EVENT: EventSettings = {
   activities: [
     {
       key: "costume",
-      title: "Best Costume",
-      body: "ประกวดชุดแต่งกายธีม พ. แต่งเป็นอะไรก็ได้ที่ขึ้นต้นด้วย พ. ยิ่งสร้างสรรค์ ยิ่งมีลุ้นรางวัล",
-      items: ["พ่อค้า", "พญานาค", "พิซซ่า", "พัดลม", "พริก", "พะโล้", "พยาบาล", "พนักงานพร้อมพัก"],
+      title: "Mission Chud Thai",
+      body: "ความงามที่จับต้องไม่ได้",
     },
     { key: "lucky", title: "Lucky Draw", body: "ลุ้นรางวัลที่ทุกคนอยากได้ กล่องปริศนา ทองคำ เงินสด และของรางวัลพรีเมียม รางวัลจริงเปิดในงานเท่านั้น!" },
     {
       key: "games",
       title: "เกมสานสามัคคี",
+      hidden: true, // not announced yet
       body: "4 ส่วนงานแข่งกันแบบไม่มีใครยอมใคร",
       items: ["Horse Racing — เกมแข่งม้า", "Doraemon Card Game — เกมการ์ดโดราเอมอน", "SPARK Racing Challenge — เกมขับรถ"],
     },
@@ -127,10 +127,6 @@ export const DEFAULT_EVENT: EventSettings = {
   rules: [
     "ของขวัญมูลค่าไม่ต่ำกว่า {min} บาท",
     "ของขวัญต้องขึ้นต้นด้วย พ.",
-    "ตีความได้อย่างสร้างสรรค์",
-    "จับไม่ได้ชื่อตัวเอง",
-    "ผู้รับของขวัญไม่ซ้ำกัน",
-    "จับได้ครั้งเดียว",
     "เก็บชื่อผู้รับเป็นความลับจนถึงวันงาน",
   ],
   minGift: 500,

@@ -8,7 +8,7 @@ import { Goat } from "./Goat";
 
 type AMember = {
   id: string; nickname: string; character: string; costume: string; photo: string | null; art: string | null;
-  pin: string; token: string; sort: number; locked: boolean;
+  pin: string; token: string; sort: number; locked: boolean; wish: string | null; unlockLine: string | null; unlockAnswers: string[] | null;
   inviteOpenedAt: string | null; rsvp: "yes" | "no" | null; rsvpAt: string | null;
   drawOpt: "in" | "out" | null; drawOptAt: string | null; resultViewedAt: string | null;
   matched: boolean; participant: boolean;
@@ -233,6 +233,17 @@ function Members({ st, run, say }: { st: State; run: Run; say: (t: string, bad?:
           </article>
         ))}
       </div>
+
+      <h3>เฉลยรหัสปลดล็อก</h3>
+      <p className="amuted">ตอนเลือกชื่อ ทุกคนต้องพิมพ์คำที่หายไปในประโยคของตัวเอง (ช่องละคำ) ไว้ช่วยคนที่นึกไม่ออก · ระบบไม่สนเว้นวรรค และรับคำสะกดใกล้เคียงบางแบบ · ผิด 5 ครั้งติดกันชื่อนั้นถูกล็อก 5 นาที ปลดได้ในหน้าสมาชิก</p>
+      <div className="atable-wrap">
+        <table className="atable">
+          <thead><tr><th>ชื่อ</th><th>เฉลย (ตามลำดับช่อง)</th><th>ประโยคเต็ม</th></tr></thead>
+          <tbody>{st.members.map(m => (
+            <tr key={m.id}><td>{m.nickname}{m.locked ? " (ล็อกอยู่)" : ""}</td><td><b>{m.unlockAnswers ? m.unlockAnswers.join(" · ") : "—"}</b></td><td>{m.unlockLine ?? "ไม่มีรหัส เข้าได้เลย"}</td></tr>
+          ))}</tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -258,6 +269,16 @@ function MemberEdit({ m, st, run, say, copy, origin, drawLocked }: {
       <div className="arow">
         <button type="button" className="abtn" onClick={() => run(path, { method: "PATCH", json: f }, "บันทึกแล้ว")}>บันทึก</button>
       </div>
+      {m.unlockAnswers ? (
+        <p className="amuted">เฉลยรหัสปลดล็อก: <b>{m.unlockAnswers.join(" · ")}</b><br />“{m.unlockLine}”</p>
+      ) : <p className="amuted">ไม่มีรหัสปลดล็อก (เข้าได้เลย)</p>}
+      <p className="amuted">ของที่อยากได้: <b>{m.wish || "ยังไม่กรอก"}</b></p>
+      {m.locked ? (
+        <div className="arow">
+          <span className="amuted">ชื่อนี้ถูกล็อกเพราะตอบรหัสปลดล็อกผิดหลายครั้ง</span>
+          <button type="button" className="abtn abtn--sm" onClick={() => run(path, { method: "PATCH", json: { unlock: true } }, "ปลดล็อกแล้ว")}>ปลดล็อกชื่อนี้</button>
+        </div>
+      ) : null}
       <div className="medit__access">
         <div className="medit__link"><span className="amuted">ลิงก์ส่วนตัว</span> <code>{link}</code></div>
         <div className="arow">
@@ -324,6 +345,7 @@ function EventEditor({ st, run, say }: { st: State; run: Run; say: (t: string, b
         <div key={i} className="acard">
           <input value={a.title} onChange={x => set("activities", e.activities.map((y, j) => j === i ? { ...y, title: x.target.value } : y))} />
           <textarea rows={2} value={a.body} onChange={x => set("activities", e.activities.map((y, j) => j === i ? { ...y, body: x.target.value } : y))} />
+          <label className="afield afield--inline"><input type="checkbox" checked={!!a.hidden} onChange={x => set("activities", e.activities.map((y, j) => j === i ? { ...y, hidden: x.target.checked } : y))} /> <span>ซ่อนกิจกรรมนี้ไว้ก่อน</span></label>
           <textarea rows={3} placeholder="รายการย่อย บรรทัดละรายการ" value={(a.items ?? []).join("\n")} onChange={x => set("activities", e.activities.map((y, j) => j === i ? { ...y, items: x.target.value.split("\n") } : y))} />
         </div>
       ))}

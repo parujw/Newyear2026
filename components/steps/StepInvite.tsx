@@ -6,13 +6,11 @@ import { fullName } from "../api";
 import type { Ctx } from "../Journey";
 import { sfx } from "../sound";
 import { BigButton, LiveGoat, Marquee } from "../ui";
-import { UnlockCard } from "../Unlock";
 
 // STEP 02 — the personal invitation, with the member's own character in the spotlight.
 export function StepInvite({ c }: { c: Ctx }) {
   const { member, event } = c.me;
   const [busy, setBusy] = useState<"yes" | "no" | null>(null);
-  const locked = !!member.unlock && !member.unlock.solved;
 
   const { celebrate } = c;
   useEffect(() => {
@@ -56,23 +54,21 @@ export function StepInvite({ c }: { c: Ctx }) {
         </dl>
         {event.announcement ? <p className="note">{event.announcement}</p> : null}
 
-        {locked ? <UnlockCard c={c} /> : member.unlock?.solved ? (
-          <p className="unlock__done"><b>ปลดล็อกแล้ว!</b> “{member.unlock.solved}”</p>
-        ) : null}
+        {member.line ? <p className="unlock__done"><b>รหัสของคุณ</b> “{member.line}”</p> : null}
 
-        {locked ? null : <div className="choice" role="group" aria-label="ตอบรับเข้าร่วมงาน" data-next="1" data-done={member.rsvp ? "1" : "0"} data-hint="ตอบรับบัตรเชิญ" data-tap="เลือกคำตอบตรงนี้">
+        <div className="choice" role="group" aria-label="ตอบรับเข้าร่วมงาน" data-next="1" data-done={member.rsvp ? "1" : "0"} data-hint="ตอบรับบัตรเชิญ" data-tap="เลือกคำตอบตรงนี้">
           <button type="button" className={"choice__btn" + (member.rsvp === "yes" ? " is-on" : "")} disabled={!!busy} onClick={() => answer("yes")}>
             <b>ประสงค์เข้าร่วมงาน</b><span>ไปแน่นอน แพะไม่พลาด</span>
           </button>
           <button type="button" className={"choice__btn choice__btn--no" + (member.rsvp === "no" ? " is-on" : "")} disabled={!!busy} onClick={() => answer("no")}>
             <b>ไม่สามารถเข้าร่วมงานได้</b><span>ฝากความฮาไว้ก่อน</span>
           </button>
-        </div>}
+        </div>
         {member.rsvp ? (
           <p className="note">คำตอบของคุณ: <b>{member.rsvp === "yes" ? "เข้าร่วมงาน" : "ไม่เข้าร่วมงาน"}</b> · เปลี่ยนได้จนถึงวันงาน</p>
         ) : null}
         <BigButton onClick={() => c.go(3)} disabled={!member.rsvp} next={2} hint="ไปขั้นต่อไป" tap="แตะเพื่อไปต่อ">ไปดูกันว่ามีอะไรบ้าง</BigButton>
-        {!member.rsvp ? <p className="note">{locked ? "ปลดล็อกรหัสด้านบน แล้วตอบรับก่อน ปุ่มนี้จะกดได้" : "ตอบรับด้านบนก่อน ปุ่มนี้จะกดได้"}</p> : null}
+        {!member.rsvp ? <p className="note">ตอบรับด้านบนก่อน ปุ่มนี้จะกดได้</p> : null}
         <button type="button" className="linkbtn" onClick={() => void c.logout()}>ไม่ใช่ฉัน? เปลี่ยนชื่อ</button>
       </div>
     </section>
