@@ -232,6 +232,7 @@ const MIGRATIONS: Migration[] = [
   setEvent("2026-12-04-trip-schedule", { venue: DEFAULT_EVENT.venue, venueUrl: DEFAULT_EVENT.venueUrl, venuePhoto: DEFAULT_EVENT.venuePhoto, schedule: DEFAULT_EVENT.schedule }),
   missionChudThai,
   missions,
+  setCast("2026-12-04-guanyin", ["อุ่น"]),
 ];
 
 async function migrate(fs: Firestore) {

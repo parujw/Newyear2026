@@ -624,3 +624,38 @@ img { max-width: 100%; display: block; }
 .teambox ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .teambox li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .teambox select { max-width: 130px; }
+/* กำหนดการสำหรับพิมพ์ / PDF (/admin/schedule) */
+body:has(.sp) { background: #ece6f5; }
+.sp { min-height: 100vh; padding: 16px; color: #1c0638; font-family: var(--body, Sarabun), sans-serif; }
+.sp--msg { display: grid; place-items: center; font-size: 18px; }
+.sp__bar { max-width: 210mm; margin: 0 auto 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.sp__bar a { color: #5b1fa8; }
+.sp__bar button { padding: 10px 20px; border: 0; border-radius: 999px; background: #ff2e88; color: #fff; font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; }
+.sp__bar span { font-size: 14px; color: #6b5a85; }
+.sp__page { max-width: 210mm; margin: 0 auto; padding: 12mm; background: #fff; box-shadow: 0 6px 24px rgba(42,11,82,.15); display: grid; gap: 5mm; }
+.sp__head { display: flex; align-items: center; gap: 5mm; padding-bottom: 3mm; border-bottom: 1.2mm solid #ffcf3f; }
+.sp__p { flex: none; display: grid; place-items: center; width: 16mm; height: 16mm; border-radius: 50%; background: #ffcf3f; border: 1.4mm solid #ff2e88; font-family: var(--display); font-weight: 900; font-size: 20pt; color: #2a0b52; }
+.sp__head h1 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 20pt; color: #5b1fa8; line-height: 1.2; }
+.sp__head p { margin: 1mm 0 0; font-size: 12pt; color: #6b5a85; }
+.sp__table { width: 100%; border-collapse: collapse; font-size: 12.5pt; }
+.sp__table th { text-align: left; background: #f0e8fb; color: #5b1fa8; font-family: var(--display); font-weight: 700; padding: 1.8mm 3mm; }
+.sp__table td { padding: 1.8mm 3mm; border-bottom: .3mm solid #e3d8f0; vertical-align: top; line-height: 1.45; }
+.sp__table td:first-child { white-space: nowrap; font-weight: 700; color: #c4004f; width: 1%; }
+.sp__table--small { font-size: 10pt; }
+.sp__table--small td { padding: 1.2mm 3mm; }
+.sp__table--small td:first-child { white-space: normal; width: 38%; color: #1c0638; }
+.sp__n { width: 1%; text-align: center; font-weight: 800; color: #5b1fa8; }
+.sp__box { display: grid; gap: 2mm; break-inside: avoid; }
+.sp__box h2 { margin: 0; font-family: var(--display); font-size: 14pt; color: #5b1fa8; }
+.sp__box h2 small { font-size: 10pt; color: #6b5a85; font-weight: 500; }
+.sp__box p { margin: 0; font-size: 12pt; }
+.sp__url { font-size: 10pt !important; color: #6b5a85; word-break: break-all; }
+.sp__foot { font-size: 9pt; color: #8a7aa0; border-top: .3mm solid #e3d8f0; padding-top: 2mm; }
+@media print {
+  @page { size: A4; margin: 10mm; }
+  body:has(.sp) { background: #fff; }
+  .sp { padding: 0; min-height: 0; }
+  .sp__bar { display: none; }
+  .sp__page { box-shadow: none; max-width: none; padding: 0; }
+  .sp * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

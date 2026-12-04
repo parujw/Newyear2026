@@ -104,3 +104,8 @@ Designs the first-set portraits were exported from:
 | c13, c14, c16, c17, c18 | DAHcpHZZN1M (multi-page, s13–s18 batch; page order may not match) |
 
 The files in `public/art/characters/` (and `v2/`) are the source of truth. If the Canva copies are gone, regenerate from `public/art/photos/pNN.jpg`.
+
+
+## อุ่น · พระแม่กวนอิม (set 3)
+
+| m11 | อุ่น | พ. พระแม่กวนอิมอุ่น | v3/c13 | p13 | white Guanyin robe, veil, gold crown, vase with willow branch | MAHcq2YICJY | DAHcwE1vDRE |

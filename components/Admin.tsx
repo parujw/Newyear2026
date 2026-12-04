@@ -171,7 +171,10 @@ function Overview({ st }: { st: State }) {
       </ul>
       <h3>ยังไม่เลือกเรื่องแลกของขวัญ</h3>
       <p>{st.members.filter(m => !m.drawOpt).map(m => m.nickname).join(", ") || "เลือกครบทุกคนแล้ว"}</p>
-      <a className="abtn" href="/api/admin/export">ดาวน์โหลด CSV สถานะสมาชิก</a>
+      <div className="arow">
+        <a className="abtn" href="/admin/schedule" target="_blank" rel="noopener">ดาวน์โหลดกำหนดการ (PDF)</a>
+        <a className="abtn abtn--ghost" href="/api/admin/export">ดาวน์โหลด CSV สถานะสมาชิก</a>
+      </div>
     </section>
   );
 }
@@ -353,7 +356,7 @@ function EventEditor({ st, run, say }: { st: State; run: Run; say: (t: string, b
       </div>
       <label className="afield"><span>ประกาศ</span><textarea rows={2} value={e.announcement} onChange={x => set("announcement", x.target.value)} /></label>
 
-      <h3>กำหนดการ</h3>
+      <h3>กำหนดการ <a className="abtn abtn--ghost abtn--sm" href="/admin/schedule" target="_blank" rel="noopener">ดาวน์โหลด PDF</a></h3>
       {e.schedule.map((s, i) => (
         <div key={i} className="arow">
           <input className="w-time" value={s.time} onChange={x => set("schedule", e.schedule.map((y, j) => j === i ? { ...y, time: x.target.value } : y))} />

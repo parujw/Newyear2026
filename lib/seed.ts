@@ -46,6 +46,7 @@ export const LIBRARY: LibraryItem[] = [
   { id: "v19", photo: "/art/photos/p19.jpg", character: "/art/characters/v2/c19.jpg", costume: "พระเอกลิเก" },
   // Third set (3 Dec 2026), made from clearer face photos in art-sources/. Files in /art/characters/v3/.
   { id: "w11", photo: "/art/photos/p11.jpg", character: "/art/characters/v3/c11.jpg", costume: "แพทย์" },
+  { id: "w13", photo: "/art/photos/p13.jpg", character: "/art/characters/v3/c13.jpg", costume: "พระแม่กวนอิม" },
   { id: "w01", photo: "/art/photos/p01.jpg", character: "/art/characters/v3/c01.jpg", costume: "พม่า โป๊ะทานาคา" },
 ];
 
@@ -64,7 +65,7 @@ export const SEED_MEMBERS: { nickname: string; character: string; art: string | 
   { nickname: "ตัง", character: "พิพากษา", art: "/art/characters/v2/c02.jpg" },
   { nickname: "เมษ์", character: "พาวเวอร์พัฟเกิร์ล", art: "/art/characters/v2/c14.jpg" },
   { nickname: "แนน", character: "แพทย์", art: "/art/characters/v3/c11.jpg" },
-  { nickname: "อุ่น", character: "พาวเวอร์พัฟเกิร์ล", art: "/art/characters/v2/c13.jpg" },
+  { nickname: "อุ่น", character: "พระแม่กวนอิม", art: "/art/characters/v3/c13.jpg" },
   { nickname: "อลัน", character: "เพนกวิน", art: "/art/characters/v2/c04.jpg" },
   { nickname: "วัลย์", character: "พริตตี้", art: "/art/characters/v2/c05.jpg" },
   { nickname: "ปั้น", character: "พงษ์สิทธิ์ คำภีร์", art: "/art/characters/v2/c09.jpg" },
