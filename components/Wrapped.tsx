@@ -1,0 +1,338 @@
+"use client";
+import { AnimatePresence, motion } from "framer-motion";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { statNumber, THEMES, type Slide } from "@/lib/wrapped";
+import type { PublicMember } from "./api";
+
+type Data = { slides: Slide[]; members: PublicMember[]; admin: boolean; open: boolean };
+const AUTO_MS = 9000;
+
+// บขย. Wrapped 2026, the year-in-review show for the big screen.
+// → / Space / click: next · ← : back · F: full screen · P: auto-play · Home: start
+export default function Wrapped() {
+  const [data, setData] = useState<Data | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [i, setI] = useState(0);
+  const [auto, setAuto] = useState(false);
+  const [idle, setIdle] = useState(false);
+  const idleT = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => {
+    fetch("/api/wrapped", { cache: "no-store", credentials: "same-origin" })
+      .then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "โหลดไม่สำเร็จ"); return d as Data; })
+      .then(d => {
+        const slides = d.slides.filter(s => !s.hidden);
+        setData({ ...d, slides });
+        const h = Number(location.hash.slice(1));
+        if (h >= 1 && h <= slides.length) setI(h - 1);
+      })
+      .catch(e => setErr(e.message));
+  }, []);
+
+  const n = data?.slides.length ?? 0;
+  const go = useCallback((d: number) => setI(x => Math.max(0, Math.min(n - 1, x + d))), [n]);
+  useEffect(() => { if (n) history.replaceState(null, "", "#" + (i + 1)); }, [i, n]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); go(1); }
+      else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); go(-1); }
+      else if (e.key === "Home") setI(0);
+      else if (e.key === "End") setI(n - 1);
+      else if (e.key.toLowerCase() === "f") toggleFull();
+      else if (e.key.toLowerCase() === "p") setAuto(a => !a);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [go, n]);
+
+  useEffect(() => {
+    if (!auto || i >= n - 1) return;
+    const t = setTimeout(() => go(1), AUTO_MS);
+    return () => clearTimeout(t);
+  }, [auto, i, n, go]);
+
+  const wake = () => { setIdle(false); clearTimeout(idleT.current); idleT.current = setTimeout(() => setIdle(true), 2500); };
+  useEffect(() => { wake(); return () => clearTimeout(idleT.current); }, []);
+
+  const byId = useMemo(() => new Map((data?.members ?? []).map(m => [m.id, m])), [data]);
+
+  if (err) return <div className="wr wr--msg"><div><b>บขย. Wrapped 2026</b><p>{err}</p><a href="/admin">ไปหน้า Admin</a></div></div>;
+  if (!data) return <div className="wr wr--msg"><span className="spinner" aria-hidden /></div>;
+  if (!n) return <div className="wr wr--msg"><div><b>ยังไม่มีสไลด์</b><p>เพิ่มสไลด์ได้ที่ Admin → Wrapped 2026</p><a href="/admin">ไปหน้า Admin</a></div></div>;
+
+  const s = data.slides[i];
+  const th = THEMES[s.theme] ?? THEMES[0];
+  const featured = uniq(data.slides.flatMap(x => (x.template === "award" || x.template === "quote" ? x.memberIds : []))).map(id => byId.get(id)).filter(Boolean) as PublicMember[];
+
+  return (
+    <div
+      className={"wr" + (idle ? " is-idle" : "")}
+      style={{ ["--base" as string]: th.base, ["--a" as string]: th.a, ["--b" as string]: th.b, ["--c" as string]: th.c, ["--ink" as string]: th.ink }}
+      onMouseMove={wake}
+      onClick={e => { if (!(e.target as HTMLElement).closest("button,a")) go(e.clientX < window.innerWidth * 0.25 ? -1 : 1); }}
+    >
+      <div className="wr__bg" aria-hidden>
+        <span className="wr__blob wr__blob--a" /><span className="wr__blob wr__blob--b" /><span className="wr__blob wr__blob--c" />
+        <span className="wr__grain" />
+      </div>
+
+      <div className="wr__bars" aria-hidden>
+        {data.slides.map((x, k) => (
+          <span key={x.id} className="wr__bar">
+            <span className={"wr__fill" + (k < i ? " is-done" : k === i ? (auto ? " is-run" : " is-done") : "")} style={k === i && auto ? { animationDuration: AUTO_MS + "ms" } : undefined} key={k === i ? "run" + i + auto : "f"} />
+          </span>
+        ))}
+      </div>
+      <div className="wr__brand" aria-hidden>บขย. Wrapped 2026</div>
+
+      <div className="wr__stage">
+        <AnimatePresence mode="wait">
+          <motion.section
+            key={s.id + i}
+            className={"wr__slide wr__slide--" + s.template}
+            initial={{ opacity: 0, scale: 1.04 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.25 } }}
+            transition={{ duration: 0.45, ease: [0.2, 0.8, 0.2, 1] }}
+          >
+            <SlideBody s={s} people={s.memberIds.map(id => byId.get(id)).filter(Boolean) as PublicMember[]} featured={featured} />
+          </motion.section>
+        </AnimatePresence>
+      </div>
+
+      <nav className="wr__ctl" aria-label="ควบคุมการนำเสนอ">
+        <button type="button" onClick={() => go(-1)} disabled={i === 0} aria-label="ย้อนกลับ">←</button>
+        <span>{i + 1} / {n}</span>
+        <button type="button" onClick={() => go(1)} disabled={i === n - 1} aria-label="ถัดไป">→</button>
+        <button type="button" className={auto ? "is-on" : ""} onClick={() => setAuto(a => !a)} title="เล่นอัตโนมัติ (P)">{auto ? "❚❚" : "▶"} อัตโนมัติ</button>
+        <button type="button" onClick={toggleFull} title="เต็มจอ (F)">เต็มจอ</button>
+        {data.admin ? <a href="/admin">Admin</a> : null}
+      </nav>
+    </div>
+  );
+}
+
+function toggleFull() {
+  if (document.fullscreenElement) void document.exitFullscreen();
+  else void document.documentElement.requestFullscreen?.().catch(() => {});
+}
+const uniq = <T,>(a: T[]) => [...new Set(a)];
+const face = (m: PublicMember) => m.art ?? m.photo;
+
+function SlideBody({ s, people, featured }: { s: Slide; people: PublicMember[]; featured: PublicMember[] }) {
+  switch (s.template) {
+    case "intro": return <Intro s={s} />;
+    case "topword": return <TopWord s={s} />;
+    case "toplist": return <TopList s={s} />;
+    case "award": return <Award s={s} people={people} />;
+    case "quote": return <Quote s={s} people={people} />;
+    case "number": return <BigNumber s={s} />;
+    case "photo": return <Photo s={s} />;
+    case "outro": return <Outro s={s} people={featured} />;
+  }
+}
+
+const rise = (delay: number) => ({ initial: { opacity: 0, y: 40 }, animate: { opacity: 1, y: 0 }, transition: { delay, duration: 0.6, ease: [0.2, 0.8, 0.2, 1] as const } });
+
+// Thai needs grapheme splitting so vowels and tone marks stay with their consonant.
+function graphemes(t: string): string[] {
+  const Seg = (Intl as unknown as { Segmenter?: new (l: string, o: { granularity: string }) => { segment(t: string): Iterable<{ segment: string }> } }).Segmenter;
+  return Seg ? [...new Seg("th", { granularity: "grapheme" }).segment(t)].map(x => x.segment) : [...t];
+}
+
+function Letters({ text, delay = 0, step = 0.035, className }: { text: string; delay?: number; step?: number; className?: string }) {
+  const g = graphemes(text);
+  return (
+    <span className={className} aria-label={text}>
+      {g.map((c, k) => (
+        <motion.span key={k} aria-hidden className="wr__ch" initial={{ opacity: 0, y: "0.6em", rotate: 8 }} animate={{ opacity: 1, y: 0, rotate: 0 }}
+          transition={{ delay: delay + k * step, type: "spring", stiffness: 380, damping: 18 }}>
+          {c === " " ? " " : c}
+        </motion.span>
+      ))}
+    </span>
+  );
+}
+
+function Typed({ text, delay = 0, cps = 22 }: { text: string; delay?: number; cps?: number }) {
+  const g = useMemo(() => graphemes(text), [text]);
+  const [k, setK] = useState(0);
+  useEffect(() => {
+    setK(0);
+    let t: ReturnType<typeof setInterval>;
+    const start = setTimeout(() => { t = setInterval(() => setK(x => (x >= g.length ? x : x + 1)), 1000 / cps); }, delay * 1000);
+    return () => { clearTimeout(start); clearInterval(t); };
+  }, [g, delay, cps]);
+  return <span aria-label={text}><span aria-hidden>{g.slice(0, k).join("")}</span><span className="wr__caret" aria-hidden /></span>;
+}
+
+function CountUp({ value, delay = 0, ms = 1600 }: { value: string; delay?: number; ms?: number }) {
+  const target = statNumber(value);
+  const [v, setV] = useState(target === null ? value : "0");
+  useEffect(() => {
+    if (target === null) { setV(value); return; }
+    const dec = (value.split(".")[1] ?? "").length;
+    let raf = 0; let t0 = 0;
+    const tick = (t: number) => {
+      if (!t0) t0 = t;
+      const p = Math.min(1, (t - t0) / ms);
+      const e = 1 - Math.pow(1 - p, 3);
+      setV((target * e).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    const st = setTimeout(() => { raf = requestAnimationFrame(tick); }, delay * 1000);
+    return () => { clearTimeout(st); cancelAnimationFrame(raf); };
+  }, [value, target, delay, ms]);
+  return <span className="wr__num">{v}</span>;
+}
+
+function Img({ src, className }: { src: string | null; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return src ? <img src={src} alt="" className={className} /> : null;
+}
+
+function Intro({ s }: { s: Slide }) {
+  return (
+    <>
+      <motion.div className="wr__ring" aria-hidden initial={{ scale: 0.3, rotate: -40, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ duration: 1.2, ease: "easeOut" }}>2026</motion.div>
+      {s.kicker ? <motion.p className="wr__kicker" {...rise(0.2)}>{s.kicker}</motion.p> : null}
+      <h1 className="wr__mega"><Letters text={s.title} delay={0.5} /></h1>
+      {s.caption ? <motion.p className="wr__cap" {...rise(1.4)}>{s.caption}</motion.p> : null}
+    </>
+  );
+}
+
+function TopWord({ s }: { s: Slide }) {
+  return (
+    <>
+      {s.image ? (
+        <motion.div className="wr__pic wr__pic--sq" initial={{ opacity: 0, rotate: -8, scale: 0.7 }} animate={{ opacity: 1, rotate: -3, scale: 1 }} transition={{ type: "spring", stiffness: 160, damping: 14 }}>
+          <Img src={s.image} />
+        </motion.div>
+      ) : null}
+      {s.kicker ? <motion.p className="wr__head" {...rise(0.3)}>{s.kicker}</motion.p> : null}
+      <motion.h1 className="wr__word" initial={{ opacity: 0, scale: 2.2, filter: "blur(18px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} transition={{ delay: 0.7, type: "spring", stiffness: 140, damping: 13 }}>
+        {s.title}
+      </motion.h1>
+      {s.stat || s.statLabel ? (
+        <motion.p className="wr__line" {...rise(1.5)}>
+          คุณพูดคำนี้ไปแล้ว <b><CountUp value={s.stat} delay={1.6} /></b> {s.statLabel}
+        </motion.p>
+      ) : null}
+      {s.caption ? <motion.p className="wr__cap" {...rise(2.6)}>{s.caption}</motion.p> : null}
+    </>
+  );
+}
+
+function TopList({ s }: { s: Slide }) {
+  const items = s.items.filter(x => x.title);
+  return (
+    <>
+      <motion.h1 className="wr__head wr__head--ink" {...rise(0.1)}>{s.title || "Top 5"}</motion.h1>
+      {s.kicker ? <motion.p className="wr__sub" {...rise(0.3)}>{s.kicker}</motion.p> : null}
+      <ol className="wr__list">
+        {items.map((it, k) => (
+          <motion.li key={k} className="wr__row" style={{ ["--k" as string]: k }}
+            initial={{ opacity: 0, x: 120 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.7 + k * 0.45, type: "spring", stiffness: 200, damping: 20 }}>
+            <span className="wr__rank">{k + 1}</span>
+            <span className="wr__tile">{it.image ? <Img src={it.image} /> : <i aria-hidden>♪</i>}</span>
+            <span className="wr__rowtext"><b>{it.title}</b>{it.sub ? <small>{it.sub}</small> : null}</span>
+          </motion.li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+function Award({ s, people }: { s: Slide; people: PublicMember[] }) {
+  const pics = s.image ? [s.image] : people.map(face).filter(Boolean) as string[];
+  const names = people.map(p => p.nickname).join(" · ");
+  return (
+    <>
+      <motion.p className="wr__kicker" {...rise(0.1)}>รางวัล</motion.p>
+      <motion.h2 className="wr__q" {...rise(0.3)}>{s.kicker || "ใครคือที่สุดแห่งปี"}</motion.h2>
+      <div className="wr__winners">
+        <motion.div className="wr__mystery" aria-hidden initial={{ opacity: 1, scale: 1 }} animate={{ opacity: 0, scale: 0.4, rotate: 180 }} transition={{ delay: 1.6, duration: 0.5 }}>?</motion.div>
+        {(pics.length ? pics : [null]).slice(0, 4).map((src, k) => (
+          <motion.div key={k} className="wr__face" initial={{ opacity: 0, scale: 0, rotate: -25 }} animate={{ opacity: 1, scale: 1, rotate: k % 2 ? 4 : -4 }}
+            transition={{ delay: 2 + k * 0.18, type: "spring", stiffness: 220, damping: 12 }}>
+            {src ? <Img src={src} /> : <span>?</span>}
+          </motion.div>
+        ))}
+      </div>
+      {names ? <h1 className="wr__name"><Letters text={names} delay={2.4} step={0.05} /></h1> : null}
+      {s.stat ? (
+        <motion.p className="wr__line" {...rise(3)}><b className="wr__big"><CountUp value={s.stat} delay={3.1} /></b> {s.statLabel}</motion.p>
+      ) : null}
+      {s.caption ? <motion.p className="wr__cap" {...rise(4)}>{s.caption}</motion.p> : null}
+    </>
+  );
+}
+
+function Quote({ s, people }: { s: Slide; people: PublicMember[] }) {
+  const who = people[0];
+  const src = s.image ?? (who ? face(who) : null);
+  return (
+    <>
+      <motion.span className="wr__mark" aria-hidden initial={{ opacity: 0, scale: 0.2, rotate: -30 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 160, damping: 10 }}>“</motion.span>
+      <motion.p className="wr__kicker" {...rise(0.2)}>{s.kicker || "คำพูดแห่งปี"}</motion.p>
+      <blockquote className="wr__quote"><Typed text={s.title} delay={0.8} /></blockquote>
+      {who || src ? (
+        <motion.div className="wr__by" {...rise(0.8 + graphemes(s.title).length / 22 + 0.3)}>
+          {src ? <span className="wr__avatar"><Img src={src} /></span> : null}
+          {who ? <b>— {people.map(p => p.nickname).join(", ")}</b> : null}
+        </motion.div>
+      ) : null}
+      {s.caption ? <motion.p className="wr__cap" {...rise(1.4 + graphemes(s.title).length / 22 + 0.3)}>{s.caption}</motion.p> : null}
+    </>
+  );
+}
+
+function BigNumber({ s }: { s: Slide }) {
+  return (
+    <>
+      {s.kicker ? <motion.p className="wr__head" {...rise(0.2)}>{s.kicker}</motion.p> : null}
+      <motion.div className="wr__giant" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.6, type: "spring", stiffness: 120, damping: 14 }}>
+        <CountUp value={s.stat || "0"} delay={0.7} ms={2200} />
+      </motion.div>
+      {s.statLabel ? <motion.p className="wr__unit" {...rise(1.6)}>{s.statLabel}</motion.p> : null}
+      {s.caption ? <motion.p className="wr__cap" {...rise(2.8)}>{s.caption}</motion.p> : null}
+    </>
+  );
+}
+
+function Photo({ s }: { s: Slide }) {
+  return (
+    <div className="wr__photo">
+      <motion.figure className="wr__polaroid" initial={{ opacity: 0, y: 80, rotate: 10 }} animate={{ opacity: 1, y: 0, rotate: -3 }} transition={{ type: "spring", stiffness: 110, damping: 14 }}>
+        {s.image ? <Img src={s.image} className="wr__kb" /> : <span className="wr__nopic">ใส่ภาพที่หน้า Admin</span>}
+      </motion.figure>
+      <div className="wr__phototext">
+        {s.kicker ? <motion.p className="wr__kicker" {...rise(0.6)}>{s.kicker}</motion.p> : null}
+        <h1 className="wr__title"><Letters text={s.title} delay={0.9} /></h1>
+        {s.caption ? <motion.p className="wr__cap" {...rise(1.8)}>{s.caption}</motion.p> : null}
+      </div>
+    </div>
+  );
+}
+
+function Outro({ s, people }: { s: Slide; people: PublicMember[] }) {
+  return (
+    <>
+      {people.length ? (
+        <div className="wr__collage" aria-hidden>
+          {people.slice(0, 16).map((p, k) => (
+            <motion.span key={p.id} className="wr__mini" initial={{ opacity: 0, scale: 0, y: 30 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ delay: 0.2 + k * 0.08, type: "spring", stiffness: 260, damping: 14 }}>
+              <Img src={face(p)} /><small>{p.nickname}</small>
+            </motion.span>
+          ))}
+        </div>
+      ) : null}
+      {s.kicker ? <motion.p className="wr__kicker" {...rise(0.4 + people.length * 0.08)}>{s.kicker}</motion.p> : null}
+      <h1 className="wr__mega"><Letters text={s.title} delay={0.7 + people.length * 0.08} /></h1>
+      {s.caption ? <motion.p className="wr__cap" {...rise(1.6 + people.length * 0.08)}>{s.caption}</motion.p> : null}
+    </>
+  );
+}

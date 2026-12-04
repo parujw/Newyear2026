@@ -213,4 +213,22 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal((await people[1].c("/api/me")).data.event.venue, "ห้องประชุมใหญ่");
   // members can't call admin APIs
   assert.equal((await people[1].c("/api/admin/state")).status, 401);
+
+  // Wrapped 2026: organizers only until it is opened to members; hidden slides never reach members
+  assert.equal((await client()("/api/wrapped")).status, 401);
+  assert.equal((await people[1].c("/api/wrapped")).status, 403);
+  assert.equal((await people[1].c("/api/admin/wrapped", { method: "PUT", json: { slides: [], open: true } })).status, 401);
+  const w0 = (await admin("/api/wrapped")).data;
+  assert.ok(w0.admin && w0.slides.length >= 8 && w0.members.length === 18);
+  const slides = w0.slides.map((s, k) => ({ ...s, hidden: k === 1, memberIds: s.template === "award" ? [w0.members[0].id, "nobody"] : s.memberIds, image: s.template === "photo" ? "https://evil.example/x.jpg" : s.image }));
+  const saved = await admin("/api/admin/wrapped", { method: "PUT", json: { slides, open: true } });
+  assert.equal(saved.status, 200);
+  const award = saved.data.slides.find(s => s.template === "award");
+  assert.deepEqual(award.memberIds, [w0.members[0].id], "unknown members are dropped");
+  assert.equal(saved.data.slides.find(s => s.template === "photo").image, null, "outside images are dropped");
+  const seen = await people[1].c("/api/wrapped");
+  assert.equal(seen.status, 200);
+  assert.equal(seen.data.slides.length, slides.length - 1);
+  assert.ok(!seen.data.slides.some(s => s.hidden));
+  assert.equal((await admin("/api/admin/wrapped", { method: "PUT", json: { slides: Array(41).fill(slides[0]), open: false } })).status, 400);
 });

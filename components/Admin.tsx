@@ -7,6 +7,8 @@ import type { EventSettings, LibraryItem } from "@/lib/seed";
 import { api, ApiError, fullName, type Phase } from "./api";
 import { Portrait } from "./Art";
 import { Goat } from "./Goat";
+import { blankSlide, MAX_SLIDES, TEMPLATES, THEMES, type Slide, type Template } from "@/lib/wrapped";
+import { COPILOT_PROMPTS } from "@/lib/copilot";
 
 type AMember = {
   id: string; nickname: string; character: string; costume: string; photo: string | null; art: string | null;
@@ -24,7 +26,7 @@ type State = {
   event: EventSettings; library: LibraryItem[]; uploads: { url: string; type: string; at: string }[];
   audit: AuditRow[]; budget: BudgetRow[];
 };
-type Tab = "overview" | "members" | "teams" | "event" | "draw" | "budget" | "log";
+type Tab = "overview" | "members" | "teams" | "event" | "draw" | "wrapped" | "budget" | "log";
 
 const PHASE_TH: Record<Phase, string> = {
   open: "เปิดให้จับอยู่", closed: "พักการจับฉลาก", matched: "พักการจับฉลาก", revealing: "พักการจับฉลาก", ended: "พักการจับฉลาก",
@@ -73,7 +75,7 @@ export default function Admin() {
   if (authed === false) return <Login onIn={() => void load()} />;
   if (!st) return <div className="adm adm--boot">กำลังโหลด…</div>;
 
-  const tabs: [Tab, string][] = [["overview", "ภาพรวม"], ["members", "สมาชิก"], ["teams", "ทีมแพะ"], ["event", "ข้อมูลงาน"], ["draw", "จับฉลาก"], ["budget", "งบประมาณ"], ["log", "Audit Log"]];
+  const tabs: [Tab, string][] = [["overview", "ภาพรวม"], ["members", "สมาชิก"], ["teams", "ทีมแพะ"], ["event", "ข้อมูลงาน"], ["draw", "จับฉลาก"], ["wrapped", "Wrapped 2026"], ["budget", "งบประมาณ"], ["log", "Audit Log"]];
   return (
     <div className="adm">
       <header className="adm__bar">
@@ -89,6 +91,7 @@ export default function Admin() {
           tab === "teams" ? <Teams st={st} run={run} /> :
           tab === "event" ? <EventEditor st={st} run={run} say={say} /> :
           tab === "draw" ? <Draw st={st} run={run} /> :
+          tab === "wrapped" ? <WrappedEditor st={st} say={say} /> :
           tab === "budget" ? <Budget st={st} run={run} /> :
           <Log rows={st.audit} />}
       </main>
@@ -619,5 +622,167 @@ function Log({ rows }: { rows: AuditRow[] }) {
         <tbody>{rows.map(r => <tr key={r.id}><td>{when(r.at)}</td><td>{r.actor}</td><td>{r.action}</td><td className="mono">{r.detail ? JSON.stringify(r.detail) : ""}</td></tr>)}</tbody>
       </table>
     </section>
+  );
+}
+
+// ───────── Wrapped 2026 (slides for /presentation) ─────────
+type Field = "kicker" | "title" | "stat" | "statLabel" | "caption" | "image" | "members" | "items";
+const FIELDS: Record<Template, Field[]> = {
+  intro: ["kicker", "title", "caption"],
+  topword: ["kicker", "title", "stat", "statLabel", "caption", "image"],
+  toplist: ["title", "kicker", "items"],
+  award: ["kicker", "members", "image", "stat", "statLabel", "caption"],
+  quote: ["title", "members", "kicker", "image", "caption"],
+  number: ["kicker", "stat", "statLabel", "caption"],
+  photo: ["image", "kicker", "title", "caption"],
+  outro: ["kicker", "title", "caption"],
+};
+function fieldLabel(t: Template, f: Field): string {
+  const L: Partial<Record<Template, Partial<Record<Field, string>>>> = {
+    topword: { kicker: "หัวข้อ (เช่น Top Word)", title: "คำติดปาก (โชว์ตัวใหญ่)", statLabel: "ข้อความต่อท้ายตัวเลข (เช่น ครั้งในปีนี้)" },
+    toplist: { title: "หัวข้อลิสต์ (เช่น My Top Songs)", kicker: "บรรทัดรองใต้หัวข้อ" },
+    award: { kicker: "ชื่อรางวัล (เช่น ส่งนัดประชุมมากที่สุด)", image: "รูป (ไม่ใส่ก็ได้ จะใช้รูปตัวละครของคนที่เลือก)", members: "ผู้ชนะ (เลือกได้หลายคน)" },
+    quote: { title: "คำพูดโก๊ะ (พิมพ์ทีละตัวบนจอ)", members: "คนพูด", kicker: "หัวข้อเล็ก (ไม่ใส่ = คำพูดแห่งปี)", image: "รูป (ไม่ใส่ก็ได้ จะใช้รูปตัวละครของคนพูด)" },
+    number: { kicker: "ข้อความบนตัวเลข (เช่น ทั้งปีพวกเราประชุมกันไป)", statLabel: "หน่วย (เช่น ชั่วโมง)" },
+    photo: { image: "ภาพแห่งปี", title: "หัวเรื่องภาพ" },
+  };
+  const D: Record<Field, string> = {
+    kicker: "หัวข้อเล็ก", title: "ข้อความหลัก (ตัวใหญ่)", stat: "ตัวเลข (นับขึ้นอัตโนมัติ เช่น 1,420)", statLabel: "หน่วย / ข้อความต่อท้ายตัวเลข",
+    caption: "คำบรรยายขำๆ", image: "รูป", members: "เลือกคน", items: "รายการ (สูงสุด 5)",
+  };
+  return L[t]?.[f] ?? D[f];
+}
+
+function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) => void }) {
+  const [slides, setSlides] = useState<Slide[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [add, setAdd] = useState<Template>("award");
+  useEffect(() => {
+    api<{ slides: Slide[]; open: boolean }>("/api/wrapped").then(d => { setSlides(d.slides); setOpen(d.open); }).catch(e => say(e.message, true));
+  }, [say]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  if (!slides) return <div className="acard">กำลังโหลด…</div>;
+
+  const change = (next: Slide[]) => { setSlides(next); setDirty(true); };
+  const upd = (k: number, p: Partial<Slide>) => change(slides.map((s, j) => (j === k ? { ...s, ...p } : s)));
+  const move = (k: number, d: number) => { const a = [...slides]; const [x] = a.splice(k, 1); a.splice(k + d, 0, x); change(a); };
+  const save = async (o = open) => {
+    setBusy(true);
+    try { const d = await api<{ slides: Slide[]; open: boolean }>("/api/admin/wrapped", { method: "PUT", json: { slides, open: o } }); setSlides(d.slides); setOpen(d.open); setDirty(false); say("บันทึก Wrapped แล้ว"); return true; }
+    catch (e) { say(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ", true); return false; }
+    finally { setBusy(false); }
+  };
+  const visibleNo = (k: number) => slides.slice(0, k + 1).filter(s => !s.hidden).length;
+
+  return (
+    <>
+      <section className="acard">
+        <h2>บขย. Wrapped 2026</h2>
+        <p className="muted">สไลด์สรุปปีสไตล์ Wrapped สำหรับเปิดบนจอในวันงาน ที่ <b>/presentation</b> (กด → หรือ Space เพื่อไปต่อ, F เต็มจอ, P เล่นอัตโนมัติ)
+          ตัวเลข “???” คือที่ยังต้องเติม ใช้ Prompt Copilot ด้านล่างช่วยหาข้อมูล</p>
+        <div className="arow">
+          <button type="button" className="abtn" disabled={busy || !dirty} onClick={() => void save()}>{busy ? "กำลังบันทึก…" : dirty ? "บันทึกสไลด์" : "บันทึกแล้ว"}</button>
+          <a className="abtn abtn--pink" href="/presentation" target="_blank" rel="noreferrer" onClick={e => { if (dirty && !confirm("ยังไม่ได้บันทึก เปิดดูฉบับที่บันทึกล่าสุดไหม?")) e.preventDefault(); }}>เปิด Presentation ↗</a>
+          <label className="acheck"><input type="checkbox" checked={open} disabled={busy} onChange={async e => { const v = e.target.checked; setOpen(v); if (!(await save(v))) setOpen(!v); }} /> เปิดให้สมาชิกที่เข้าระบบแล้วดูย้อนหลังได้ (ปิดไว้ก่อนวันงาน)</label>
+        </div>
+      </section>
+
+      {slides.map((s, k) => (
+        <section key={s.id} className={"acard wslide" + (s.hidden ? " is-hidden" : "")}>
+          <div className="wslide__head">
+            <b>#{k + 1}</b>
+            <select value={s.template} onChange={e => upd(k, { template: e.target.value as Template })} aria-label="แบบสไลด์">
+              {(Object.keys(TEMPLATES) as Template[]).map(t => <option key={t} value={t}>{TEMPLATES[t].label}</option>)}
+            </select>
+            <select value={s.theme} onChange={e => upd(k, { theme: Number(e.target.value) })} aria-label="โทนสี">
+              {THEMES.map((t, j) => <option key={j} value={j}>สี: {t.name}</option>)}
+            </select>
+            <span className="wslide__sw" style={{ background: `linear-gradient(90deg, ${THEMES[s.theme].a}, ${THEMES[s.theme].b}, ${THEMES[s.theme].c})` }} aria-hidden />
+            <span className="wslide__sp" />
+            <button type="button" className="abtn abtn--ghost abtn--sm" disabled={k === 0} onClick={() => move(k, -1)} aria-label="เลื่อนขึ้น">↑</button>
+            <button type="button" className="abtn abtn--ghost abtn--sm" disabled={k === slides.length - 1} onClick={() => move(k, 1)} aria-label="เลื่อนลง">↓</button>
+            <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => upd(k, { hidden: !s.hidden })}>{s.hidden ? "แสดง" : "ซ่อน"}</button>
+            {!s.hidden && !dirty ? <a className="abtn abtn--ghost abtn--sm" href={"/presentation#" + visibleNo(k)} target="_blank" rel="noreferrer">ดู ↗</a> : null}
+            <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => confirm("ลบสไลด์นี้?") && change(slides.filter((_, j) => j !== k))}>ลบ</button>
+          </div>
+          <p className="muted wslide__hint">{TEMPLATES[s.template].hint}{s.hidden ? " · ซ่อนอยู่ ไม่ขึ้นจอ" : ""}</p>
+          <div className="wslide__grid">
+            {FIELDS[s.template].map(f => {
+              const label = fieldLabel(s.template, f);
+              if (f === "image") return <ImagePick key={f} label={label} value={s.image} st={st} say={say} onPick={url => upd(k, { image: url })} />;
+              if (f === "members") return (
+                <div key={f} className="afield wslide__wide"><span>{label}</span>
+                  <div className="wchips">
+                    {st.members.map(m => {
+                      const on = s.memberIds.includes(m.id);
+                      return <button key={m.id} type="button" className={"wchip" + (on ? " is-on" : "")} aria-pressed={on}
+                        onClick={() => upd(k, { memberIds: on ? s.memberIds.filter(x => x !== m.id) : [...s.memberIds, m.id] })}>{m.nickname}</button>;
+                    })}
+                  </div>
+                </div>
+              );
+              if (f === "items") return (
+                <div key={f} className="afield wslide__wide"><span>{label}</span>
+                  {[0, 1, 2, 3, 4].map(j => {
+                    const it = s.items[j] ?? { title: "", sub: "", image: null };
+                    const setIt = (p: Partial<typeof it>) => { const items = [...s.items]; while (items.length <= j) items.push({ title: "", sub: "", image: null }); items[j] = { ...it, ...p }; upd(k, { items }); };
+                    return (
+                      <div key={j} className="witem">
+                        <b>{j + 1}</b>
+                        <input placeholder="ชื่อรายการ" value={it.title} maxLength={80} onChange={e => setIt({ title: e.target.value })} />
+                        <input placeholder="บรรทัดรอง" value={it.sub} maxLength={80} onChange={e => setIt({ sub: e.target.value })} />
+                        <ImagePick label="" value={it.image} st={st} say={say} onPick={url => setIt({ image: url })} />
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+              const long = f === "title" || f === "caption";
+              const max = { kicker: 80, title: 160, stat: 24, statLabel: 60, caption: 240 }[f];
+              return (
+                <label key={f} className={"afield" + (long ? " wslide__wide" : "")}><span>{label}</span>
+                  {long
+                    ? <textarea rows={2} maxLength={max} value={s[f]} onChange={e => upd(k, { [f]: e.target.value })} />
+                    : <input maxLength={max} value={s[f]} onChange={e => upd(k, { [f]: e.target.value })} />}
+                </label>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+
+      <section className="acard">
+        <div className="arow">
+          <select value={add} onChange={e => setAdd(e.target.value as Template)} aria-label="แบบสไลด์ใหม่">
+            {(Object.keys(TEMPLATES) as Template[]).map(t => <option key={t} value={t}>{TEMPLATES[t].label}</option>)}
+          </select>
+          <button type="button" className="abtn" disabled={slides.length >= MAX_SLIDES}
+            onClick={() => change([...slides, blankSlide(add, "s" + Date.now().toString(36), slides.length % THEMES.length)])}>+ เพิ่มสไลด์</button>
+          <button type="button" className="abtn" disabled={busy || !dirty} onClick={() => void save()}>{busy ? "กำลังบันทึก…" : "บันทึกสไลด์"}</button>
+        </div>
+      </section>
+
+      <section className="acard">
+        <h2>Prompt สำหรับ Copilot องค์กร (หาข้อมูล บขย.)</h2>
+        <p className="muted">คัดลอกไปวางใน Microsoft 365 Copilot (แท็บ Work) Copilot เห็นเฉพาะข้อมูลที่คนสั่งเปิดดูได้อยู่แล้ว
+          จึงควรให้คนใน บขย. ที่อยู่ในแชทกลุ่มและนัดประชุมของฝ่ายเป็นคนรัน ตรวจตัวเลขก่อนขึ้นจอ และขออนุญาตเจ้าของคำพูดก่อนเอาคำพูดโก๊ะขึ้นจอ</p>
+        {COPILOT_PROMPTS.map(p => (
+          <details key={p.id} className="wprompt">
+            <summary><b>{p.title}</b> <small>→ ใช้กับสไลด์: {p.template}</small></summary>
+            <pre>{p.prompt}</pre>
+            <button type="button" className="abtn abtn--sm" onClick={async () => {
+              try { await navigator.clipboard.writeText(p.prompt); say("คัดลอก Prompt แล้ว"); } catch { say("คัดลอกไม่ได้ ลองเลือกข้อความแล้วกด Ctrl+C", true); }
+            }}>คัดลอก Prompt</button>
+          </details>
+        ))}
+      </section>
+    </>
   );
 }
