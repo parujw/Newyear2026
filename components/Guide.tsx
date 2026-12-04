@@ -96,23 +96,42 @@ export function NextPointer({ step }: { step: Step }) {
     return () => { io.disconnect(); target.classList.remove("is-next"); };
   }, [target]);
 
-  const show = ready && target && below !== null;
+  // Stay out of the way: hide while the user scrolls, come back once they stop,
+  // and tuck away after a while so it never sits on top of what they read.
+  const [idle, setIdle] = useState(true);
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const onScroll = () => { setIdle(false); clearTimeout(t); t = setTimeout(() => setIdle(true), 1400); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { window.removeEventListener("scroll", onScroll); clearTimeout(t); };
+  }, []);
+  useEffect(() => { setTucked(false); }, [target, step]);
+  const visible = !!(ready && target && below !== null && idle);
+  useEffect(() => {
+    if (!visible || tucked) return;
+    const t = setTimeout(() => setTucked(true), 6000);
+    return () => clearTimeout(t);
+  }, [visible, tucked]);
+
+  const show = visible;
   const hint = target?.dataset.hint || "ไปต่อ";
   return (
     <AnimatePresence>
       {show ? (
         <motion.button
           type="button"
-          className="nextpill"
-          initial={{ opacity: 0, y: 20, x: "-50%" }}
-          animate={{ opacity: 1, y: 0, x: "-50%" }}
-          exit={{ opacity: 0, y: 20, x: "-50%" }}
+          className={"nextpill" + (tucked ? " is-tucked" : "")}
+          aria-label={(below ? "เลื่อนลง" : "เลื่อนขึ้น") + "เพื่อ" + hint}
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 20 }}
           onClick={() => target!.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" })}
         >
           <motion.span className="nextpill__arrow" aria-hidden animate={reduce ? {} : { y: below ? [0, 5, 0] : [0, -5, 0] }} transition={{ duration: 0.9, repeat: Infinity }}>
             {below ? "↓" : "↑"}
           </motion.span>
-          <span>{below ? "เลื่อนลง" : "เลื่อนขึ้น"}เพื่อ{hint}</span>
+          {tucked ? null : <span className="nextpill__txt">{below ? "เลื่อนลง" : "เลื่อนขึ้น"}เพื่อ{hint}</span>}
         </motion.button>
       ) : null}
     </AnimatePresence>

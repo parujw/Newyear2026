@@ -39,7 +39,7 @@ img { max-width: 100%; display: block; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
 /* ───────── app shell ───────── */
-.app { position: relative; min-height: 100dvh; padding: 16px 16px 96px; overflow: hidden; }
+.app { position: relative; min-height: 100dvh; padding: 16px 16px 140px; overflow: hidden; }
 .step { position: relative; z-index: 2; max-width: 560px; margin: 0 auto; display: grid; gap: 22px; }
 
 .stagebg {
@@ -527,17 +527,28 @@ img { max-width: 100%; display: block; }
   transform: translateX(-50%); white-space: nowrap; pointer-events: none;
   padding: 6px 14px; border-radius: 999px; background: var(--hot); color: #fff;
   font-family: var(--display); font-weight: 800; font-size: 15px; text-shadow: none; letter-spacing: 0;
-  box-shadow: 0 6px 16px rgba(0,0,0,.35); animation: tapBob 1s ease-in-out infinite;
+  box-shadow: 0 6px 16px rgba(0,0,0,.35); animation: tapBob 1s ease-in-out 3, tapGone .4s ease-in 3s forwards;
 }
 @keyframes tapBob { 50% { transform: translate(-50%, -5px); } }
+/* the bubble only says hello, then leaves the glow alone so it never hides text above the button */
+@keyframes tapGone { to { opacity: 0; transform: translate(-50%, 6px); visibility: hidden; } }
+
+/* "sending…" banner: at the very top, away from the buttons people are pressing */
+.sending {
+  position: fixed; left: 12px; top: max(12px, env(safe-area-inset-top)); z-index: 70; display: inline-flex; align-items: center; gap: 10px;
+  padding: 8px 14px; border-radius: 999px; background: var(--cream); color: var(--ink); white-space: nowrap;
+  font-family: var(--display); font-weight: 700; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.4); pointer-events: none;
+}
+.sending .spinner { width: 16px; height: 16px; border-width: 2px; color: var(--hot); }
 
 .nextpill {
-  position: fixed; left: 50%; bottom: 64px; z-index: 40; display: inline-flex; align-items: center; gap: 8px;
-  padding: 12px 20px; border-radius: 999px; border: 3px solid #fff; cursor: pointer; width: max-content; max-width: calc(100vw - 32px);
-  background: linear-gradient(180deg, #ff8cc2, var(--hot)); color: #fff;
-  font-family: var(--display); font-weight: 800; font-size: 17px; box-shadow: 0 10px 28px rgba(0,0,0,.45);
+  position: fixed; right: 14px; bottom: 58px; z-index: 40; display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 14px; border-radius: 999px; border: 2px solid #fff; cursor: pointer; width: max-content; max-width: min(62vw, 260px);
+  background: linear-gradient(180deg, #ff8cc2, var(--hot)); color: #fff; opacity: .94;
+  font-family: var(--display); font-weight: 700; font-size: 13px; line-height: 1.25; text-align: left; box-shadow: 0 6px 18px rgba(0,0,0,.4);
 }
-.nextpill__arrow { display: inline-block; font-size: 22px; line-height: 1; }
+.nextpill.is-tucked { padding: 0; width: 44px; height: 44px; justify-content: center; }
+.nextpill__arrow { display: inline-block; font-size: 18px; line-height: 1; }
 
 /* Best Costume: เก๋ on top, four members in the row below */
 .act__scene--runway { flex-direction: column; align-items: center; flex-wrap: nowrap; gap: 10px; padding-bottom: 10px; }

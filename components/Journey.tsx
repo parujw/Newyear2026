@@ -44,6 +44,7 @@ export default function Journey() {
   const [me, setMe] = useState<Me | null>(null);
   const [step, setStep] = useState<Step>(1);
   const [booting, setBooting] = useState(true);
+  const [sending, setSending] = useState(0);
   const [bootError, setBootError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [sound, setSoundState] = useState(true);
@@ -97,13 +98,20 @@ export default function Journey() {
   }, []);
 
   const act = useCallback(async (type: "open" | "wish" | "travel" | "team" | "rsvp" | "draw", value?: string) => {
+    setSending(n => n + 1);
+    // Show the choice right away; the server answer replaces it (or a refresh undoes it).
+    const key = type === "rsvp" ? "rsvp" : type === "travel" ? "travel" : type === "draw" ? "drawOpt" : null;
+    const optimistic = !!key && !!value;
+    if (optimistic) setMe(m => m ? { ...m, member: { ...m.member, [key!]: value } } as Me : m);
     try {
       setMe(await api<Me>("/api/me/action", { json: { type, value } }));
       return true;
     } catch (e) {
       toast(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
-      if (e instanceof ApiError && e.status === 409) void refresh();
+      if (optimistic || (e instanceof ApiError && e.status === 409)) void refresh();
       return false;
+    } finally {
+      setSending(n => n - 1);
     }
   }, [toast, refresh]);
 
@@ -193,6 +201,14 @@ export default function Journey() {
       ) : null}
       {!booting && !bootError ? <NextPointer step={step} /> : null}
       <Confetti ref={confetti} />
+      <AnimatePresence>
+        {sending > 0 ? (
+          <motion.div key="sending" className="sending" role="status" aria-live="polite"
+            initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }}>
+            <span className="spinner" aria-hidden /> กำลังส่งข้อมูลไปยังระบบ…
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
       <Toast msg={msg} />
     </div>
   );

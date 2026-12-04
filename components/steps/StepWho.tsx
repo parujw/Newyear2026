@@ -51,12 +51,12 @@ export function StepWho({ members, onIn, toast, resumeName }: {
     {
       const me = await api<Me>("/api/auth/login", { json: { memberId: id, unlock: typed } });
       sfx.fanfare();
-      await api<Me>("/api/me/action", { json: { type: "open" } }).catch(() => me);
+      const opened = api<Me>("/api/me/action", { json: { type: "open" } }).catch(() => me); // runs during the animation
       setOpening(me);
       sfx.whoosh();
       setTimeout(() => sfx.bleat(1), 900);
       setTimeout(() => sfx.bleat(1.25), 1300);
-      setTimeout(() => onIn(me), reduce ? 400 : 3200);
+      setTimeout(() => { void opened.then(onIn); }, reduce ? 400 : 3200);
     }
   }
 
