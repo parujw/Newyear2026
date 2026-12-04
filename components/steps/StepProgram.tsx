@@ -6,6 +6,8 @@ import type { Ctx } from "../Journey";
 import type { GoatProps } from "../Goat";
 import type { ScheduleItem } from "@/lib/seed";
 import { BigButton, LiveGoat, StepHeader } from "../ui";
+import { useState } from "react";
+import type { Me } from "../api";
 
 const SCENE: Record<ScheduleItem["scene"], { goats: GoatProps[]; caption: string }> = {
   travel: { goats: [{ hat: "cap", prop: "flag", mood: "laugh" }, { hat: "cap", prop: "coffee", mood: "wink" }, { hat: "cap", prop: "sign" }], caption: "แพะออกเดินทาง" },
@@ -23,6 +25,19 @@ const SCENE: Record<ScheduleItem["scene"], { goats: GoatProps[]; caption: string
 export function StepProgram({ c }: { c: Ctx }) {
   const { schedule, dateText, venue, venueUrl, venuePhoto, images } = c.me.event;
   const kae = c.members.find(m => m.nickname === "เก๋");
+  const { travel, rsvp } = c.me.member;
+  const [busy, setBusy] = useState(false);
+  const needTravel = rsvp !== "no" && !travel;
+  async function pickTravel(v: NonNullable<Me["member"]["travel"]>) {
+    setBusy(true);
+    if (await c.act("travel", v)) c.toast(v === "own" ? "รับทราบ ขับรถมาเองนะ" : v === "van_ptt" ? "รับทราบ เจอกันที่ลานเข็มทิศ ปตท. 12.00 น." : "รับทราบ เจอกันที่วัดอรุณ 13.00 น.");
+    setBusy(false);
+  }
+  const opt = (v: NonNullable<Me["member"]["travel"]>, n: string, title: string, sub: string) => (
+    <button type="button" className={"choice__btn travel__btn" + (travel === v ? " is-on" : "")} disabled={busy} onClick={() => void pickTravel(v)}>
+      <i className="travel__n">{n}</i><b>{title}</b><span>{sub}</span>
+    </button>
+  );
   return (
     <section className="program">
       <StepHeader n={3} kicker={dateText + " · " + venue} title="กำหนดการวันแพะแบ๊ะๆ" />
@@ -76,7 +91,18 @@ export function StepProgram({ c }: { c: Ctx }) {
           </div>
         </div>
       ) : null}
-      <BigButton onClick={() => c.go(4)} next={1} hint="ไปขั้นต่อไป" tap="แตะเพื่อไปต่อ">เปิดกิจกรรมสุดพิเศษ</BigButton>
+      <div className="card travel">
+        <h3>จะเดินทางไปยังไง?</h3>
+        <p className="note">บอกทีมงานไว้ จะได้จัดรถตู้ให้พอ</p>
+        <div className="choice" role="group" aria-label="วิธีเดินทาง" data-next="1" data-done={travel ? "1" : "0"} data-hint="เลือกวิธีเดินทาง" data-tap="เลือกวิธีเดินทางตรงนี้">
+          {opt("own", "1", "เอารถไปเอง", "ขับรถ / ไปเองตามกำหนดการ")}
+          <p className="travel__group">2. ไปรถตู้</p>
+          {opt("van_ptt", "2.1", "ไปจาก ปตท.", "ขึ้นรถตู้ที่ลานเข็มทิศ ปตท. 12.00 น.")}
+          {opt("van_arun", "2.2", "เจอที่วัดอรุณเลย", "ไปเจอกันที่วัดอรุณ 13.00 น. แล้วไปต่อด้วยรถตู้")}
+        </div>
+      </div>
+      {needTravel ? <p className="note">เลือกวิธีเดินทางด้านบนก่อน ปุ่มนี้จะกดได้</p> : null}
+      <BigButton onClick={() => c.go(4)} disabled={needTravel} next={2} hint="ไปขั้นต่อไป" tap="แตะเพื่อไปต่อ">เปิดกิจกรรมสุดพิเศษ</BigButton>
     </section>
   );
 }

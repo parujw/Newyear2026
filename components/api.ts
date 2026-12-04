@@ -5,7 +5,7 @@ export type PublicMember = { id: string; nickname: string; character: string; co
 export type Phase = "open" | "closed" | "matched" | "revealing" | "ended";
 export type Me = {
   member: PublicMember & {
-    inviteOpened: boolean; line: string | null; wish: string | null; rsvp: "yes" | "no" | null; rsvpAt: string | null;
+    inviteOpened: boolean; line: string | null; wish: string | null; travel: "own" | "van_ptt" | "van_arun" | null; rsvp: "yes" | "no" | null; rsvpAt: string | null;
     drawOpt: "in" | "out" | null; drawOptAt: string | null; resultViewed: boolean;
   };
   event: EventSettings;

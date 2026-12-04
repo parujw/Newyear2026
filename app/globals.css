@@ -591,3 +591,10 @@ img { max-width: 100%; display: block; }
 .result__wish { display: grid; gap: 4px; margin: 6px 0 4px; padding: 12px 14px; border-radius: 14px; background: #fff4c7; border: 2px dashed var(--gold-d); text-align: center; }
 .result__wish span { font-size: 14px; color: var(--purple); }
 .result__wish b { font-family: var(--display); font-size: 22px; color: var(--hot); }
+.travel { display: grid; gap: 10px; }
+.travel h3 { margin: 0; }
+.travel__btn { position: relative; padding-left: 64px !important; text-align: left; }
+.travel__n { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; min-width: 38px; height: 38px; padding: 0 6px; border-radius: 999px; background: var(--purple); color: #fff; font-style: normal; font-family: var(--display); font-weight: 800; font-size: 15px; }
+.travel__btn.is-on .travel__n { background: var(--hot); }
+.travel__group { margin: 6px 0 -2px; font-family: var(--display); font-weight: 800; font-size: 17px; }
+.travelsum { display: grid; gap: 6px; padding-left: 18px; }

@@ -42,6 +42,7 @@ export async function mePayload(fs: DB, m: MemberRow) {
       inviteOpened: !!m.invite_opened_at,
       line: solvedLine(m.nickname),
       wish: m.wish ?? null,
+      travel: m.travel ?? null,
       rsvp: m.rsvp,
       rsvpAt: m.rsvp_at,
       drawOpt: m.draw_opt,

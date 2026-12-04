@@ -3,6 +3,7 @@ import { canLeave } from "@/lib/livedraw";
 import { body, HttpError, json, route } from "@/lib/http";
 import { mePayload, requireMember } from "@/lib/me";
 import { cleanWish } from "@/lib/wish";
+import { isTravel } from "@/lib/travel";
 
 // One endpoint for the member's own answers: open the invitation, RSVP, join the draw or not.
 export const POST = route(async (req: Request) => {
@@ -13,6 +14,10 @@ export const POST = route(async (req: Request) => {
 
   if (b.type === "open") {
     if (!m.invite_opened_at) await ref.update({ invite_opened_at: now() });
+  } else if (b.type === "travel") {
+    if (!isTravel(b.value)) throw new HttpError(400, "เลือกวิธีเดินทางก่อน");
+    await ref.update({ travel: b.value, travel_at: now() });
+    await audit(fs, "member:" + m.id, "travel", { value: b.value });
   } else if (b.type === "wish") {
     const wish = cleanWish(b.value);
     await ref.update({ wish, wish_at: now() });

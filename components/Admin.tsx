@@ -1,4 +1,5 @@
 "use client";
+import { TRAVEL } from "@/lib/travel";
 import { useCallback, useEffect, useMemo, useState } from "react";
 type DrawCheck = { ok: boolean; pool: number; drawn: number; left: number; selfMatches: number; duplicateReceivers: number };
 import type { EventSettings, LibraryItem } from "@/lib/seed";
@@ -8,7 +9,7 @@ import { Goat } from "./Goat";
 
 type AMember = {
   id: string; nickname: string; character: string; costume: string; photo: string | null; art: string | null;
-  pin: string; token: string; sort: number; locked: boolean; wish: string | null; unlockLine: string | null; unlockAnswers: string[] | null;
+  pin: string; token: string; sort: number; locked: boolean; wish: string | null; travel: string | null; unlockLine: string | null; unlockAnswers: string[] | null;
   inviteOpenedAt: string | null; rsvp: "yes" | "no" | null; rsvpAt: string | null;
   drawOpt: "in" | "out" | null; drawOptAt: string | null; resultViewedAt: string | null;
   matched: boolean; participant: boolean;
@@ -150,6 +151,14 @@ function Overview({ st }: { st: State }) {
       <div className="tiles">{tiles.map(([l, n]) => <div key={l} className="tile"><b>{n}</b><span>{l}</span></div>)}</div>
       <h3>ยังไม่ตอบกลับ</h3>
       <p>{st.members.filter(m => !m.rsvp).map(m => m.nickname).join(", ") || "ตอบครบทุกคนแล้ว"}</p>
+      <h3>การเดินทาง</h3>
+      <ul className="travelsum">
+        {(Object.keys(TRAVEL) as (keyof typeof TRAVEL)[]).map(k => {
+          const who = st.members.filter(m => m.travel === k);
+          return <li key={k}><b>{TRAVEL[k]} ({who.length})</b> {who.map(m => m.nickname).join(", ") || "—"}</li>;
+        })}
+        <li><b>ยังไม่ตอบ ({st.members.filter(m => !m.travel && m.rsvp !== "no").length})</b> {st.members.filter(m => !m.travel && m.rsvp !== "no").map(m => m.nickname).join(", ") || "—"}</li>
+      </ul>
       <h3>ยังไม่เลือกเรื่องแลกของขวัญ</h3>
       <p>{st.members.filter(m => !m.drawOpt).map(m => m.nickname).join(", ") || "เลือกครบทุกคนแล้ว"}</p>
       <a className="abtn" href="/api/admin/export">ดาวน์โหลด CSV สถานะสมาชิก</a>
@@ -272,7 +281,7 @@ function MemberEdit({ m, st, run, say, copy, origin, drawLocked }: {
       {m.unlockAnswers ? (
         <p className="amuted">เฉลยรหัสปลดล็อก: <b>{m.unlockAnswers.join(" · ")}</b><br />“{m.unlockLine}”</p>
       ) : <p className="amuted">ไม่มีรหัสปลดล็อก (เข้าได้เลย)</p>}
-      <p className="amuted">ของที่อยากได้: <b>{m.wish || "ยังไม่กรอก"}</b></p>
+      <p className="amuted">ของที่อยากได้: <b>{m.wish || "ยังไม่กรอก"}</b> · การเดินทาง: <b>{m.travel && m.travel in TRAVEL ? TRAVEL[m.travel as keyof typeof TRAVEL] : "ยังไม่ตอบ"}</b></p>
       {m.locked ? (
         <div className="arow">
           <span className="amuted">ชื่อนี้ถูกล็อกเพราะตอบรหัสปลดล็อกผิดหลายครั้ง</span>

@@ -30,7 +30,7 @@ export type Ctx = {
   me: Me;
   members: PublicMember[];
   go: (s: Step) => void;
-  act: (type: "open" | "wish" | "rsvp" | "draw", value?: string) => Promise<boolean>;
+  act: (type: "open" | "wish" | "travel" | "rsvp" | "draw", value?: string) => Promise<boolean>;
   refresh: () => Promise<void>;
   patch: (fn: (m: Me) => Me) => void; // optimistic local update, the server answer replaces it
 
@@ -96,7 +96,7 @@ export default function Journey() {
     try { setMe(await api<Me>("/api/me")); } catch (e) { if (e instanceof ApiError && e.status === 401) { setMe(null); setStep(1); } }
   }, []);
 
-  const act = useCallback(async (type: "open" | "wish" | "rsvp" | "draw", value?: string) => {
+  const act = useCallback(async (type: "open" | "wish" | "travel" | "rsvp" | "draw", value?: string) => {
     try {
       setMe(await api<Me>("/api/me/action", { json: { type, value } }));
       return true;

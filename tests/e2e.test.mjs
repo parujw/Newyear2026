@@ -78,6 +78,8 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
     assert.equal(me.status, 200);
     assert.equal(me.data.member.id, m.id);
     if (i < 15) {
+      assert.equal((await c("/api/me/action", { json: { type: "travel", value: "bus" } })).status, 400);
+      assert.equal((await c("/api/me/action", { json: { type: "travel", value: ["own", "van_ptt", "van_arun"][i % 3] } })).data.member.travel, ["own", "van_ptt", "van_arun"][i % 3]);
       if (i < 12) {
         assert.equal((await c("/api/me/action", { json: { type: "draw", value: "in" } })).status, 400); // wish first
         assert.equal((await c("/api/me/action", { json: { type: "wish", value: "a b c d" } })).status, 400); // max 3 words
