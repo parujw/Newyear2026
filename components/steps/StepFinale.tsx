@@ -6,6 +6,7 @@ import { fullName } from "../api";
 import type { Ctx } from "../Journey";
 import { sfx } from "../sound";
 import { BigButton, GoatParade, LiveGoat } from "../ui";
+import { TeamRoster } from "../TeamRoster";
 
 // STEP 08 — "แล้วมาเจอกัน!" the whole team on one poster.
 export function StepFinale({ c }: { c: Ctx }) {
@@ -56,6 +57,7 @@ export function StepFinale({ c }: { c: Ctx }) {
           {event.schedule.map((s, i) => <li key={i}><b>{s.time}</b><span>{s.title}</span></li>)}
         </ul>
       </div>
+      {c.me.member.team ? <div className="card finale__team"><TeamRoster c={c} title="ทีมแพะของคุณ" /></div> : null}
       <div className="finale__btns">
         <BigButton variant="ghost" onClick={() => c.go(3)}>ดูรายละเอียดงาน</BigButton>
         {inDraw ? (

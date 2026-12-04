@@ -659,3 +659,16 @@ body:has(.sp) { background: #ece6f5; }
   .sp__page { box-shadow: none; max-width: none; padding: 0; }
   .sp * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+/* ทีมของเรา */
+.roster { display: grid; gap: 10px; padding: 12px; border-radius: 18px; background: rgba(255,255,255,.08); border: 3px solid var(--team); }
+.roster__head { display: flex; align-items: center; gap: 10px; }
+.roster__head i { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--team); color: var(--night); font-style: normal; font-family: var(--display); font-weight: 900; font-size: 20px; }
+.roster__head span { display: block; font-size: 14px; opacity: .85; }
+.roster__head b { font-family: var(--display); font-size: 19px; line-height: 1.25; color: var(--team); }
+.roster__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 10px 8px; margin: 0; padding: 0; list-style: none; }
+.roster__list li { display: grid; justify-items: center; gap: 4px; text-align: center; font-size: 14px; font-weight: 700; }
+.roster__list .portrait--sm { width: 100%; max-width: 84px; }
+.roster__list .is-me { color: var(--team); }
+.roster__blank { display: grid; place-items: center; width: 100%; max-width: 84px; aspect-ratio: 3 / 4; border-radius: 14px; background: rgba(255,255,255,.15); font-family: var(--display); font-weight: 900; font-size: 22px; }
+.roster__wait { margin: 0; font-size: 14px; opacity: .8; }
+.finale__team { width: 100%; padding: 12px; }

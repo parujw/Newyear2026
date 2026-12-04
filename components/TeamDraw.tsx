@@ -5,11 +5,12 @@ import { TEAMS } from "@/lib/teams";
 import type { Ctx } from "./Journey";
 import { sfx } from "./sound";
 import { LiveGoat } from "./ui";
+import { TeamRoster } from "./TeamRoster";
 
 // "สุ่มแพะ 4 ทีม": the server picks the team (balanced); the light running over the four team
 // cards is just the show. Once drawn, the member's team and teammates stay on the page.
 export function TeamDraw({ c }: { c: Ctx }) {
-  const { team, teammates, rsvp } = c.me.member;
+  const { team, rsvp } = c.me.member;
   const reduce = useReducedMotion();
   const [lit, setLit] = useState<number | null>(team);
   const [rolling, setRolling] = useState(false);
@@ -54,10 +55,13 @@ export function TeamDraw({ c }: { c: Ctx }) {
             <div>
               <span>คุณอยู่ทีม {mine.n}</span>
               <b>{mine.name}</b>
-              <small>{teammates.length ? "เพื่อนร่วมทีม: " + teammates.join(", ") : "ยังไม่มีเพื่อนร่วมทีม รอเพื่อนมาสุ่มนะ"}</small>
             </div>
           </motion.div>
-        ) : rsvp === "no" ? (
+        ) : null}
+      </AnimatePresence>
+      {team && !rolling ? <TeamRoster c={c} /> : null}
+      <AnimatePresence>
+        {rsvp === "no" && !team ? (
           <p key="no" className="note">คุณตอบว่าไม่สะดวกมางาน จะสุ่มทีมไว้ก็ได้ เผื่อเปลี่ยนใจ</p>
         ) : null}
       </AnimatePresence>
