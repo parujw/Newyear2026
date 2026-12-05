@@ -76,6 +76,8 @@ export default function GameScreen({ start = "game" }: { start?: "game" | "chud"
         <section className="gs__chud">
           <h1>Mission 1 · Chud Thai</h1>
           {ctStep === 0 && ct ? (
+            <div className="gs__rulesWrap">
+            <motion.img className="gs__rulesArt" src="/art/chudthai-rules.jpg" alt="" initial={{ opacity: 0, rotate: -8, scale: 0.7 }} animate={{ opacity: 1, rotate: -3, scale: 1 }} transition={{ type: "spring", stiffness: 120, damping: 12 }} />
             <motion.div className="gs__rules" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
               <h2>กติกา</h2>
               <ul>{ct.rules.split("\n").filter(Boolean).map((l, k) => <motion.li key={k} initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + k * 0.25 }}>{l}</motion.li>)}</ul>
@@ -85,6 +87,7 @@ export default function GameScreen({ start = "game" }: { start?: "game" | "chud"
                 <ul className="gs__bonus">{ct.bonuses.map((b, k) => <motion.li key={k} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 1 + k * 0.4, type: "spring" }}>{b.label} <b>+{b.points}</b></motion.li>)}</ul>
               </> : null}
             </motion.div>
+            </div>
           ) : !ct || !Object.keys(ct.photos).length ? <p className="gs__sub">ยังไม่มีรูปทีม อัปโหลดในหน้าผู้ดูแล</p> : (
             <div className={"gs__teams" + (ctStep > 1 ? " is-final" : "")}>
               {TEAMS.map((t, i) => {

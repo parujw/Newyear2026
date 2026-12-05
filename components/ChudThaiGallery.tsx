@@ -6,6 +6,7 @@ import type { ChudThaiPublic, ChudThaiRules } from "./api";
 export function RulesBox({ r }: { r: ChudThaiRules }) {
   return (
     <div className="ctrules">
+      <img className="ctrules__art" src="/art/chudthai-rules.jpg" alt="แพะในชุดไทยโพสท่าหน้าวัดอรุณ" loading="lazy" />
       <b>กติกา</b>
       <ul>{r.text.split("\n").filter(Boolean).map((l, k) => <li key={k}>{l}</li>)}</ul>
       <p>โหวต 1 ครั้ง = <b>{r.votePoints}</b> คะแนน</p>
