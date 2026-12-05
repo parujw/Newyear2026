@@ -1,13 +1,13 @@
 import { db, listMembers, publicMember } from "@/lib/db";
 import { HttpError, json, route } from "@/lib/http";
 import { isAdmin, memberId } from "@/lib/auth";
-import { starterSlides, type Wrapped } from "@/lib/wrapped";
+import { cleanSounds, starterSlides, type Wrapped } from "@/lib/wrapped";
 
 export const dynamic = "force-dynamic";
 
 async function loadWrapped(fs: Awaited<ReturnType<typeof db>>): Promise<Wrapped> {
   const d = (await fs.doc("meta/wrapped").get()).data();
-  return d ? { slides: d.slides ?? [], open: d.open === true } : { slides: starterSlides(), open: false };
+  return d ? { slides: d.slides ?? [], open: d.open === true, sounds: cleanSounds(d.sounds) } : { slides: starterSlides(), open: false, sounds: cleanSounds(null) };
 }
 
 // The Wrapped deck for /presentation. Organizers always see it (hidden slides included);
@@ -22,5 +22,5 @@ export const GET = route(async () => {
   }
   const slides = admin ? w.slides : w.slides.filter(s => !s.hidden);
   const members = (await listMembers(fs)).map(publicMember);
-  return json({ slides, open: w.open, admin, members });
+  return json({ slides, open: w.open, sounds: w.sounds, admin, members });
 });

@@ -1,9 +1,9 @@
 import { audit, db, listMembers, now } from "@/lib/db";
 import { body, HttpError, json, route } from "@/lib/http";
 import { requireAdmin } from "@/lib/admin";
-import { cleanSlides } from "@/lib/wrapped";
+import { cleanSlides, cleanSounds } from "@/lib/wrapped";
 
-// Saves the whole Wrapped deck: { slides, open }.
+// Saves the whole Wrapped deck: { slides, open, sounds }.
 export const PUT = route(async (req: Request) => {
   await requireAdmin();
   const b = await body(req);
@@ -12,7 +12,8 @@ export const PUT = route(async (req: Request) => {
   let slides;
   try { slides = cleanSlides(b.slides, ids); } catch (e) { throw new HttpError(400, (e as Error).message); }
   const open = b.open === true;
-  await fs.doc("meta/wrapped").set({ slides, open, updated_at: now() });
+  const sounds = cleanSounds(b.sounds);
+  await fs.doc("meta/wrapped").set({ slides, open, sounds, updated_at: now() });
   await audit(fs, "admin", "wrapped_save", { slides: slides.length, open });
-  return json({ slides, open });
+  return json({ slides, open, sounds });
 });

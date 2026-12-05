@@ -3,7 +3,7 @@ import { audit, db, now } from "@/lib/db";
 import { HttpError, json, route } from "@/lib/http";
 import { requireAdmin } from "@/lib/admin";
 
-const TYPES = ["image/jpeg", "image/png", "image/webp"];
+const TYPES = ["image/jpeg", "image/png", "image/webp", "audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/wav", "audio/x-wav", "audio/ogg", "audio/webm"];
 const MAX = 900 * 1024; // a Firestore document holds at most 1 MiB
 
 // Organizer image upload (member photos, costume portraits, page illustrations).
@@ -13,8 +13,8 @@ export const POST = route(async (req: Request) => {
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof Blob)) throw new HttpError(400, "เลือกไฟล์ภาพก่อน");
-  if (!TYPES.includes(file.type)) throw new HttpError(400, "รองรับเฉพาะ JPG, PNG, WebP");
-  if (file.size > MAX) throw new HttpError(413, "ไฟล์ใหญ่เกิน 900 KB ลองย่อภาพก่อน");
+  if (!TYPES.includes(file.type)) throw new HttpError(400, "รองรับเฉพาะภาพ JPG, PNG, WebP หรือเสียง MP3, M4A, WAV, OGG");
+  if (file.size > MAX) throw new HttpError(413, file.type.startsWith("audio/") ? "ไฟล์เสียงใหญ่เกิน 900 KB ลองตัดให้สั้นลง (ไม่เกิน ~30 วินาที)" : "ไฟล์ใหญ่เกิน 900 KB ลองย่อภาพก่อน");
   const bytes = Buffer.from(await file.arrayBuffer());
   const fs = await db();
   const id = randomUUID();

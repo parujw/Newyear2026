@@ -1,10 +1,11 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { statNumber, THEMES, type Slide } from "@/lib/wrapped";
+import { statNumber, THEMES, type Slide, type Sounds } from "@/lib/wrapped";
 import type { PublicMember } from "./api";
+import { ping, playFile, pop, ring, setSoundEnabled } from "./wrapSound";
 
-type Data = { slides: Slide[]; members: PublicMember[]; admin: boolean; open: boolean };
+type Data = { slides: Slide[]; members: PublicMember[]; admin: boolean; open: boolean; sounds?: Sounds };
 const AUTO_MS = 9000;
 
 // บขย. Wrapped 2026, the year-in-review show for the big screen.
@@ -15,6 +16,7 @@ export default function Wrapped() {
   const [i, setI] = useState(0);
   const [auto, setAuto] = useState(false);
   const [idle, setIdle] = useState(false);
+  const [sound, setSound] = useState(true);
   const idleT = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
@@ -23,6 +25,7 @@ export default function Wrapped() {
       .then(d => {
         const slides = d.slides.filter(s => !s.hidden);
         setData({ ...d, slides });
+        setSound(d.sounds?.on !== false);
         const h = Number(location.hash.slice(1));
         if (h >= 1 && h <= slides.length) setI(h - 1);
       })
@@ -46,6 +49,7 @@ export default function Wrapped() {
       else if (e.key === "End") setI(n - 1);
       else if (e.key.toLowerCase() === "f") toggleFull();
       else if (e.key.toLowerCase() === "p") setAuto(a => !a);
+      else if (e.key.toLowerCase() === "m") setSound(v => !v);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -56,6 +60,21 @@ export default function Wrapped() {
     const t = setTimeout(() => go(1), AUTO_MS);
     return () => clearTimeout(t);
   }, [auto, i, n, go]);
+
+  useEffect(() => { setSoundEnabled(sound); }, [sound]);
+  // Teams-style sounds: the #1-song slide rings like an incoming call, every other slide gets a chat "ping".
+  const cur = data?.slides[i];
+  useEffect(() => {
+    if (!cur || !sound) return;
+    const files = data?.sounds;
+    if (cur.template === "song") {
+      const t = setTimeout(() => { stop = files?.ring ? playFile(files.ring) : ring(3); }, 500);
+      let stop = () => {};
+      return () => { clearTimeout(t); stop(); };
+    }
+    const t = setTimeout(() => { if (files?.ping) playFile(files.ping); else ping(); }, 250);
+    return () => clearTimeout(t);
+  }, [cur, sound, data?.sounds]);
 
   const wake = () => { setIdle(false); clearTimeout(idleT.current); idleT.current = setTimeout(() => setIdle(true), 2500); };
   useEffect(() => { wake(); return () => clearTimeout(idleT.current); }, []);
@@ -112,6 +131,7 @@ export default function Wrapped() {
         <span>{i + 1} / {n}</span>
         <button type="button" onClick={() => go(1)} disabled={i === n - 1} aria-label="ถัดไป">→</button>
         <button type="button" className={auto ? "is-on" : ""} onClick={() => setAuto(a => !a)} title="เล่นอัตโนมัติ (P)">{auto ? "❚❚" : "▶"} อัตโนมัติ</button>
+        <button type="button" className={sound ? "is-on" : ""} onClick={() => setSound(v => !v)} title="เปิด/ปิดเสียง (M)">{sound ? "เสียง: เปิด" : "เสียง: ปิด"}</button>
         <button type="button" onClick={toggleFull} title="เต็มจอ (F)">เต็มจอ</button>
         {data.admin ? <a href="/admin">Admin</a> : null}
       </nav>
@@ -204,6 +224,15 @@ function CountUp({ value, delay = 0, ms = 1600 }: { value: string; delay?: numbe
   return <span className="wr__num">{v}</span>;
 }
 
+// Small "pop" as each row of a list lands.
+function usePops(delays: number[]) {
+  const key = delays.join(",");
+  useEffect(() => {
+    const ts = key.split(",").filter(Boolean).map(d => setTimeout(pop, Number(d) * 1000));
+    return () => ts.forEach(clearTimeout);
+  }, [key]);
+}
+
 function Img({ src, className }: { src: string | null; className?: string }) {
   // eslint-disable-next-line @next/next/no-img-element
   return src ? <img src={src} alt="" className={className} /> : null;
@@ -244,6 +273,7 @@ function TopWord({ s }: { s: Slide }) {
 
 function TopList({ s }: { s: Slide }) {
   const items = s.items.filter(x => x.title);
+  usePops(items.map((_, k) => 0.8 + k * 0.45));
   return (
     <>
       <motion.h1 className="wr__head wr__head--ink" {...rise(0.1)}>{s.title || "Top 5"}</motion.h1>
@@ -373,6 +403,7 @@ function Sentence({ s }: { s: Slide }) {
 // Five glowing boxes, like a "most played" list of catch-phrases.
 function Phrases({ s }: { s: Slide }) {
   const items = s.items.filter(x => x.title);
+  usePops(items.map((_, k) => 0.8 + k * 0.5));
   return (
     <>
       <motion.h1 className="wr__neon" {...rise(0.1)}>{s.title || "Top 5 คำฮิต"}</motion.h1>
@@ -393,6 +424,7 @@ function Phrases({ s }: { s: Slide }) {
 // "Corporate Awards": one line at a time.
 function Awards({ s }: { s: Slide }) {
   const items = s.items.filter(x => x.title || x.sub);
+  usePops(items.map((_, k) => 1 + k * 0.9));
   return (
     <>
       <motion.h1 className="wr__neon" {...rise(0.1)}>{s.title || "รางวัลแห่งปี"}</motion.h1>

@@ -7,7 +7,8 @@ import type { EventSettings, LibraryItem } from "@/lib/seed";
 import { api, ApiError, fullName, type Phase } from "./api";
 import { Portrait } from "./Art";
 import { Goat } from "./Goat";
-import { blankSlide, corporatePack, MAX_SLIDES, TEMPLATES, THEMES, type Slide, type Template } from "@/lib/wrapped";
+import { blankSlide, corporatePack, isTemplate, MAX_SLIDES, NO_SOUNDS, TEMPLATES, THEMES, type Slide, type Sounds, type Template } from "@/lib/wrapped";
+import { ping as testPing, playFile, ring as testRing } from "./wrapSound";
 import { COPILOT_PROMPTS } from "@/lib/copilot";
 
 type AMember = {
@@ -194,7 +195,7 @@ function ImagePick({ label, value, st, onPick, say }: {
       o.push({ url: l.photo, label: `${l.id} ภาพจริง (${l.costume})` });
       if (l.character) o.push({ url: l.character, label: `${l.id} ภาพแต่งชุด ${l.costume}` });
     });
-    st.uploads.forEach((u, i) => o.push({ url: u.url, label: `อัปโหลด #${st.uploads.length - i} (${when(u.at)})` }));
+    st.uploads.forEach((u, i) => { if (!String(u.type).startsWith("audio/")) o.push({ url: u.url, label: `อัปโหลด #${st.uploads.length - i} (${when(u.at)})` }); });
     return o;
   }, [st]);
   return (
@@ -667,8 +668,10 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [add, setAdd] = useState<Template>("award");
+  const [sounds, setSounds] = useState<Sounds>(NO_SOUNDS);
+  const [upBusy, setUpBusy] = useState<"ring" | "ping" | null>(null);
   useEffect(() => {
-    api<{ slides: Slide[]; open: boolean }>("/api/wrapped").then(d => { setSlides(d.slides); setOpen(d.open); }).catch(e => say(e.message, true));
+    api<{ slides: Slide[]; open: boolean; sounds: Sounds }>("/api/wrapped").then(d => { setSlides(d.slides); setOpen(d.open); setSounds(d.sounds ?? NO_SOUNDS); }).catch(e => say(e.message, true));
   }, [say]);
   useEffect(() => {
     if (!dirty) return;
@@ -679,11 +682,53 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
   if (!slides) return <div className="acard">กำลังโหลด…</div>;
 
   const change = (next: Slide[]) => { setSlides(next); setDirty(true); };
+  const setSnd = (p: Partial<Sounds>) => { setSounds(x => ({ ...x, ...p })); setDirty(true); };
+
+  // Import slides from a .json file: { slides: [{ template, theme, kicker, title, stat, statLabel, caption, people: ["ชื่อเล่น"], items: [{ title, sub }] }] }
+  const importFile = async (f: File) => {
+    try {
+      const d = JSON.parse(await f.text());
+      const arr: Record<string, unknown>[] = Array.isArray(d) ? d : Array.isArray(d?.slides) ? d.slides : [];
+      if (!arr.length) throw new Error("ไม่พบสไลด์ในไฟล์");
+      const byNick = new Map(st.members.map(m => [m.nickname, m.id]));
+      const missing = new Set<string>();
+      const stamp = Date.now().toString(36);
+      const made = arr.map((r, k) => {
+        const t = isTemplate(r.template) ? r.template : "sentence";
+        const people = (Array.isArray(r.people) ? r.people : []) as string[];
+        const memberIds = [...(Array.isArray(r.memberIds) ? r.memberIds as string[] : []), ...people.map(n => { const id = byNick.get(n); if (!id) missing.add(n); return id; })].filter((x): x is string => !!x);
+        const txt = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? v.toLocaleString("en-US") : "");
+        return {
+          ...blankSlide(t, "i" + stamp + k, Number(r.theme) || 0),
+          hidden: r.hidden === true,
+          kicker: txt(r.kicker), title: txt(r.title), stat: txt(r.stat), statLabel: txt(r.statLabel), caption: txt(r.caption),
+          memberIds,
+          items: (Array.isArray(r.items) ? r.items : []).slice(0, 5).map((it: { title?: unknown; sub?: unknown }) => ({ title: txt(it?.title), sub: txt(it?.sub), image: null })),
+        } as Slide;
+      });
+      if (slides.length + made.length > MAX_SLIDES) throw new Error(`รวมแล้วเกิน ${MAX_SLIDES} สไลด์ ลบสไลด์ที่ไม่ใช้ก่อน`);
+      change([...slides, ...made]);
+      say(`นำเข้า ${made.length} สไลด์แล้ว กด “บันทึกสไลด์” เพื่อเก็บ` + (missing.size ? ` · ไม่พบชื่อ: ${[...missing].join(", ")}` : ""), missing.size > 0);
+    } catch (e) { say(e instanceof Error ? "นำเข้าไม่ได้: " + e.message : "นำเข้าไม่ได้", true); }
+  };
+  const exportFile = () => {
+    const nick = new Map(st.members.map(m => [m.id, m.nickname]));
+    const out = { slides: slides.map(({ id: _id, memberIds, ...rest }) => ({ ...rest, people: memberIds.map(i => nick.get(i)).filter(Boolean) })) };
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
+    a.download = "wrapped-2026.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const uploadSound = async (k: "ring" | "ping", f: File) => {
+    setUpBusy(k);
+    try { setSnd({ [k]: await upload(f) }); say("อัปโหลดเสียงแล้ว กด “บันทึกสไลด์” เพื่อเก็บ"); }
+    catch (e) { say(e instanceof Error ? e.message : "อัปโหลดไม่สำเร็จ", true); }
+    finally { setUpBusy(null); }
+  };
   const upd = (k: number, p: Partial<Slide>) => change(slides.map((s, j) => (j === k ? { ...s, ...p } : s)));
   const move = (k: number, d: number) => { const a = [...slides]; const [x] = a.splice(k, 1); a.splice(k + d, 0, x); change(a); };
   const save = async (o = open) => {
     setBusy(true);
-    try { const d = await api<{ slides: Slide[]; open: boolean }>("/api/admin/wrapped", { method: "PUT", json: { slides, open: o } }); setSlides(d.slides); setOpen(d.open); setDirty(false); say("บันทึก Wrapped แล้ว"); return true; }
+    try { const d = await api<{ slides: Slide[]; open: boolean; sounds: Sounds }>("/api/admin/wrapped", { method: "PUT", json: { slides, open: o, sounds } }); setSlides(d.slides); setOpen(d.open); setSounds(d.sounds); setDirty(false); say("บันทึก Wrapped แล้ว"); return true; }
     catch (e) { say(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ", true); return false; }
     finally { setBusy(false); }
   };
@@ -699,6 +744,40 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
           <button type="button" className="abtn" disabled={busy || !dirty} onClick={() => void save()}>{busy ? "กำลังบันทึก…" : dirty ? "บันทึกสไลด์" : "บันทึกแล้ว"}</button>
           <a className="abtn abtn--pink" href="/presentation" target="_blank" rel="noreferrer" onClick={e => { if (dirty && !confirm("ยังไม่ได้บันทึก เปิดดูฉบับที่บันทึกล่าสุดไหม?")) e.preventDefault(); }}>เปิด Presentation ↗</a>
           <label className="acheck"><input type="checkbox" checked={open} disabled={busy} onChange={async e => { const v = e.target.checked; setOpen(v); if (!(await save(v))) setOpen(!v); }} /> เปิดให้สมาชิกที่เข้าระบบแล้วดูย้อนหลังได้ (ปิดไว้ก่อนวันงาน)</label>
+        </div>
+      </section>
+
+      <section className="acard">
+        <h3>เสียงประกอบ (สไตล์ MS Teams)</h3>
+        <p className="muted">ทุกสไลด์มีเสียงแจ้งเตือนแชท สไลด์ “เพลงที่ฟังมากที่สุด” มีเสียงเรียกเข้าแบบ Teams และลิสต์มีเสียงป๊อปทีละบรรทัด
+          เสียงในตัวสร้างจากเบราว์เซอร์ (ไม่ใช่ไฟล์เสียงจริงของ Microsoft) ถ้ามีไฟล์เสียงที่ใช้ได้ อัปโหลดแทนได้ (MP3/M4A/WAV ไม่เกิน 900 KB)
+          · บนจอกด M เพื่อเปิด/ปิดเสียง · เบราว์เซอร์จะเริ่มมีเสียงหลังกดปุ่มหรือคีย์ครั้งแรก</p>
+        <label className="acheck"><input type="checkbox" checked={sounds.on} onChange={e => setSnd({ on: e.target.checked })} /> เปิดเสียงเป็นค่าเริ่มต้น</label>
+        {(["ring", "ping"] as const).map(k => (
+          <div key={k} className="arow">
+            <b style={{ minWidth: 150 }}>{k === "ring" ? "เสียงเรียกเข้า" : "เสียงแจ้งเตือนแชท"}</b>
+            <span className="muted">{sounds[k] ? "ใช้ไฟล์ที่อัปโหลด" : "ใช้เสียงในตัว"}</span>
+            <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => {
+              if (sounds[k]) { const stop = playFile(sounds[k]!); setTimeout(stop, 6000); }
+              else if (k === "ring") { const stop = testRing(2); setTimeout(stop, 5000); } else testPing();
+            }}>▶ ทดลองฟัง</button>
+            <label className="abtn abtn--ghost abtn--sm">
+              {upBusy === k ? "กำลังอัปโหลด…" : "อัปโหลดไฟล์เสียง"}
+              <input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg,audio/webm" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadSound(k, f); }} />
+            </label>
+            {sounds[k] ? <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => setSnd({ [k]: null })}>กลับไปใช้เสียงในตัว</button> : null}
+          </div>
+        ))}
+      </section>
+
+      <section className="acard">
+        <h3>นำเข้า / สำรองสไลด์</h3>
+        <p className="muted">นำเข้าไฟล์ .json เพื่อเพิ่มสไลด์ทีเดียวหลายอัน (เช่น ไฟล์สรุปจากแชท LINE) ชื่อคนในไฟล์ใช้ชื่อเล่นตามหน้าสมาชิก · ส่งออกเพื่อเก็บสำรองได้</p>
+        <div className="arow">
+          <label className="abtn abtn--ghost">นำเข้าไฟล์สไลด์ (.json)
+            <input type="file" accept="application/json,.json" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
+          </label>
+          <button type="button" className="abtn abtn--ghost" onClick={exportFile}>ส่งออกสไลด์ (.json)</button>
         </div>
       </section>
 

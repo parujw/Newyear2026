@@ -1,0 +1,79 @@
+"use client";
+// Sounds for the Wrapped show, made in the browser (no audio files needed):
+//  ring  a soft "incoming Teams call"-style marimba loop, for the #1 song slide
+//  ping  a chat-notification chime when a new slide comes in
+//  pop   a tiny blip as list rows appear
+// The organizers can swap ring/ping for their own short audio files (Admin → Wrapped 2026).
+// Browsers only allow sound after a click or key press, so the first slide is silent.
+
+let ctx: AudioContext | null = null;
+let enabled = true;
+export function setSoundEnabled(on: boolean) { enabled = on; if (!on) ctx?.suspend().catch(() => {}); else ctx?.resume().catch(() => {}); }
+function ac(): AudioContext | null {
+  if (typeof window === "undefined" || !enabled) return null;
+  const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AC) return null;
+  ctx ??= new AC();
+  if (ctx.state === "suspended") void ctx.resume();
+  return ctx;
+}
+
+// A mallet-like note: a sine with a quiet octave partial and a quick decay.
+function note(c: AudioContext, freq: number, at: number, len = 0.45, vol = 0.22, out: AudioNode = c.destination) {
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(vol, at + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+  g.connect(out);
+  for (const [mult, v] of [[1, 1], [2, 0.18], [3.01, 0.06]] as const) {
+    const o = c.createOscillator();
+    const og = c.createGain();
+    o.type = "sine"; o.frequency.value = freq * mult; og.gain.value = v;
+    o.connect(og).connect(g);
+    o.start(at); o.stop(at + len + 0.05);
+  }
+}
+
+const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
+
+export function ping() {
+  const c = ac(); if (!c) return;
+  const t = c.currentTime + 0.01;
+  note(c, hz(84), t, 0.35, 0.16);        // C6
+  note(c, hz(91), t + 0.09, 0.5, 0.14);  // G6
+}
+
+export function pop() {
+  const c = ac(); if (!c) return;
+  const t = c.currentTime + 0.005;
+  const o = c.createOscillator(); const g = c.createGain();
+  o.type = "triangle";
+  o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(980, t + 0.07);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.15);
+}
+
+// Returns a stop function. Plays `times` rounds of a rising/falling marimba phrase with a pause between.
+export function ring(times = 3): () => void {
+  const c = ac(); if (!c) return () => {};
+  const bus = c.createGain(); bus.gain.value = 1; bus.connect(c.destination);
+  const phrase = [76, 79, 83, 88, 83, 79, 81, 84]; // E5 G5 B5 E6 B5 G5 A5 C6
+  const t0 = c.currentTime + 0.05;
+  for (let r = 0; r < times; r++) {
+    phrase.forEach((m, k) => note(c, hz(m), t0 + r * 2.2 + k * 0.13, 0.5, 0.2, bus));
+  }
+  return () => {
+    const t = c.currentTime;
+    bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(0, t + 0.15);
+    setTimeout(() => bus.disconnect(), 300);
+  };
+}
+
+// An organizer-uploaded file instead of the built-in sound.
+export function playFile(url: string, loop = false): () => void {
+  if (!enabled) return () => {};
+  const a = new Audio(url);
+  a.loop = loop; a.volume = 0.9;
+  void a.play().catch(() => {});
+  return () => { a.pause(); a.src = ""; };
+}

@@ -47,7 +47,16 @@ export type Slide = {
   memberIds: string[];
   items: ListItem[];
 };
-export type Wrapped = { slides: Slide[]; open: boolean };
+// Sounds for the show. null = the built-in Teams-style sounds made in the browser.
+export type Sounds = { ring: string | null; ping: string | null; on: boolean };
+export const NO_SOUNDS: Sounds = { ring: null, ping: null, on: true };
+export type Wrapped = { slides: Slide[]; open: boolean; sounds: Sounds };
+const AUDIO = /^\/api\/assets\/[0-9a-f-]{36}$/;
+export function cleanSounds(v: unknown): Sounds {
+  const o = (v ?? {}) as Record<string, unknown>;
+  const a = (x: unknown) => (typeof x === "string" && AUDIO.test(x) ? x : null);
+  return { ring: a(o.ring), ping: a(o.ping), on: o.on !== false };
+}
 
 export const MAX_SLIDES = 40;
 
