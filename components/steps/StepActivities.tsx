@@ -93,7 +93,7 @@ export function StepActivities({ c }: { c: Ctx }) {
               <ul className="act__items">{a.items.map(t => <li key={t}>{t}</li>)}</ul>
             ) : null}
             {a.key === "costume" && c.me.chudthai ? (
-              <div className="act__results"><h4>ผลงานแต่ละทีม</h4><ChudThaiGallery ct={c.me.chudthai} myTeam={c.me.member.team} /></div>
+              <div className="act__results">{Object.keys(c.me.chudthai.photos).length ? <h4>ผลงานแต่ละทีม</h4> : null}<ChudThaiGallery ct={c.me.chudthai} myTeam={c.me.member.team} /></div>
             ) : null}
           </motion.article>
         ))}

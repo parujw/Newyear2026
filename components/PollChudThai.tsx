@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { api, type ChudThaiRules } from "./api";
+import { RulesBox } from "./ChudThaiGallery";
 import { LiveGoat } from "./ui";
 
 type Team = { n: number; name: string; color: string; photo: string };
-type Poll = { open: boolean; units: string[]; teams: Team[] };
+type Poll = { open: boolean; units: string[]; teams: Team[]; rules: ChudThaiRules | null };
 
 // /pollchudthai — other departments vote for the best Chud Thai team photo.
 // Name + department are required; the same person voting again changes their vote.
@@ -46,6 +47,7 @@ export default function PollChudThai() {
         </div>
       </header>
 
+      {p.rules && !done ? <RulesBox r={p.rules} /> : null}
       {!p.open ? (
         <section className="poll__card"><h2>ตอนนี้ยังไม่เปิดโหวต</h2><p>รอทีมจัดงานเปิดโหวตแล้วกลับมาที่ลิงก์นี้อีกครั้ง</p></section>
       ) : done && picked ? (

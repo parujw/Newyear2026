@@ -18,11 +18,15 @@ export type ChudThai = {
   votePoints: number;   // points per vote
   bonuses: Bonus[];
   showScores: boolean;  // members see the scores
+  rules: string;        // contest rules, shown once rulesOpen
+  rulesOpen: boolean;   // rules + bonus missions revealed (on the day)
 };
 export type Vote = { name: string; unit: string; team: number };
 export type Score = { team: number; votes: number; votePoints: number; bonus: number; total: number; bonuses: { label: string; points: number }[] };
 
-export const DEFAULT_BONUSES: Bonus[] = [{ id: "b1", label: "ภารกิจแพะ: มีคนตีลังกาในรูป", points: 50, teams: [] }];
+// The real mission is typed in Admin (this repo is public, so the secret stays out of the code).
+export const DEFAULT_BONUSES: Bonus[] = [{ id: "b1", label: "ภารกิจพิเศษ", points: 50, teams: [] }];
+export const DEFAULT_RULES = "ถ่ายรูปทีมในธีม Chud Thai ระหว่างเดินชมวัดอรุณ ทีมละ 1 รูป\nหน่วยงานอื่นร่วมโหวตรูปที่ชอบ คนละ 1 โหวต\nทำภารกิจพิเศษสำเร็จ ได้คะแนนเพิ่ม";
 
 const num = (v: unknown, d: number) => { const n = Number(v); return v !== "" && v !== null && Number.isFinite(n) && n >= 0 && n <= 100000 ? Math.round(n) : d; };
 
@@ -56,6 +60,8 @@ export function readChudThai(raw: unknown): ChudThai {
     votePoints: num(r.votePoints, 5),
     bonuses: Array.isArray(r.bonuses) ? cleanBonuses(r.bonuses) : DEFAULT_BONUSES,
     showScores: r.showScores === true,
+    rules: typeof r.rules === "string" ? r.rules : DEFAULT_RULES,
+    rulesOpen: r.rulesOpen === true,
   };
 }
 
@@ -68,9 +74,10 @@ export function editChudThai(c: ChudThai, b: Record<string, unknown>, photoUrl: 
     for (const t of TEAMS) { const u = photoUrl(raw[String(t.n)] ?? null); if (u) next.photos[String(t.n)] = u; }
   }
   if (b.winner !== undefined) next.winner = isTeam(b.winner) ? b.winner : null;
-  for (const k of ["published", "pollOpen", "showScores"] as const) if (b[k] !== undefined) next[k] = b[k] === true;
+  for (const k of ["published", "pollOpen", "showScores", "rulesOpen"] as const) if (b[k] !== undefined) next[k] = b[k] === true;
   if (b.votePoints !== undefined) next.votePoints = num(b.votePoints, c.votePoints);
   if (b.bonuses !== undefined) next.bonuses = cleanBonuses(b.bonuses);
+  if (typeof b.rules === "string") next.rules = b.rules.replace(/\r/g, "").trim().slice(0, 1500);
   return next;
 }
 
@@ -96,5 +103,12 @@ export function scores(c: ChudThai, votes: Vote[]): Score[] {
 }
 
 // What members see: nothing until published; scores only when the organizers show them.
+// Rules + bonus missions only once revealed (the bonus missions are a surprise until the day).
+export const publicRules = (c: ChudThai) =>
+  c.rulesOpen ? { text: c.rules, votePoints: c.votePoints, bonuses: c.bonuses.map(b => ({ label: b.label, points: b.points })) } : null;
+
+// What members see: photos once published, scores when shown, rules once revealed.
 export const publicChudThai = (c: ChudThai, sc?: Score[]) =>
-  c.published ? { photos: c.photos, winner: c.winner, scores: c.showScores && sc ? sc : null } : null;
+  c.published || c.rulesOpen
+    ? { photos: c.published ? c.photos : {}, winner: c.published ? c.winner : null, scores: c.published && c.showScores && sc ? sc : null, rules: publicRules(c) }
+    : null;

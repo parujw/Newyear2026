@@ -141,7 +141,7 @@ export default function GoatGame() {
       ) : null}
 
       {v.phase === "playing" && v.inGame ? (
-        <section className="gg__card gg__card--slim"><p>เล่นได้ทั้งวัน ตอนท้ายงานทีมจัดงานจะเปิดโหวต แล้วหน้านี้จะให้เลือกผู้ต้องสงสัย {goatLabel}</p></section>
+        <section className="gg__card gg__card--slim"><p>ยังไม่เปิดโหวต เก็บความลับไว้ให้ดี วันงานทีมจัดงานจะเปิดโหวต แล้วหน้านี้จะให้เลือกผู้ต้องสงสัย {goatLabel}</p></section>
       ) : null}
 
       {v.phase === "voting" && v.inGame ? (

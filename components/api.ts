@@ -17,7 +17,8 @@ export type Me = {
   chudthai?: ChudThaiPublic | null;
 };
 export type ChudThaiScore = { team: number; votes: number; votePoints: number; bonus: number; total: number; bonuses: { label: string; points: number }[] };
-export type ChudThaiPublic = { photos: Record<string, string>; winner: number | null; scores: ChudThaiScore[] | null };
+export type ChudThaiRules = { text: string; votePoints: number; bonuses: { label: string; points: number }[] };
+export type ChudThaiPublic = { photos: Record<string, string>; winner: number | null; scores: ChudThaiScore[] | null; rules: ChudThaiRules | null };
 export type Reveal = { first: boolean; receiver: PublicMember; wish: string | null; roster: PublicMember[] };
 
 export class ApiError extends Error {

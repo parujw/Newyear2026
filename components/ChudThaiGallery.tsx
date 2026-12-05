@@ -1,14 +1,26 @@
 "use client";
 import { useState } from "react";
 import { TEAMS } from "@/lib/teams";
-import type { ChudThaiPublic } from "./api";
+import type { ChudThaiPublic, ChudThaiRules } from "./api";
+
+export function RulesBox({ r }: { r: ChudThaiRules }) {
+  return (
+    <div className="ctrules">
+      <b>กติกา</b>
+      <ul>{r.text.split("\n").filter(Boolean).map((l, k) => <li key={k}>{l}</li>)}</ul>
+      <p>โหวต 1 ครั้ง = <b>{r.votePoints}</b> คะแนน</p>
+      {r.bonuses.length ? <><b>คะแนนพิเศษ</b><ul>{r.bonuses.map((x, k) => <li key={k}>{x.label} <em>+{x.points}</em></li>)}</ul></> : null}
+    </div>
+  );
+}
 
 // Mission 1 · Chud Thai: one photo per team, shown once the organizers publish them.
 export function ChudThaiGallery({ ct, myTeam }: { ct: ChudThaiPublic; myTeam?: number | null }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <div className="ctg">
-      <div className="ctg__grid">
+      {ct.rules ? <RulesBox r={ct.rules} /> : null}
+      {Object.keys(ct.photos).length ? <div className="ctg__grid">
         {TEAMS.map(t => {
           const src = ct.photos[String(t.n)];
           const win = ct.winner === t.n;
@@ -30,7 +42,7 @@ export function ChudThaiGallery({ ct, myTeam }: { ct: ChudThaiPublic; myTeam?: n
             </figure>
           );
         })}
-      </div>
+      </div> : null}
       {open ? (
         <button type="button" className="ctg__zoom" onClick={() => setOpen(null)} aria-label="ปิดรูป">
           {/* eslint-disable-next-line @next/next/no-img-element */}

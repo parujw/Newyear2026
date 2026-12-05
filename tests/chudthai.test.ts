@@ -22,6 +22,11 @@ test("scores = votes × points + bonuses", () => {
   assert.equal(publicChudThai(c), null, "hidden until published");
   assert.equal(publicChudThai({ ...c, published: true }, s)!.scores, null, "scores hidden until shown");
   assert.equal(publicChudThai({ ...c, published: true, showScores: true }, s)!.scores!.length, 4);
+  assert.equal(publicChudThai({ ...c, published: true }, s)!.rules, null, "rules and bonus missions stay secret until revealed");
+  const early = publicChudThai({ ...c, rulesOpen: true }, s)!;
+  assert.deepEqual(early.photos, {}, "revealing the rules does not publish the photos");
+  assert.equal(early.rules!.bonuses[0].points, 50);
+  assert.equal(editChudThai(c, { rules: " ก\r\nข " }, url).rules, "ก\nข");
 });
 
 test("edits change only the given keys; votes are checked", () => {

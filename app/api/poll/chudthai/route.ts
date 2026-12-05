@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { audit, db, now } from "@/lib/db";
 import { body, HttpError, json, route } from "@/lib/http";
-import { checkVote, readChudThai, UNITS, voterKey } from "@/lib/chudthai";
+import { checkVote, publicRules, readChudThai, UNITS, voterKey } from "@/lib/chudthai";
 import { TEAMS } from "@/lib/teams";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +13,7 @@ export const GET = route(async () => {
   return json({
     open: c.pollOpen,
     units: UNITS,
+    rules: publicRules(c),
     teams: TEAMS.filter(t => c.photos[String(t.n)]).map(t => ({ n: t.n, name: t.name, color: t.color, photo: c.photos[String(t.n)] })),
   });
 });

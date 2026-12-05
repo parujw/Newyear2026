@@ -314,7 +314,7 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal((await admin("/api/admin/chudthai", { method: "PUT", json: { photos: { 1: photo }, winner: 1, published: false } })).status, 200);
   assert.equal((await people[0].c("/api/me")).data.chudthai, null);
   await admin("/api/admin/chudthai", { method: "PUT", json: { photos: { 1: photo }, winner: 1, published: true } });
-  assert.deepEqual((await people[0].c("/api/me")).data.chudthai, { photos: { 1: photo }, winner: 1, scores: null });
+  assert.deepEqual((await people[0].c("/api/me")).data.chudthai, { photos: { 1: photo }, winner: 1, scores: null, rules: null });
 
   // /pollchudthai: other departments vote with name + department; votes and names stay private
   const outsider = client();
@@ -337,6 +337,11 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   const ctMine = (await people[0].c("/api/me")).data.chudthai;
   assert.equal(ctMine.scores[0].total, 60);
   assert.ok(!JSON.stringify(ctMine).includes("สมชาย"), "voter names stay with the organizers");
+  assert.equal(ctMine.rules, null);
+  assert.equal((await outsider("/api/poll/chudthai")).data.rules, null, "bonus missions stay secret");
+  await admin("/api/admin/chudthai", { method: "PUT", json: { rulesOpen: true, rules: "กติกาวันงาน" } });
+  assert.equal((await people[0].c("/api/me")).data.chudthai.rules.text, "กติกาวันงาน");
+  assert.equal((await outsider("/api/poll/chudthai")).data.rules.bonuses[0].points, 50);
   assert.equal((await admin("/api/admin/chudthai", { json: { action: "clearVotes", confirm: "RESET" } })).status, 400);
   assert.equal((await admin("/api/admin/chudthai", { json: { action: "clearVotes", confirm: "RESET", reason: "ทดสอบ" } })).data.votes.length, 0);
   const log2 = (await admin("/api/admin/state")).data.audit.map(a => a.action);

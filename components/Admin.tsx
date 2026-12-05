@@ -1071,7 +1071,7 @@ type GResult = { tally: { id: string; votes: number }[]; goats: { id: string; mi
 type GView = { phase: "off" | "playing" | "voting" | "revealed"; goatCount: number; missionList: string[]; players: string[]; seen: number; voted: number; result: GResult | null };
 type CTBonus = { id: string; label: string; points: number; teams: number[] };
 type CTScore = { team: number; votes: number; votePoints: number; bonus: number; total: number };
-type CTState = { photos: Record<string, string>; winner: number | null; published: boolean; pollOpen: boolean; votePoints: number; bonuses: CTBonus[]; showScores: boolean; scores: CTScore[]; votes: { name: string; unit: string; team: number; at: string | null }[] };
+type CTState = { photos: Record<string, string>; winner: number | null; published: boolean; pollOpen: boolean; votePoints: number; bonuses: CTBonus[]; showScores: boolean; rules: string; rulesOpen: boolean; scores: CTScore[]; votes: { name: string; unit: string; team: number; at: string | null }[] };
 const GPHASE: Record<GView["phase"], string> = { off: "ยังไม่เริ่ม", playing: "กำลังเล่น (แพะได้รับภารกิจแล้ว)", voting: "เปิดโหวต", revealed: "เฉลยแล้ว" };
 
 function GameEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) => void }) {
@@ -1124,6 +1124,7 @@ function GameEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =>
           · ท้ายงานเปิดโหวต ทุกคนเลือกผู้ต้องสงสัย {g.goatCount} คน · แพะที่ได้โหวตติดอันดับ {g.goatCount} คนแรก (เสมอกันที่เส้น = ถูกจับ) ถือว่าถูกจับ
           · <b>จับได้ครบ → ทุกคนยกเว้นแพะได้รางวัล</b> · <b>แพะตัวไหนรอด → แพะที่รอดได้รางวัล</b></p>
         <p className="muted">ทีมจัดงานก็ไม่เห็นว่าใครเป็นแพะจนกว่าจะกดเฉลย (เห็นแค่จำนวนคนที่เปิดดูบทบาท/โหวตแล้ว)</p>
+        <p className="muted"><b>ลำดับที่แนะนำ:</b> กด “สุ่มแพะ + เริ่มเกม” ได้เลยตั้งแต่ก่อนวันงาน แล้วส่งลิงก์ <b>/game</b> ให้ทุกคนเปิดการ์ดดูบทบาท (ยังโหวตไม่ได้) · วันงานค่อยกด “เปิดโหวต” แล้ว “ปิดโหวต + เฉลย” บนจอใหญ่</p>
         <div className="tiles">
           <div className="tile"><b>{GPHASE[g.phase]}</b><span>สถานะ</span></div>
           <div className="tile"><b>{n}</b><span>ผู้เล่น</span></div>
@@ -1198,11 +1199,12 @@ function ChudThaiEditor({ say }: { say: (t: string, bad?: boolean) => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [pts, setPts] = useState("5");
   const [bonuses, setBonuses] = useState<CTBonus[]>([]);
+  const [rules, setRules] = useState("");
   const [dirty, setDirty] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [reason, setReason] = useState("");
   const [showVoters, setShowVoters] = useState(false);
-  const take = (d: CTState, keep = false) => { setC(d); if (!keep) { setPts(String(d.votePoints)); setBonuses(d.bonuses); setDirty(false); } };
+  const take = (d: CTState, keep = false) => { setC(d); if (!keep) { setPts(String(d.votePoints)); setBonuses(d.bonuses); setRules(d.rules); setDirty(false); } };
   useEffect(() => { api<CTState>("/api/admin/chudthai").then(d => take(d)).catch(e => say(e instanceof Error ? e.message : "โหลดไม่สำเร็จ", true)); }, [say]);
   // votes come in from other departments: refresh while the scoring isn't being edited
   useEffect(() => {
@@ -1225,7 +1227,7 @@ function ChudThaiEditor({ say }: { say: (t: string, bad?: boolean) => void }) {
     <>
       <section className="acard">
         <h3>Mission 1 · Chud Thai · รูปแต่ละทีม</h3>
-        <p className="muted">อัปโหลดรูปทีมละ 1 รูป (บันทึกทันที) · กด <b>ประกาศ</b> แล้วทุกคนในงานจะเห็นรูปในหน้ากิจกรรมและหน้า /game · บนจอใหญ่ /game/screen กด C เพื่อโชว์รูป → คะแนน → ทีมชนะ
+        <p className="muted">อัปโหลดรูปทีมละ 1 รูป (บันทึกทันที) · กด <b>ประกาศ</b> แล้วทุกคนในงานจะเห็นรูปในหน้ากิจกรรมและหน้า /game · จอประกาศ <b>/chudthai/screen</b> (หรือกด C ใน /game/screen): กติกา → รูปทุกทีม → คะแนน → ทีมชนะ กด → ทีละขั้น
           · ถ้าเลือกทีมชนะไว้ มือถือทุกคนจะเห็นป้าย “ชนะเลิศ” ทันที ถ้าอยากลุ้นบนจอ ให้เลือกตอนจะประกาศ</p>
         <div className="ctadm">
           {TEAMS.map(t => {
@@ -1269,6 +1271,7 @@ function ChudThaiEditor({ say }: { say: (t: string, bad?: boolean) => void }) {
             ? <button type="button" className="abtn abtn--ghost" disabled={!!busy} onClick={() => confirm("ปิดโหวต?") && void save({ pollOpen: false }, "ปิดโหวตแล้ว")}>ปิดโหวต</button>
             : <button type="button" className="abtn abtn--pink" disabled={!!busy || !Object.keys(c.photos).length} onClick={() => void save({ pollOpen: true }, "เปิดโหวตแล้ว")}>เปิดโหวต</button>}
           <a className="abtn abtn--ghost" href="/pollchudthai" target="_blank" rel="noreferrer">เปิดหน้าโพล ↗</a>
+          <a className="abtn abtn--ghost" href="/chudthai/screen" target="_blank" rel="noreferrer">จอประกาศในห้องประชุม ↗</a>
           <button type="button" className="abtn abtn--ghost" onClick={() => { void navigator.clipboard?.writeText(pollUrl).then(() => say("คัดลอกลิงก์แล้ว")); }}>คัดลอกลิงก์</button>
           <span className="muted">สถานะ: {c.pollOpen ? "เปิดโหวตอยู่" : "ปิดโหวต"} · โหวตทั้งหมด {c.votes.length} คน</span>
         </div>
@@ -1287,7 +1290,11 @@ function ChudThaiEditor({ say }: { say: (t: string, bad?: boolean) => void }) {
         </table>
         <p className="muted">โหวตแยกตามหน่วยงาน: {[...new Set(c.votes.map(v => v.unit))].map(u => `${u} ${c.votes.filter(v => v.unit === u).length}`).join(" · ") || "ยังไม่มี"}</p>
 
-        <h3>ตั้งค่าการให้คะแนน</h3>
+        <h3>กติกาและคะแนนพิเศษ</h3>
+        <p className="muted">ตั้งไว้ล่วงหน้าได้ คนอื่นยังไม่เห็นจนกว่าจะกด <b>เปิดเผยกติกา</b> (วันงาน) · ภารกิจพิเศษเป็นความลับ พิมพ์ชื่อภารกิจจริงที่นี่ ไม่ได้อยู่ในโค้ด</p>
+        <label className="afield"><span>กติกา (บรรทัดละ 1 ข้อ · ระบบเติม “โหวต 1 ครั้ง = X คะแนน” และรายการคะแนนพิเศษให้เอง)</span>
+          <textarea rows={4} value={rules} onChange={e => { setRules(e.target.value); setDirty(true); }} />
+        </label>
         <label className="afield" style={{ maxWidth: 220 }}><span>คะแนนต่อ 1 โหวต</span>
           <input inputMode="numeric" value={pts} onChange={e => { setPts(e.target.value); setDirty(true); }} />
         </label>
@@ -1308,8 +1315,14 @@ function ChudThaiEditor({ say }: { say: (t: string, bad?: boolean) => void }) {
         </div>
         <div className="arow">
           <button type="button" className="abtn abtn--ghost" disabled={bonuses.length >= 20} onClick={() => { setBonuses(x => [...x, { id: "", label: "ภารกิจใหม่", points: 10, teams: [] }]); setDirty(true); }}>+ เพิ่มภารกิจโบนัส</button>
-          <button type="button" className="abtn" disabled={!!busy || !dirty} onClick={() => void save({ votePoints: Number(pts), bonuses }, "บันทึกการให้คะแนนแล้ว")}>{dirty ? "บันทึกการให้คะแนน" : "บันทึกแล้ว"}</button>
+          <button type="button" className="abtn" disabled={!!busy || !dirty} onClick={() => void save({ votePoints: Number(pts), bonuses, rules }, "บันทึกกติกาและคะแนนแล้ว")}>{dirty ? "บันทึกกติกาและคะแนน" : "บันทึกแล้ว"}</button>
           {dirty ? <button type="button" className="abtn abtn--ghost" onClick={() => take(c)}>ยกเลิกการแก้ไข</button> : null}
+        </div>
+        <div className="arow">
+          {c.rulesOpen
+            ? <button type="button" className="abtn abtn--ghost" disabled={!!busy} onClick={() => confirm("ซ่อนกติกาและคะแนนพิเศษอีกครั้ง?") && void save({ rulesOpen: false }, "ซ่อนกติกาแล้ว")}>ซ่อนกติกา</button>
+            : <button type="button" className="abtn abtn--pink" disabled={!!busy || dirty} title={dirty ? "บันทึกก่อน" : undefined} onClick={() => confirm("เปิดเผยกติกาและคะแนนพิเศษให้ทุกคนเห็น (หน้ากิจกรรม, /game, หน้าโพล)?") && void save({ rulesOpen: true }, "เปิดเผยกติกาแล้ว")}>เปิดเผยกติกา + คะแนนพิเศษ</button>}
+          <span className="muted">สถานะ: {c.rulesOpen ? "ทุกคนเห็นกติกาแล้ว" : "ยังเป็นความลับ"}</span>
         </div>
         <div className="arow">
           <label className="ctadm__win"><input type="checkbox" checked={c.showScores} disabled={!!busy} onChange={e => void save({ showScores: e.target.checked }, e.target.checked ? "แสดงคะแนนให้คนในงานแล้ว" : "ซ่อนคะแนนแล้ว")} /> แสดงคะแนนให้คนในงานเห็น (ใต้รูปแต่ละทีม หลังประกาศรูปแล้ว)</label>
