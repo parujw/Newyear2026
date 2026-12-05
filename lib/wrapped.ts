@@ -9,20 +9,28 @@ export const TEMPLATES = {
   quote: { label: "คำพูดโก๊ะ", hint: "คำพูดเด็ดของเพื่อนพนักงาน พร้อมรูปคนพูด" },
   number: { label: "ตัวเลขใหญ่", hint: "ตัวเลขเดียวเต็มจอ เช่น ชั่วโมงประชุมรวมทั้งปี" },
   photo: { label: "ภาพแห่งปี", hint: "รูปเต็มๆ พร้อมคำบรรยาย" },
+  sentence: { label: "ประโยค + ตัวเลข", hint: "เช่น “ปีนี้คุณดื่มกาแฟไปทั้งหมด” 312 แก้ว แล้วต่อด้วยมุกปิดท้าย" },
+  phrases: { label: "Top 5 คำฮิต (กล่องเรืองแสง)", hint: "5 วลีติดปากในกล่องนีออน เช่น ได้ยินเสียงไหมคะ" },
+  awards: { label: "รางวัลแห่งปี (หลายรางวัล)", hint: "รายชื่อรางวัลขำๆ เผยทีละบรรทัด เช่น MVP of the Year: คนที่รับจบทุกงาน" },
+  song: { label: "เพลงที่ฟังมากที่สุด (ปกอัลบั้ม)", hint: "ปกอัลบั้ม + แผ่นเสียง เช่น #1 เสียงเรียกเข้า Teams" },
   outro: { label: "ปิดท้าย", hint: "รวมทุกคนที่ได้รางวัล + คำขอบคุณ" },
 } as const;
 export type Template = keyof typeof TEMPLATES;
 export const isTemplate = (v: unknown): v is Template => typeof v === "string" && v in TEMPLATES;
 
-// Colour moods: three blob colours over a dark base.
-export const THEMES = [
+// Colour moods: three blob colours over a dark base. "rings" adds neon rainbow arcs (corporate-wrapped look).
+export type Theme = { name: string; base: string; a: string; b: string; c: string; ink: string; rings?: boolean };
+export const THEMES: Theme[] = [
   { name: "เขียวมิ้นต์", base: "#0c0c14", a: "#1ed760", b: "#7c3aed", c: "#f9e04b", ink: "#7dffb0" },
   { name: "ชมพูพีช", base: "#1a0710", a: "#ff4f8b", b: "#ff9b54", c: "#6c2bd9", ink: "#ffb3cf" },
   { name: "ฟ้าไฟฟ้า", base: "#06101e", a: "#2d7dff", b: "#39e5ff", c: "#c03bff", ink: "#9fe2ff" },
   { name: "ทองแพะ", base: "#160b02", a: "#ffcf3f", b: "#ff5f2e", c: "#ff2e88", ink: "#ffe07a" },
   { name: "ม่วงราตรี", base: "#0f0622", a: "#a64dff", b: "#ff2e88", c: "#3fe0c5", ink: "#d9b3ff" },
   { name: "ส้มมะนาว", base: "#0d1204", a: "#c6ff3d", b: "#ff7a1a", c: "#14b8a6", ink: "#e3ff8f" },
-] as const;
+  { name: "รุ้งนีออน (ม่วง)", base: "#1b1b20", a: "#7c5cff", b: "#9be15d", c: "#ff5f6d", ink: "#a99bff", rings: true },
+  { name: "รุ้งนีออน (เขียว)", base: "#1b1b20", a: "#9be15d", b: "#7c5cff", c: "#3fd0ff", ink: "#c4f25a", rings: true },
+  { name: "มะนาวฟ้า", base: "#121212", a: "#c4f25a", b: "#3fe0f0", c: "#121212", ink: "#d4f75c" },
+];
 
 export type ListItem = { title: string; sub: string; image: string | null };
 export type Slide = {
@@ -47,27 +55,66 @@ export function blankSlide(template: Template, id: string, theme = 0): Slide {
   return { id, template, theme, hidden: false, kicker: "", title: "", stat: "", statLabel: "", caption: "", image: null, memberIds: [], items: [] };
 }
 
+// A Thai "corporate wrapped" deck; "???" marks numbers the team still has to find (see lib/copilot.ts).
+export function corporatePack(prefix = "c"): Slide[] {
+  const s = (n: number, template: Template, theme: number, f: Partial<Slide>): Slide => ({ ...blankSlide(template, prefix + String(n).padStart(2, "0"), theme), ...f });
+  const it = (title: string, sub = ""): ListItem => ({ title, sub, image: null });
+  return [
+    s(1, "intro", 7, { kicker: "บขย. Corporate Wrapped", title: "2026: รอด 100% พลังเหลือ 0%", caption: "ขอบคุณกาแฟที่แบกหลังพวกเรามาทั้งปี" }),
+    s(2, "sentence", 6, { kicker: "ปีนี้พวกเรา", title: "นั่งประชุมไปทั้งหมด", stat: "???", statLabel: "นาที", caption: "…ที่ส่งเป็นอีเมลฉบับเดียวก็ได้" }),
+    s(3, "number", 6, { kicker: "อายุองค์กรของ บขย.", stat: "???", statLabel: "ปี", caption: "ประชุมใหญ่ไป ??? รอบ หลังขอลาพักร้อนแล้ว" }),
+    s(4, "sentence", 8, { kicker: "ปีนี้คุณ", title: "ทำตัวยุ่งไปทั้งหมด", stat: "???", statLabel: "ชั่วโมง", caption: "สถานะ Teams แดงตลอด แต่ใจยังเขียว" }),
+    s(5, "sentence", 8, { kicker: "ปีนี้คุณ", title: "“ห๊ะ” ไปทั้งหมด", stat: "???", statLabel: "ครั้ง", caption: "ได้ยินแล้ว แค่ขอเวลาประมวลผล" }),
+    s(6, "sentence", 8, { kicker: "ปีนี้คุณ", title: "ดื่มกาแฟไปทั้งหมด", stat: "???", statLabel: "แก้ว", caption: "เลือดในตัวเป็นอเมริกาโน่ไปแล้วครึ่งหนึ่ง" }),
+    s(7, "sentence", 8, { kicker: "ปีนี้คุณ", title: "แก้งานไปทั้งหมด", stat: "???", statLabel: "ครั้ง", caption: "final_จริง_ล่าสุด_v7_ใช้อันนี้.xlsx" }),
+    s(8, "phrases", 7, {
+      title: "Top 5 คำฮิตแห่งปี", kicker: "วลีที่ บขย. เปิดซ้ำมากที่สุด",
+      items: [it("ได้ยินเสียงไหมคะ"), it("เห็นจอไหมคะ"), it("ขอเช็กกับทีมก่อนนะคะ"), it("งานนี้ด่วนไหมคะ"), it("ตามที่ส่งเมลไปนะคะ")],
+    }),
+    s(9, "sentence", 6, { kicker: "หัวหน้าชวนให้ลองใช้ AI", title: "", stat: "???", statLabel: "ครั้ง", caption: "…แต่ยืนยันว่าไม่มีใครถูกแทนที่ (เนอะ)" }),
+    s(10, "song", 2, { kicker: "#1 เพลงที่ฟังมากที่สุด", title: "เสียงเรียกเข้า Teams", stat: "???", statLabel: "วันในปี 2026", caption: "ฟังครบ 100% ในเวลางาน และอีกนิดหลังเลิกงาน" }),
+    s(11, "toplist", 1, {
+      title: "เพลงฮิตประจำ บขย.", kicker: "เพลงที่ร้องในใจระหว่างประชุม",
+      items: [it("ย้ายไม่ย้าย", "เพลงประจำคนรอคำสั่ง"), it("ว่าไงคนเก่ง", "เพลงประจำคนรับงานเพิ่ม"), it("ฉันไม่ใช่หุ่นยนต์", "เพลงประจำบ่ายวันศุกร์"), it("อยากเป็นเศรษฐี", "เพลงประจำวันก่อนเงินเดือนออก"), it("เจ้านายคะ", "เพลงประจำตอนขอลา")],
+    }),
+    s(12, "awards", 4, {
+      title: "Corporate Awards", kicker: "รางวัลแห่งปีของ บขย.",
+      items: [
+        it("MVP of the Year", "คนที่รับจบทุกงาน"),
+        it("Best Performance", "สถานะ Teams แดงตลอดเวลา"),
+        it("Best Supporting Actor", "“รับทราบค่ะ” ทั้งที่ยังไม่เข้าใจ"),
+        it("Best Picture", "วันที่ระบบล่มทั้งตึก"),
+        it("Biggest Fear", "“ขอประชุมด่วนนะคะ”"),
+      ],
+    }),
+    s(13, "outro", 7, { kicker: "ขอบคุณที่รอดมาด้วยกัน", title: "2027 แบ๊ะกันต่อ!", caption: "บขย. Corporate Wrapped 2026" }),
+  ];
+}
+
 // Example deck so the organizers see every template; "???" marks numbers still to be filled.
 export function starterSlides(): Slide[] {
   const s = (id: string, template: Template, theme: number, f: Partial<Slide>): Slide => ({ ...blankSlide(template, id, theme), ...f });
+  const pack = corporatePack();
   return [
-    s("w01", "intro", 4, { kicker: "บขย. Wrapped", title: "ปี 2026 ของพวกเรา", caption: "ย้อนดูปีที่ผ่านมา แบบที่ไม่มีใครอยากให้ย้อน" }),
-    s("w02", "number", 2, { kicker: "ทั้งปีพวกเราประชุมกันไป", stat: "???", statLabel: "ชั่วโมง", caption: "ถ้าเอาไปนอน ก็คงได้นอนครบทุกคน" }),
+    pack[0],
+    pack[1],
     s("w03", "award", 0, { kicker: "ส่งนัดประชุมมากที่สุด", stat: "???", statLabel: "นัด", caption: "ปฏิทินทุกคนเป็นของคุณ" }),
     s("w04", "topword", 0, { kicker: "Top Word", title: "ได้ค่ะ…", stat: "???", statLabel: "ครั้งในปีนี้", caption: "พร้อมกับน้ำตาอีกเท่านั้นรอบ" }),
+    ...pack.slice(2, 11),
     s("w05", "toplist", 1, {
-      kicker: "เพลงที่ฟังบ่อยที่สุดของ บขย.", title: "My Top Songs",
+      kicker: "เพลงที่ฟังบ่อยที่สุดตอนเช้า", title: "My Top Songs",
       items: [
         { title: "Alarm 1 (6:00 AM)", sub: "นาฬิกาปลุก", image: null },
         { title: "Alarm 2 (6:03 AM)", sub: "นาฬิกาปลุก", image: null },
-        { title: "เสียงแจ้งเตือน Teams", sub: "Microsoft", image: null },
-        { title: "“เข้าประชุมได้ไหมคะ”", sub: "เสียงในหัว", image: null },
-        { title: "Alarm 5 (6:15 AM)", sub: "นาฬิกาปลุก", image: null },
+        { title: "Alarm 3 (6:06 AM)", sub: "นาฬิกาปลุก", image: null },
+        { title: "Alarm 4 (6:10 AM)", sub: "นาฬิกาปลุก", image: null },
+        { title: "Alarm 5 (6:15 AM)", sub: "นาฬิกาปลุก · ตื่นจริง", image: null },
       ],
     }),
+    pack[11],
     s("w06", "quote", 3, { title: "เดี๋ยวขอเช็กก่อนนะคะ", caption: "ผ่านไป 3 เดือน ยังเช็กอยู่" }),
     s("w07", "photo", 5, { kicker: "ภาพแห่งปี", title: "โมเมนต์ที่ไม่มีใครลืม", caption: "ใส่ภาพเด็ดของปีได้ที่หน้า Admin" }),
-    s("w08", "outro", 4, { kicker: "ขอบคุณทุกคน", title: "ปีหน้าแบ๊ะกันใหม่!", caption: "บขย. Wrapped 2026" }),
+    pack[12],
   ];
 }
 
@@ -92,7 +139,7 @@ export function cleanSlides(input: unknown, memberIds: Set<string>): Slide[] {
       theme: Number.isInteger(theme) && theme >= 0 && theme < THEMES.length ? theme : 0,
       hidden: r.hidden === true,
       kicker: str(r.kicker, 80),
-      title: str(r.title, 160),
+      title: str(r.title, 160).replace(/\r/g, ""),
       stat: str(r.stat, 24),
       statLabel: str(r.statLabel, 60),
       caption: str(r.caption, 240),

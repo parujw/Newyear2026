@@ -7,7 +7,7 @@ import type { EventSettings, LibraryItem } from "@/lib/seed";
 import { api, ApiError, fullName, type Phase } from "./api";
 import { Portrait } from "./Art";
 import { Goat } from "./Goat";
-import { blankSlide, MAX_SLIDES, TEMPLATES, THEMES, type Slide, type Template } from "@/lib/wrapped";
+import { blankSlide, corporatePack, MAX_SLIDES, TEMPLATES, THEMES, type Slide, type Template } from "@/lib/wrapped";
 import { COPILOT_PROMPTS } from "@/lib/copilot";
 
 type AMember = {
@@ -635,6 +635,10 @@ const FIELDS: Record<Template, Field[]> = {
   quote: ["title", "members", "kicker", "image", "caption"],
   number: ["kicker", "stat", "statLabel", "caption"],
   photo: ["image", "kicker", "title", "caption"],
+  sentence: ["kicker", "title", "stat", "statLabel", "caption"],
+  phrases: ["title", "kicker", "items"],
+  awards: ["title", "kicker", "items"],
+  song: ["kicker", "title", "image", "stat", "statLabel", "caption"],
   outro: ["kicker", "title", "caption"],
 };
 function fieldLabel(t: Template, f: Field): string {
@@ -645,6 +649,10 @@ function fieldLabel(t: Template, f: Field): string {
     quote: { title: "คำพูดโก๊ะ (พิมพ์ทีละตัวบนจอ)", members: "คนพูด", kicker: "หัวข้อเล็ก (ไม่ใส่ = คำพูดแห่งปี)", image: "รูป (ไม่ใส่ก็ได้ จะใช้รูปตัวละครของคนพูด)" },
     number: { kicker: "ข้อความบนตัวเลข (เช่น ทั้งปีพวกเราประชุมกันไป)", statLabel: "หน่วย (เช่น ชั่วโมง)" },
     photo: { image: "ภาพแห่งปี", title: "หัวเรื่องภาพ" },
+    sentence: { kicker: "บรรทัดแรก (เช่น ปีนี้คุณ)", title: "บรรทัดต่อไป (เช่น ดื่มกาแฟไปทั้งหมด) · Enter เพื่อขึ้นบรรทัดใหม่", statLabel: "หน่วย (เช่น แก้ว)", caption: "มุกปิดท้าย" },
+    phrases: { title: "หัวข้อ (เช่น Top 5 คำฮิตแห่งปี)", kicker: "บรรทัดรองใต้หัวข้อ", items: "5 วลี (บรรทัดรองใส่หรือไม่ใส่ก็ได้)" },
+    awards: { title: "หัวข้อ (เช่น Corporate Awards)", kicker: "บรรทัดรองใต้หัวข้อ", items: "รางวัล (ชื่อรางวัล : ได้แก่ / คำอธิบาย) สูงสุด 5" },
+    song: { kicker: "หัวข้อเล็ก (เช่น #1 เพลงที่ฟังมากที่สุด)", title: "ชื่อเพลง (ขึ้นบนปกด้วยถ้าไม่ใส่รูป)", image: "รูปปก (ไม่ใส่ก็ได้ จะทำปกสีให้)", stat: "เปิดฟังไปกี่…", statLabel: "หน่วย (เช่น วันในปี 2026)" },
   };
   const D: Record<Field, string> = {
     kicker: "หัวข้อเล็ก", title: "ข้อความหลัก (ตัวใหญ่)", stat: "ตัวเลข (นับขึ้นอัตโนมัติ เช่น 1,420)", statLabel: "หน่วย / ข้อความต่อท้ายตัวเลข",
@@ -736,9 +744,9 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
                     return (
                       <div key={j} className="witem">
                         <b>{j + 1}</b>
-                        <input placeholder="ชื่อรายการ" value={it.title} maxLength={80} onChange={e => setIt({ title: e.target.value })} />
-                        <input placeholder="บรรทัดรอง" value={it.sub} maxLength={80} onChange={e => setIt({ sub: e.target.value })} />
-                        <ImagePick label="" value={it.image} st={st} say={say} onPick={url => setIt({ image: url })} />
+                        <input placeholder={s.template === "awards" ? "ชื่อรางวัล" : s.template === "phrases" ? "วลี" : "ชื่อรายการ"} value={it.title} maxLength={80} onChange={e => setIt({ title: e.target.value })} />
+                        <input placeholder={s.template === "awards" ? "ได้แก่ / คำอธิบาย" : "บรรทัดรอง"} value={it.sub} maxLength={80} onChange={e => setIt({ sub: e.target.value })} />
+                        {s.template === "toplist" ? <ImagePick label="" value={it.image} st={st} say={say} onPick={url => setIt({ image: url })} /> : null}
                       </div>
                     );
                   })}
@@ -765,6 +773,8 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
           </select>
           <button type="button" className="abtn" disabled={slides.length >= MAX_SLIDES}
             onClick={() => change([...slides, blankSlide(add, "s" + Date.now().toString(36), slides.length % THEMES.length)])}>+ เพิ่มสไลด์</button>
+          <button type="button" className="abtn abtn--ghost" disabled={slides.length + corporatePack().length > MAX_SLIDES}
+            onClick={() => change([...slides, ...corporatePack("p" + Date.now().toString(36))])}>+ เพิ่มชุด Corporate Wrapped ภาษาไทย (13 สไลด์)</button>
           <button type="button" className="abtn" disabled={busy || !dirty} onClick={() => void save()}>{busy ? "กำลังบันทึก…" : "บันทึกสไลด์"}</button>
         </div>
       </section>

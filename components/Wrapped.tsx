@@ -32,6 +32,11 @@ export default function Wrapped() {
   const n = data?.slides.length ?? 0;
   const go = useCallback((d: number) => setI(x => Math.max(0, Math.min(n - 1, x + d))), [n]);
   useEffect(() => { if (n) history.replaceState(null, "", "#" + (i + 1)); }, [i, n]);
+  useEffect(() => {
+    const onHash = () => { const h = Number(location.hash.slice(1)); if (h >= 1 && h <= n) setI(h - 1); };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [n]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -67,13 +72,14 @@ export default function Wrapped() {
 
   return (
     <div
-      className={"wr" + (idle ? " is-idle" : "")}
+      className={"wr" + (idle ? " is-idle" : "") + (th.rings ? " has-rings" : "")}
       style={{ ["--base" as string]: th.base, ["--a" as string]: th.a, ["--b" as string]: th.b, ["--c" as string]: th.c, ["--ink" as string]: th.ink }}
       onMouseMove={wake}
       onClick={e => { if (!(e.target as HTMLElement).closest("button,a")) go(e.clientX < window.innerWidth * 0.25 ? -1 : 1); }}
     >
       <div className="wr__bg" aria-hidden>
         <span className="wr__blob wr__blob--a" /><span className="wr__blob wr__blob--b" /><span className="wr__blob wr__blob--c" />
+        {th.rings ? <><span className="wr__arc wr__arc--top" /><span className="wr__arc wr__arc--bot" /></> : null}
         <span className="wr__grain" />
       </div>
 
@@ -129,6 +135,10 @@ function SlideBody({ s, people, featured }: { s: Slide; people: PublicMember[]; 
     case "quote": return <Quote s={s} people={people} />;
     case "number": return <BigNumber s={s} />;
     case "photo": return <Photo s={s} />;
+    case "sentence": return <Sentence s={s} />;
+    case "phrases": return <Phrases s={s} />;
+    case "awards": return <Awards s={s} />;
+    case "song": return <Song s={s} />;
     case "outro": return <Outro s={s} people={featured} />;
   }
 }
@@ -142,14 +152,21 @@ function graphemes(t: string): string[] {
 }
 
 function Letters({ text, delay = 0, step = 0.035, className }: { text: string; delay?: number; step?: number; className?: string }) {
-  const g = graphemes(text);
+  // Words stay whole (no wrapping in the middle of "Teams"); each grapheme still animates on its own.
+  let k = 0;
+  const words = text.split(/(\s+)/);
   return (
     <span className={className} aria-label={text}>
-      {g.map((c, k) => (
-        <motion.span key={k} aria-hidden className="wr__ch" initial={{ opacity: 0, y: "0.6em", rotate: 8 }} animate={{ opacity: 1, y: 0, rotate: 0 }}
-          transition={{ delay: delay + k * step, type: "spring", stiffness: 380, damping: 18 }}>
-          {c === " " ? " " : c}
-        </motion.span>
+      {words.map((w, wi) => /^\s+$/.test(w) ? " " : (
+        <span key={wi} className="wr__word-nb" aria-hidden>
+          {graphemes(w).map(c => {
+            const d = delay + k++ * step;
+            return (
+              <motion.span key={k} className="wr__ch" initial={{ opacity: 0, y: "0.6em", rotate: 8 }} animate={{ opacity: 1, y: 0, rotate: 0 }}
+                transition={{ delay: d, type: "spring", stiffness: 380, damping: 18 }}>{c}</motion.span>
+            );
+          })}
+        </span>
       ))}
     </span>
   );
@@ -334,5 +351,82 @@ function Outro({ s, people }: { s: Slide; people: PublicMember[] }) {
       <h1 className="wr__mega"><Letters text={s.title} delay={0.7 + people.length * 0.08} /></h1>
       {s.caption ? <motion.p className="wr__cap" {...rise(1.6 + people.length * 0.08)}>{s.caption}</motion.p> : null}
     </>
+  );
+}
+
+// "ปีนี้คุณดื่มกาแฟไปทั้งหมด 312 แก้ว"
+function Sentence({ s }: { s: Slide }) {
+  const lines = [s.kicker, ...s.title.split("\n")].map(x => x.trim()).filter(Boolean);
+  return (
+    <div className="wr__sentence">
+      {lines.map((l, k) => <motion.p key={k} className="wr__sline" {...rise(0.2 + k * 0.35)}>{l}</motion.p>)}
+      {s.stat || s.statLabel ? (
+        <motion.p className="wr__sstat" initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.4 + lines.length * 0.35, type: "spring", stiffness: 170, damping: 12 }}>
+          <CountUp value={s.stat} delay={0.5 + lines.length * 0.35} /> {s.statLabel}
+        </motion.p>
+      ) : null}
+      {s.caption ? <motion.p className="wr__cap wr__cap--white" {...rise(1.6 + lines.length * 0.35)}>{s.caption}</motion.p> : null}
+    </div>
+  );
+}
+
+// Five glowing boxes, like a "most played" list of catch-phrases.
+function Phrases({ s }: { s: Slide }) {
+  const items = s.items.filter(x => x.title);
+  return (
+    <>
+      <motion.h1 className="wr__neon" {...rise(0.1)}>{s.title || "Top 5 คำฮิต"}</motion.h1>
+      {s.kicker ? <motion.p className="wr__sub" {...rise(0.3)}>{s.kicker}</motion.p> : null}
+      <ol className="wr__boxes">
+        {items.map((it, k) => (
+          <motion.li key={k} className={"wr__box" + (k % 2 ? " is-alt" : "")}
+            initial={{ opacity: 0, y: 30, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.7 + k * 0.5, type: "spring", stiffness: 220, damping: 18 }}>
+            <span className="wr__boxn">{k + 1}</span>
+            <span className="wr__boxt">{it.title}{it.sub ? <small>{it.sub}</small> : null}</span>
+          </motion.li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+// "Corporate Awards": one line at a time.
+function Awards({ s }: { s: Slide }) {
+  const items = s.items.filter(x => x.title || x.sub);
+  return (
+    <>
+      <motion.h1 className="wr__neon" {...rise(0.1)}>{s.title || "รางวัลแห่งปี"}</motion.h1>
+      {s.kicker ? <motion.p className="wr__sub" {...rise(0.3)}>{s.kicker}</motion.p> : null}
+      <ul className="wr__awards">
+        {items.map((it, k) => (
+          <motion.li key={k} initial={{ opacity: 0, rotateX: -90 }} animate={{ opacity: 1, rotateX: 0 }} transition={{ delay: 0.9 + k * 0.9, duration: 0.6, ease: "easeOut" }}>
+            <b>{it.title}</b><span>{it.sub}</span>
+          </motion.li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+// "#1 most listened song": an album cover with a record sliding out.
+function Song({ s }: { s: Slide }) {
+  return (
+    <div className="wr__song">
+      <div className="wr__album">
+        <motion.span className="wr__vinyl" aria-hidden initial={{ x: 0, rotate: 0 }} animate={{ x: "42%", rotate: 360 }}
+          transition={{ x: { delay: 0.9, duration: 0.9, ease: "easeOut" }, rotate: { delay: 0.9, duration: 6, ease: "linear", repeat: Infinity } }} />
+        <motion.div className="wr__cover" initial={{ opacity: 0, scale: 0.6, rotate: -12 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 150, damping: 14 }}>
+          {s.image ? <Img src={s.image} /> : <span className="wr__covertxt">{s.title}</span>}
+        </motion.div>
+      </div>
+      <div className="wr__songtext">
+        {s.kicker ? <motion.p className="wr__kicker" {...rise(0.5)}>{s.kicker}</motion.p> : null}
+        <h1 className="wr__title"><Letters text={s.title} delay={0.8} /></h1>
+        {s.stat || s.statLabel ? (
+          <motion.p className="wr__line" {...rise(1.6)}>เปิดฟังไป <b><CountUp value={s.stat} delay={1.7} /></b> {s.statLabel}</motion.p>
+        ) : null}
+        {s.caption ? <motion.p className="wr__cap" {...rise(2.4)}>{s.caption}</motion.p> : null}
+      </div>
+    </div>
   );
 }
