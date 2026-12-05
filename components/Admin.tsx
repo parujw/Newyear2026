@@ -7,8 +7,8 @@ import type { EventSettings, LibraryItem } from "@/lib/seed";
 import { api, ApiError, fullName, type Phase } from "./api";
 import { Portrait } from "./Art";
 import { Goat } from "./Goat";
-import { blankSlide, corporatePack, DEFAULT_SOUND_FILES, isTemplate, MAX_SLIDES, maxItems, NO_SOUNDS, TEMPLATES, THEMES, type Slide, type Sounds, type Template } from "@/lib/wrapped";
-import { ping as testPing, playFile, ring as testRing } from "./wrapSound";
+import { blankSlide, corporatePack, DEFAULT_BGM_LOOP_SEC, DEFAULT_SOUND_FILES, isTemplate, MAX_SLIDES, maxItems, NO_SOUNDS, TEMPLATES, THEMES, type Slide, type Sounds, type Template } from "@/lib/wrapped";
+import { ping as testPing, playFile, ring as testRing, startMusic } from "./wrapSound";
 import { COPILOT_PROMPTS } from "@/lib/copilot";
 import { withLinePack } from "@/lib/wrappedLine";
 
@@ -672,7 +672,7 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
   const [busy, setBusy] = useState(false);
   const [add, setAdd] = useState<Template>("award");
   const [sounds, setSounds] = useState<Sounds>(NO_SOUNDS);
-  const [upBusy, setUpBusy] = useState<"ring" | "ping" | null>(null);
+  const [upBusy, setUpBusy] = useState<"ring" | "ping" | "bgm" | null>(null);
   useEffect(() => {
     api<{ slides: Slide[]; open: boolean; sounds: Sounds }>("/api/wrapped").then(d => { setSlides(d.slides); setOpen(d.open); setSounds(d.sounds ?? NO_SOUNDS); }).catch(e => say(e.message, true));
   }, [say]);
@@ -721,7 +721,7 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
     a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
     a.download = "wrapped-2026.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
-  const uploadSound = async (k: "ring" | "ping", f: File) => {
+  const uploadSound = async (k: "ring" | "ping" | "bgm", f: File) => {
     setUpBusy(k);
     try { setSnd({ [k]: await upload(f) }); say("อัปโหลดเสียงแล้ว กด “บันทึกสไลด์” เพื่อเก็บ"); }
     catch (e) { say(e instanceof Error ? e.message : "อัปโหลดไม่สำเร็จ", true); }
@@ -754,17 +754,29 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
         <h3>เสียงประกอบ (สไตล์ MS Teams)</h3>
         <p className="muted">ทุกสไลด์มีเสียงแจ้งเตือนแชท สไลด์ “เพลงที่ฟังมากที่สุด” มีเสียงเรียกเข้าแบบ Teams และลิสต์มีเสียงป๊อปทีละบรรทัด
           สไลด์แชท LINE มีเสียงป๊อปทุกครั้งที่ข้อความเด้ง · ระบบมีไฟล์เสียงของงานติดมาแล้ว (แต่งขึ้นใหม่ ไม่ใช่ไฟล์ของ Microsoft หรือ LINE)
-          ถ้ามีไฟล์เสียงที่ชอบกว่า อัปโหลดแทนได้ (MP3/M4A/WAV ไม่เกิน 900 KB)
+          · มีเพลงประกอบแนวปาร์ตี้ (แต่งขึ้นใหม่ วนได้ไม่สะดุด) เปิดคลอตลอดโชว์ และเบาลงเองตอนเสียงเรียกเข้า
+          ถ้ามีไฟล์เสียงที่ชอบกว่า อัปโหลดแทนได้ (MP3/M4A/WAV ไม่เกิน 900 KB · เพลงยาวให้ตัดเป็นท่อนสั้นๆ หรือบีบเป็น MP3 96 kbps)
           · บนจอกด M เพื่อเปิด/ปิดเสียง · เบราว์เซอร์จะเริ่มมีเสียงหลังกดปุ่มหรือคีย์ครั้งแรก</p>
         <label className="acheck"><input type="checkbox" checked={sounds.on} onChange={e => setSnd({ on: e.target.checked })} /> เปิดเสียงเป็นค่าเริ่มต้น</label>
-        {(["ring", "ping"] as const).map(k => (
+        <label className="acheck"><input type="checkbox" checked={sounds.music} onChange={e => setSnd({ music: e.target.checked })} /> เปิดเพลงประกอบตลอดการนำเสนอ (บนจอกด B เพื่อเปิด/ปิดเพลง)</label>
+        <div className="arow">
+          <b style={{ minWidth: 150 }}>ความดังเพลง</b>
+          <input type="range" min={0} max={100} step={5} value={sounds.vol} onChange={e => setSnd({ vol: Number(e.target.value) })} aria-label="ความดังเพลงประกอบ" style={{ flex: "1 1 160px", maxWidth: 260 }} />
+          <span className="muted">{sounds.vol}%</span>
+        </div>
+        {(["bgm", "ring", "ping"] as const).map(k => (
           <div key={k} className="arow">
-            <b style={{ minWidth: 150 }}>{k === "ring" ? "เสียงเรียกเข้า" : "เสียงแจ้งเตือนแชท"}</b>
+            <b style={{ minWidth: 150 }}>{k === "bgm" ? "เพลงประกอบ (วนตลอด)" : k === "ring" ? "เสียงเรียกเข้า" : "เสียงแจ้งเตือนแชท"}</b>
             <span className="muted">{sounds[k] ? "ใช้ไฟล์ที่อัปโหลด" : "ใช้ไฟล์เสียงของงาน (" + DEFAULT_SOUND_FILES[k].split("/").pop() + ")"}</span>
             <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => {
+              if (k === "bgm") {
+                void startMusic(sounds.bgm ?? DEFAULT_SOUND_FILES.bgm, sounds.vol, sounds.bgm ? undefined : DEFAULT_BGM_LOOP_SEC)
+                  .then(m => setTimeout(() => m?.stop(), 10000)).catch(() => say("เล่นไฟล์เพลงนี้ไม่ได้", true));
+                return;
+              }
               const stop = playFile(sounds[k] ?? DEFAULT_SOUND_FILES[k], false, k === "ring" ? () => testRing(2) : testPing);
               setTimeout(stop, 6000);
-            }}>▶ ทดลองฟัง</button>
+            }}>{k === "bgm" ? "▶ ทดลองฟัง 10 วิ" : "▶ ทดลองฟัง"}</button>
             <label className="abtn abtn--ghost abtn--sm">
               {upBusy === k ? "กำลังอัปโหลด…" : "อัปโหลดไฟล์เสียง"}
               <input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg,audio/webm" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadSound(k, f); }} />

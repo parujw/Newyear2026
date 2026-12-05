@@ -1,15 +1,15 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DEFAULT_SOUND_FILES, statNumber, THEMES, type Slide, type Sounds } from "@/lib/wrapped";
+import { DEFAULT_BGM_LOOP_SEC, DEFAULT_SOUND_FILES, statNumber, THEMES, type Slide, type Sounds } from "@/lib/wrapped";
 import type { PublicMember } from "./api";
-import { ping, playFile, pop, ring, setSoundEnabled } from "./wrapSound";
+import { ping, playFile, pop, ring, setSoundEnabled, startMusic, unlock, type Music } from "./wrapSound";
 
 type Data = { slides: Slide[]; members: PublicMember[]; admin: boolean; open: boolean; sounds?: Sounds };
 const AUTO_MS = 9000;
 
 // บขย. Wrapped 2026, the year-in-review show for the big screen.
-// → / Space / click: next · ← : back · F: full screen · P: auto-play · Home: start
+// → / Space / click: next · ← : back · F: full screen · P: auto-play · M: all sound · B: music · Home: start
 export default function Wrapped() {
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -17,6 +17,8 @@ export default function Wrapped() {
   const [auto, setAuto] = useState(false);
   const [idle, setIdle] = useState(false);
   const [sound, setSound] = useState(true);
+  const [music, setMusic] = useState(true);
+  const musicRef = useRef<Music | null>(null);
   const idleT = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
@@ -26,6 +28,7 @@ export default function Wrapped() {
         const slides = d.slides.filter(s => !s.hidden);
         setData({ ...d, slides });
         setSound(d.sounds?.on !== false);
+        setMusic(d.sounds?.music !== false);
         const h = Number(location.hash.slice(1));
         if (h >= 1 && h <= slides.length) setI(h - 1);
       })
@@ -50,6 +53,7 @@ export default function Wrapped() {
       else if (e.key.toLowerCase() === "f") toggleFull();
       else if (e.key.toLowerCase() === "p") setAuto(a => !a);
       else if (e.key.toLowerCase() === "m") setSound(v => !v);
+      else if (e.key.toLowerCase() === "b") setMusic(v => !v);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -62,15 +66,38 @@ export default function Wrapped() {
   }, [auto, i, n, go]);
 
   useEffect(() => { setSoundEnabled(sound); }, [sound]);
+
+  // Background music through the whole show. It starts with the first click or key press (browser rule),
+  // fades in, gets quiet while the ringtone plays, and B turns it off/on.
+  useEffect(() => {
+    const go = () => unlock();
+    window.addEventListener("pointerdown", go); window.addEventListener("keydown", go);
+    return () => { window.removeEventListener("pointerdown", go); window.removeEventListener("keydown", go); };
+  }, []);
+  const bgm = data?.sounds?.bgm ?? null;
+  const vol = data?.sounds?.vol ?? 35;
+  useEffect(() => {
+    if (!data || !sound || !music) return;
+    let cancelled = false;
+    let m: Music | null = null;
+    const url = bgm ?? DEFAULT_SOUND_FILES.bgm;
+    startMusic(url, vol, bgm ? undefined : DEFAULT_BGM_LOOP_SEC)
+      .catch(() => (bgm ? startMusic(DEFAULT_SOUND_FILES.bgm, vol, DEFAULT_BGM_LOOP_SEC) : null))
+      .then(x => { if (cancelled) x?.stop(); else { m = x ?? null; musicRef.current = m; } })
+      .catch(() => {});
+    return () => { cancelled = true; m?.stop(); musicRef.current = null; };
+  }, [!!data, sound, music, bgm, vol]);
   // Teams-style sounds: the #1-song slide rings like an incoming call, every other slide gets a chat "ping".
   const cur = data?.slides[i];
   useEffect(() => {
     if (!cur || !sound) return;
     const files = data?.sounds;
     if (cur.template === "song") {
+      musicRef.current?.duck(true);
+      const un = setTimeout(() => musicRef.current?.duck(false), 7500);
       const t = setTimeout(() => { stop = playFile(files?.ring ?? DEFAULT_SOUND_FILES.ring, false, () => ring(3)); }, 500);
       let stop = () => {};
-      return () => { clearTimeout(t); stop(); };
+      return () => { clearTimeout(t); clearTimeout(un); musicRef.current?.duck(false); stop(); };
     }
     if (cur.template === "chat") return; // the chat bubbles make their own sounds
     const t = setTimeout(() => { playFile(files?.ping ?? DEFAULT_SOUND_FILES.ping, false, ping); }, 250);
@@ -132,7 +159,8 @@ export default function Wrapped() {
         <span>{i + 1} / {n}</span>
         <button type="button" onClick={() => go(1)} disabled={i === n - 1} aria-label="ถัดไป">→</button>
         <button type="button" className={auto ? "is-on" : ""} onClick={() => setAuto(a => !a)} title="เล่นอัตโนมัติ (P)">{auto ? "❚❚" : "▶"} อัตโนมัติ</button>
-        <button type="button" className={sound ? "is-on" : ""} onClick={() => setSound(v => !v)} title="เปิด/ปิดเสียง (M)">{sound ? "เสียง: เปิด" : "เสียง: ปิด"}</button>
+        <button type="button" className={sound ? "is-on" : ""} onClick={() => setSound(v => !v)} title="เปิด/ปิดเสียงทั้งหมด (M)">{sound ? "เสียง: เปิด" : "เสียง: ปิด"}</button>
+        <button type="button" className={music && sound ? "is-on" : ""} disabled={!sound} onClick={() => setMusic(v => !v)} title="เปิด/ปิดเพลงประกอบ (B)">{music ? "♫ เพลง: เปิด" : "♫ เพลง: ปิด"}</button>
         <button type="button" onClick={toggleFull} title="เต็มจอ (F)">เต็มจอ</button>
         {data.admin ? <a href="/admin">Admin</a> : null}
       </nav>

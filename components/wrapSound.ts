@@ -19,6 +19,9 @@ function ac(): AudioContext | null {
   return ctx;
 }
 
+// Browsers keep audio locked until the first click or key press; call this from one.
+export function unlock() { ac(); }
+
 // A mallet-like note: a sine with a quiet octave partial and a quick decay.
 function note(c: AudioContext, freq: number, at: number, len = 0.45, vol = 0.22, out: AudioNode = c.destination) {
   const g = c.createGain();
@@ -80,4 +83,34 @@ export function playFile(url: string, loop = false, fallback?: () => (() => void
   let stopped = false;
   void a.play().catch(e => { if (!stopped && fallback && (e as DOMException)?.name !== "NotAllowedError") stopFb = fallback(); });
   return () => { stopped = true; a.pause(); a.src = ""; stopFb?.(); };
+}
+
+// Background music for the whole show, looped through Web Audio so the loop has no gap.
+// `loopSec` is the exact loop length of the site's own track; the MP3 encoder adds a little silence at the
+// start, which is skipped. Uploaded files loop as a whole.
+export type Music = { stop: () => void; duck: (on: boolean) => void; volume: (v: number) => void };
+export async function startMusic(url: string, vol: number, loopSec?: number): Promise<Music | null> {
+  const c = ac(); if (!c) return null;
+  const buf = await fetch(url).then(r => { if (!r.ok) throw new Error("music " + r.status); return r.arrayBuffer(); }).then(b => c.decodeAudioData(b));
+  const src = c.createBufferSource();
+  src.buffer = buf; src.loop = true;
+  if (loopSec && loopSec < buf.duration) {
+    const ch = buf.getChannelData(0);
+    let i = 0; while (i < ch.length && Math.abs(ch[i]) < 1e-4) i++;
+    const start = i / buf.sampleRate;
+    if (start + loopSec <= buf.duration) { src.loopStart = start; src.loopEnd = start + loopSec; }
+  }
+  const g = c.createGain();
+  let level = vol / 100, ducked = false;
+  const target = () => (ducked ? level * 0.2 : level);
+  g.gain.setValueAtTime(0.0001, c.currentTime);
+  g.gain.linearRampToValueAtTime(target(), c.currentTime + 1.5);
+  src.connect(g).connect(c.destination);
+  src.start(0, src.loopStart || 0);
+  const ramp = (to: number, s = 0.4) => { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(to, t + s); };
+  return {
+    stop: () => { ramp(0, 0.6); setTimeout(() => { try { src.stop(); } catch {} src.disconnect(); g.disconnect(); }, 700); },
+    duck: on => { ducked = on; ramp(target()); },
+    volume: v => { level = v / 100; ramp(target(), 0.15); },
+  };
 }

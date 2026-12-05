@@ -234,5 +234,5 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.ok(!seen.data.slides.some(s => s.hidden));
   assert.equal((await admin("/api/admin/wrapped", { method: "PUT", json: { slides: Array(61).fill(slides[0]), open: false } })).status, 400);
   const snd = await admin("/api/admin/wrapped", { method: "PUT", json: { slides, open: true, sounds: { ring: "https://evil.example/a.mp3", ping: null, on: false } } });
-  assert.deepEqual(snd.data.sounds, { ring: null, ping: null, on: false }, "outside sound files are dropped");
+  assert.deepEqual(snd.data.sounds, { ring: null, ping: null, bgm: null, on: false, music: true, vol: 35 }, "outside sound files are dropped");
 });

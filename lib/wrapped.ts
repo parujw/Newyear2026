@@ -49,17 +49,21 @@ export type Slide = {
   items: ListItem[];
 };
 // Sounds for the show. null = the sound files that ship with the site (public/sounds).
-export type Sounds = { ring: string | null; ping: string | null; on: boolean };
-export const NO_SOUNDS: Sounds = { ring: null, ping: null, on: true };
+// bgm = background music for the whole show; music = it starts on its own; vol = music volume 0–100.
+export type Sounds = { ring: string | null; ping: string | null; bgm: string | null; on: boolean; music: boolean; vol: number };
+export const NO_SOUNDS: Sounds = { ring: null, ping: null, bgm: null, on: true, music: true, vol: 35 };
 // Original sounds made for this site (not Microsoft's or LINE's audio).
-export const DEFAULT_SOUND_FILES = { ring: "/sounds/ring-call.mp3", ping: "/sounds/ping-chat.mp3", pop: "/sounds/ping-pop.mp3" } as const;
+export const DEFAULT_SOUND_FILES = { ring: "/sounds/ring-call.mp3", ping: "/sounds/ping-chat.mp3", pop: "/sounds/ping-pop.mp3", bgm: "/sounds/bgm-party.mp3" } as const;
+// The site's own party loop is exactly 16 bars at 124 BPM, so it can loop without a gap.
+export const DEFAULT_BGM_LOOP_SEC = (60 / 124) * 4 * 16;
 export const maxItems = (t: Template) => (t === "chat" ? 8 : 5);
 export type Wrapped = { slides: Slide[]; open: boolean; sounds: Sounds };
 const AUDIO = /^\/api\/assets\/[0-9a-f-]{36}$/;
 export function cleanSounds(v: unknown): Sounds {
   const o = (v ?? {}) as Record<string, unknown>;
   const a = (x: unknown) => (typeof x === "string" && AUDIO.test(x) ? x : null);
-  return { ring: a(o.ring), ping: a(o.ping), on: o.on !== false };
+  const vol = Number(o.vol);
+  return { ring: a(o.ring), ping: a(o.ping), bgm: a(o.bgm), on: o.on !== false, music: o.music !== false, vol: Number.isFinite(vol) && o.vol !== null && o.vol !== "" ? Math.round(Math.min(100, Math.max(0, vol))) : NO_SOUNDS.vol };
 }
 
 export const MAX_SLIDES = 60;
