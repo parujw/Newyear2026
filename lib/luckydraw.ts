@@ -6,7 +6,10 @@
 export type PrizeStatus = "ready" | "drawn" | "claimed";
 export type Prize = { id: string; name: string; amount: number | null; note: string; winner: string | null; status: PrizeStatus; at: string | null };
 export type Forfeit = { memberId: string; prizeId: string; prizeName: string; at: string };
-export type Lucky = { prizes: Prize[]; excluded: string[]; forfeits: Forfeit[] };
+// hide: what the big screen keeps secret until the winner is shown (the summary is shown at the end).
+export type Hide = "none" | "amount" | "all";
+export type Lucky = { prizes: Prize[]; excluded: string[]; forfeits: Forfeit[]; hide: Hide };
+const isHide = (v: unknown): v is Hide => v === "none" || v === "amount" || v === "all";
 
 export const MAX_PRIZES = 60;
 export const DEFAULT_PRIZES = 18;
@@ -18,12 +21,24 @@ export class LuckyError extends Error {
 
 const newId = (k: number) => "p" + Date.now().toString(36) + k.toString(36) + Math.random().toString(36).slice(2, 6);
 
+// Budget 20,000 บาท, 18 prizes, drawn from the last prize up to the first:
+//   รางวัลที่ 5: 425 × 4 · รางวัลที่ 4: 550 × 6 · รางวัลที่ 3: 1,200 × 5 · รางวัลที่ 2: 2,500 × 2 · รางวัลที่ 1: 4,000 × 1
+export const DEFAULT_TIERS: [name: string, amount: number, count: number][] = [
+  ["รางวัลที่ 5", 425, 4], ["รางวัลที่ 4", 550, 6], ["รางวัลที่ 3", 1200, 5], ["รางวัลที่ 2", 2500, 2], ["รางวัลที่ 1", 4000, 1],
+];
 export function defaultLucky(): Lucky {
-  return {
-    prizes: Array.from({ length: DEFAULT_PRIZES }, (_, k) => ({ id: "p" + String(k + 1).padStart(2, "0"), name: `รางวัลที่ ${k + 1}`, amount: null, note: "", winner: null, status: "ready" as const, at: null })),
-    excluded: [],
-    forfeits: [],
-  };
+  const prizes: Prize[] = [];
+  for (const [name, amount, count] of DEFAULT_TIERS) {
+    for (let i = 0; i < count; i++) prizes.push({ id: "p" + String(prizes.length + 1).padStart(2, "0"), name, amount, note: "", winner: null, status: "ready", at: null });
+  }
+  return { prizes, excluded: [], forfeits: [], hide: "amount" };
+}
+
+// The first version started with 18 plain "รางวัลที่ N" prizes and no amounts. If nobody has changed
+// them or drawn yet, they can be swapped for the budget tiers above.
+export function isOldUntouchedDefault(l: Lucky): boolean {
+  return l.prizes.length === DEFAULT_PRIZES && !l.forfeits.length
+    && l.prizes.every((p, k) => p.name === `รางวัลที่ ${k + 1}` && p.amount === null && !p.note && !p.winner);
 }
 
 // Reads whatever is stored, dropping anything malformed.
@@ -42,7 +57,7 @@ export function readLucky(raw: unknown): Lucky {
     const f = (x ?? {}) as Record<string, unknown>;
     return typeof f.memberId === "string" ? [{ memberId: f.memberId, prizeId: String(f.prizeId ?? ""), prizeName: String(f.prizeName ?? ""), at: String(f.at ?? "") }] : [];
   });
-  return { prizes, excluded, forfeits };
+  return { prizes, excluded, forfeits, hide: isHide(r.hide) ? r.hide : "amount" };
 }
 
 // Who can still be drawn: in the member list, not left out, not a winner already, not someone who gave a prize up.
@@ -115,7 +130,7 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 
 // The admin's edit of the prize list and who is left out. Results already drawn stay attached to their
 // prize (matched by id); a prize that has a winner cannot be removed until its result is undone.
-export function editLucky(l: Lucky, input: { prizes?: unknown; excluded?: unknown }, memberIds: string[]): Lucky {
+export function editLucky(l: Lucky, input: { prizes?: unknown; excluded?: unknown; hide?: unknown }, memberIds: string[]): Lucky {
   if (!Array.isArray(input.prizes)) throw new LuckyError(400, "รูปแบบรายการรางวัลไม่ถูกต้อง");
   if (input.prizes.length > MAX_PRIZES) throw new LuckyError(400, `ใส่ได้ไม่เกิน ${MAX_PRIZES} รางวัล`);
   const old = new Map(l.prizes.map(p => [p.id, p]));
@@ -136,5 +151,5 @@ export function editLucky(l: Lucky, input: { prizes?: unknown; excluded?: unknow
   if (lost) throw new LuckyError(409, `“${lost.name}” มีผู้ได้รางวัลแล้ว ยกเลิกผลก่อนจึงจะลบได้`);
   const ids = new Set(memberIds);
   const excluded = [...new Set((Array.isArray(input.excluded) ? input.excluded : []).filter((x): x is string => typeof x === "string" && ids.has(x)))];
-  return { ...l, prizes, excluded };
+  return { ...l, prizes, excluded, hide: isHide(input.hide) ? input.hide : l.hide };
 }

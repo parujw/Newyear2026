@@ -1,6 +1,6 @@
 // บขย. Wrapped from the team's LINE group "SM & PMO Department" (5 Jun – 4 Dec 2026, 1,829 messages).
-// Only counts and nicknames are kept here, no message text (the repo is public). Slide ids start with "ln".
-// Sample messages for the LINE-style "chat" slides are imported privately in Admin (JSON import).
+// Counts and nicknames, plus a few short sample messages for the LINE-style chat slides (ln17–ln20).
+// The organizers approved keeping these messages in this public repo. Slide ids start with "ln".
 import { blankSlide, type ListItem, type Slide, type Template } from "./wrapped";
 
 type Extra = Partial<Slide> & { people?: string[] };
@@ -27,10 +27,20 @@ export function linePack(idOf: (nickname: string) => string | undefined): Slide[
     s(13, "sentence", 4, { kicker: "@All ถูกเรียกไป", stat: "49", statLabel: "ครั้ง", caption: "คนที่กด @ บ่อยที่สุด: เติ้ล 40 ครั้ง" }),
     s(14, "award", 1, { kicker: "นักเขียนนิยายประจำกรุ๊ป", stat: "1,400", statLabel: "ตัวอักษรในข้อความเดียว", caption: "ยาวกว่าอีเมลประจำปี", people: ["พัตเตอร์"] }),
     s(15, "phrases", 7, { kicker: "ข้อความสั้นที่ส่งซ้ำมากที่สุดในกรุ๊ป", title: "Top 5 คำตอบยอดฮิต", items: [it("ขอบคุณครับ", "9 ครั้ง"), it("5555", "ขำแบบมาตรฐาน"), it("ขอบคุณค่า", "4 ครั้ง"), it("Done ka · Done kub", "งานเสร็จ ไม่ต้องพูดเยอะ"), it("เรียบร้อยครับ", "3 ครั้ง")] }),
+    s(17, "chat", 2, { kicker: "ฉากเด็ดจากกรุ๊ป", title: "ทริปเชียงใหม่ ✈️", caption: "24 ก.ย. · วันที่แชทเดือดที่สุดของปี", people: ["พัตเตอร์"], items: [
+      it("เจอกันบริเวณทางออก 3 ที่เชียงใหม่นะครับ", "พัตเตอร์ · 07:57"), it("แอร์เอเชียเพิ่งแลนด์คับ", "พัตเตอร์ · 09:10"), it("ผมยืนรอนะครับตรงขาเข้า", "อลัน · 09:21"), it("อิจเบาๆ", "เก๋ · 09:37"), it("พี่เก๋มีหลายธุรกิจ ที่เชียงใหม่ เลยนะครับ", "ทวน · 10:22"), it("ดีครับ เดินคนเดียวจะเขิน ๆ หน่อย", "พฤกษ์ · 17:18"), it("ไปร้านไหนกันครับ", "ไต้ฝุ่น · 23:53"), it("ตามนี้ครับพี่เก๋", "อลัน · 00:02")] }),
+    s(18, "chat", 7, { kicker: "ฉากเด็ดจากกรุ๊ป", title: "ฤดูฝนของ บขย. 🌧️", caption: "ปลายเดือน ก.ย. · กรุงเทพกลายเป็นเวนิส", people: ["เติ้ล"], items: [
+      it("กรุงเทพฝนยังตกอยู่เลยครับ น้ำเริ่มรอระบายแล้วครับ", "เก๋ · 07:34"), it("แถวบ้านเป็นคลองล่ะครับ คล้าย Venice", "เก๋ · 08:58"), it("ต้นหยีน้ำจะรอดไหมครับ", "พฤกษ์ · 15:08"), it("เรียกแกรบ ขึ้นโทลเวย์ ลงห้าแยกลาดพร้าว น้ำแห้งหมดละ", "เติ้ล · 16:45"), it("ตรง Yakult นี่หนักเลยนะครับ", "ฟิว · 17:02"), it("ขอสั่งซื้อเรือก่อนครับ", "ไต้ฝุ่น · 16:17")] }),
+    s(19, "chat", 3, { kicker: "ฉากเด็ดจากกรุ๊ป", title: "เรื่องกินมาก่อนเสมอ 🍽️", caption: "ทุเรียน หมูยอ ชาตุรกี · กรุ๊ปนี้ไม่เคยหิว", people: ["ไต้ฝุ่น"], items: [
+      it("มีทุเรียนนะครับวันนี้", "เก๋ · 12:40"), it("บูธตุรกี ชา+ขนม อร่อยมาก", "เติ้ล · 14:33"), it("สั่งเลย อร่อยทุกอย่าง", "แตง · 15:09"), it("ยังขาดร้านญี่ปุ่นนะครับ", "พฤกษ์ · 17:28"), it("วันนี้ใครซื้อคาเฟ่อเมซอน ขอ Tag หลอดหน่อยน้า", "เติ้ล · 07:33"), it("มีหมูยออุบลมาฝากนะคับ", "ไต้ฝุ่น · 07:51")] }),
+    s(20, "chat", 6, { kicker: "ฉากเด็ดจากกรุ๊ป", title: "IT Support (ไม่เป็นทางการ) 💻", caption: "ปัญหาไม่เคยหาย แต่กรุ๊ปช่วยกันเสมอ", people: ["ไต้ฝุ่น"], items: [
+      it("CrowdStrike ขึ้นไม่หยุด", "ไต้ฝุ่น · 14:46"), it("Shared drive, outlook และ copilot เอ๋อๆครับ", "ไต้ฝุ่น · 14:58"), it("ผมเปิดจากเครื่องไม่ได้เหมือนกัน", "เติ้ล · 07:55"), it("เปิดผ่าน GG Chrome สิ", "เติ้ล · 15:22"), it("ได้ครับพี่เติ้ล รับดำเนินการให้ครับ", "อลัน · 15:25"), it("ยากอ่ะ ปลดล็อกไม่ได้", "เติ้ล · 16:51")] }),
     s(16, "awards", 3, { kicker: "รางวัลจากกรุ๊ป SM & PMO", title: "LINE Awards", items: [it("สายแชร์ลิงก์", "เติ้ล · 30 ลิงก์"), it("สายแชทวันหยุด", "เติ้ล · 71 ข้อความเสาร์-อาทิตย์"), it("สายขอบคุณ", "พี่เก๋ · 19 ครั้ง"), it("สายคุยเรื่องกิน", "เติ้ล · 10 ข้อความ"), it("สาย 555", "อลัน · 13 ครั้ง")] }),
   ];
 }
 
+
+export const LINE_CHAT_IDS = new Set(["ln17", "ln18", "ln19", "ln20"]);
 
 // Add the LINE slides that are missing (optionally only some ids): after the last LINE slide already
 // in the deck, else just before the closing slide (or at the end).

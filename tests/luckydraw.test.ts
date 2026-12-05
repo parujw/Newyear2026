@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { apply, current, defaultLucky, editLucky, pool, readLucky, type Lucky } from "../lib/luckydraw.ts";
+import { apply, current, defaultLucky, editLucky, isOldUntouchedDefault, pool, readLucky, type Lucky } from "../lib/luckydraw.ts";
 
 const ids = Array.from({ length: 18 }, (_, i) => "m" + i);
 const rnd = (n: number) => Math.floor(Math.random() * n);
@@ -74,4 +74,21 @@ test("editing keeps drawn results, adds/removes prizes, and checks amounts", () 
   assert.throws(() => editLucky(l, { prizes: input.slice(1) }, ids), /ยกเลิกผลก่อน/);
   assert.throws(() => editLucky(l, { prizes: [{ name: "x", amount: "-5" }] }, ids), /จำนวนเงิน/);
   assert.deepEqual(readLucky(JSON.parse(JSON.stringify(e))), e);
+});
+
+test("default prizes: 18 prizes, 20,000 บาท, drawn from the last prize to the first", () => {
+  const l = defaultLucky();
+  assert.equal(l.prizes.length, 18);
+  assert.equal(l.prizes.reduce((s, p) => s + (p.amount ?? 0), 0), 20000);
+  assert.equal(l.prizes[0].name, "รางวัลที่ 5");
+  assert.equal(l.prizes[17].name, "รางวัลที่ 1");
+  assert.equal(l.prizes[17].amount, 4000);
+  assert.equal(l.prizes.filter(p => p.name === "รางวัลที่ 5" && p.amount === 425).length, 4);
+  assert.equal(l.hide, "amount");
+  assert.ok(!isOldUntouchedDefault(l));
+  const old: Lucky = { ...l, prizes: l.prizes.map((p, k) => ({ ...p, name: `รางวัลที่ ${k + 1}`, amount: null })) };
+  assert.ok(isOldUntouchedDefault(old));
+  assert.ok(!isOldUntouchedDefault({ ...old, prizes: old.prizes.map((p, k) => (k ? p : { ...p, amount: 100 })) }));
+  assert.equal(editLucky(l, { prizes: l.prizes, hide: "all" }, ids).hide, "all");
+  assert.equal(editLucky(l, { prizes: l.prizes, hide: "bogus" }, ids).hide, "amount");
 });

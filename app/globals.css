@@ -969,6 +969,8 @@ body:has(.sp) { background: #ece6f5; }
   display: grid; grid-template-columns: 1fr clamp(220px, 22vw, 340px); grid-template-rows: auto auto 1fr;
   column-gap: 2vw; padding: 2.2vh 2vw 2vh;
 }
+.ld:not(:has(.ld__list)) { grid-template-columns: 1fr; }
+.ld:not(:has(.ld__list)) .ld__top { grid-column: 1; }
 .ld--msg { display: grid; place-items: center; text-align: center; grid-template-columns: 1fr; }
 .ld--msg b { font-size: 28px; } .ld--msg p { color: #d9c8ff; } .ld--msg a { color: var(--gold); }
 .ld__bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
@@ -989,6 +991,11 @@ body:has(.sp) { background: #ece6f5; }
   background: linear-gradient(180deg, #fff6c9, var(--gold) 45%, var(--gold2)); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 4px 18px rgba(255, 207, 63, .35));
 }
+.ld__amount--secret { letter-spacing: .08em; animation: ldSecret 1.4s ease-in-out infinite; }
+@keyframes ldSecret { 50% { opacity: .55; transform: scale(.97); } }
+.ld__wprize { margin: 2vh auto 0; display: inline-flex; flex-direction: column; align-items: center; padding: .5em 1.6em; border-radius: 22px; background: rgba(0,0,0,.35); box-shadow: inset 0 0 0 2px rgba(255, 207, 63, .5); transform-style: preserve-3d; }
+.ld__wprize span { font-size: clamp(16px, 2vw, 28px); font-weight: 700; }
+.ld__wprize b { font-size: clamp(36px, min(6vw, 9vh), 96px); line-height: 1.05; font-weight: 900; background: linear-gradient(180deg, #fff6c9, var(--gold) 45%, var(--gold2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ld__note { margin: .15em 0 0; font-family: var(--body); font-size: clamp(13px, min(1.6vw, 2.6vh), 22px); opacity: .85; }
 
 /* the machine */
@@ -1057,16 +1064,16 @@ body:has(.sp) { background: #ece6f5; }
 .ld__li.is-done .ld__lino { background: #2ea86a; }
 
 /* winner */
-.ld__win { position: absolute !important; inset: 0; z-index: 20 !important; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, rgba(124, 58, 237, .55), rgba(10, 2, 24, .88) 70%); }
+.ld__win { position: absolute !important; inset: 0; z-index: 20 !important; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, rgba(84, 30, 170, .9), rgba(10, 2, 24, .96) 70%); }
 .ld__card { text-align: center; padding: 3vh 4vw; max-width: min(92vw, 900px); }
 .ld__wk { margin: 0; display: inline-block; padding: .35em 1.1em; border-radius: 999px; background: rgba(255, 207, 63, .16); color: var(--gold); font-weight: 700; font-size: clamp(16px, 2vw, 28px); }
-.ld__wface { display: block; margin: 2.4vh auto 1.4vh; width: clamp(140px, 30vh, 320px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: #3b1d75;
+.ld__wface { display: block; margin: 2vh auto 1.2vh; width: clamp(110px, 24vh, 300px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: #3b1d75;
   box-shadow: 0 0 0 8px var(--gold), 0 0 0 14px rgba(255, 207, 63, .25), 0 0 80px rgba(255, 207, 63, .6); animation: ldGlow 1.8s ease-in-out infinite; }
 .ld__wface img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
 @keyframes ldGlow { 50% { box-shadow: 0 0 0 8px var(--gold), 0 0 0 22px rgba(255, 207, 63, .12), 0 0 120px rgba(255, 207, 63, .8); } }
-.ld__card h2 { font-size: clamp(48px, 9vw, 150px); font-weight: 900; line-height: 1; color: #fff; text-shadow: 0 6px 40px rgba(255, 61, 139, .6); }
+.ld__card h2 { font-size: clamp(44px, min(8vw, 12vh), 140px); font-weight: 900; line-height: 1; color: #fff; text-shadow: 0 6px 40px rgba(255, 61, 139, .6); }
 .ld__wchar { margin: .4em 0 0; font-size: clamp(14px, 1.8vw, 24px); opacity: .8; font-family: var(--body); }
-.ld__btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 3.2vh; }
+.ld__btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 2.4vh; }
 .ld__btn { border: 0; border-radius: 999px; padding: .6em 1.5em; font: inherit; font-weight: 800; font-size: clamp(16px, 2vw, 28px); cursor: pointer; color: #fff; background: rgba(255,255,255,.16); }
 .ld__btn small { font-size: .6em; font-weight: 600; opacity: .8; }
 .ld__btn--yes { color: #08311b; background: linear-gradient(180deg, #8dffc0, #22c875); box-shadow: 0 5px 0 #138a4e; }

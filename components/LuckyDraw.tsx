@@ -1,7 +1,7 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Forfeit, Prize } from "@/lib/luckydraw";
+import type { Forfeit, Hide, Prize } from "@/lib/luckydraw";
 import { DEFAULT_BGM_LOOP_SEC, DEFAULT_SOUND_FILES } from "@/lib/wrapped";
 import { api, type PublicMember } from "./api";
 import { Confetti, type ConfettiHandle } from "./Confetti";
@@ -9,7 +9,7 @@ import { setSound as setSfx, sfx } from "./sound";
 import { setSoundEnabled, startMusic, unlock, type Music } from "./wrapSound";
 
 type Member = PublicMember & { rsvp: "yes" | "no" | null };
-type View = { prizes: Prize[]; excluded: string[]; forfeits: Forfeit[]; pool: string[]; current: string | null; members: Member[]; winner?: string | null };
+type View = { prizes: Prize[]; excluded: string[]; forfeits: Forfeit[]; hide: Hide; pool: string[]; current: string | null; members: Member[]; winner?: string | null };
 type Phase = "idle" | "spinning" | "reveal" | "confirm";
 
 const SPIN_MIN_MS = 2300;   // spin at full speed at least this long
@@ -39,6 +39,7 @@ export default function LuckyDraw() {
   const [pos, setPos] = useState(0);
   const [sound, setSound] = useState(true);
   const [music, setMusic] = useState(true);
+  const [showList, setShowList] = useState(false); // the prize summary is for the end; L shows it any time
   const busy = useRef(false);
   const conf = useRef<ConfettiHandle>(null);
   const musicRef = useRef<Music | null>(null);
@@ -186,6 +187,7 @@ export default function LuckyDraw() {
       } else if (k.toLowerCase() === "f") toggleFull();
       else if (k.toLowerCase() === "m") setSound(v => !v);
       else if (k.toLowerCase() === "b") setMusic(v => !v);
+      else if (k.toLowerCase() === "l") setShowList(v => !v);
       else if (k === "Escape" && phase === "confirm") setPhase("reveal");
     };
     window.addEventListener("keydown", onKey);
@@ -196,6 +198,8 @@ export default function LuckyDraw() {
   if (!data) return <div className="ld ld--msg"><span className="spinner" aria-hidden /></div>;
 
   const claimed = data.prizes.filter(p => p.status === "claimed").length;
+  const hideAmt = data.hide !== "none";
+  const hideName = data.hide === "all";
   const w = winner ? byId.get(winner) : undefined;
   const redraw = prize ? data.forfeits.filter(f => f.prizeId === prize.id).length : 0;
   const base = Math.floor(pos);
@@ -216,9 +220,10 @@ export default function LuckyDraw() {
           <AnimatePresence mode="wait">
             <motion.div key={prize.id + redraw} className="ld__prize" initial={{ opacity: 0, y: -30, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20 }} transition={{ type: "spring", stiffness: 200, damping: 18 }}>
               <span className="ld__no">รางวัลลำดับที่ {prizeNo} จาก {data.prizes.length}{redraw ? ` · สุ่มใหม่ครั้งที่ ${redraw}` : ""}</span>
-              <h1>{prize.name}</h1>
-              {prize.amount !== null ? <p className="ld__amount">{baht(prize.amount)}</p> : null}
-              {prize.note ? <p className="ld__note">{prize.note}</p> : null}
+              <h1>{hideName ? "รางวัลปริศนา" : prize.name + setOf(data.prizes, prize)}</h1>
+              {hideAmt ? <p className="ld__amount ld__amount--secret" aria-label="เงินรางวัล เปิดเผยหลังได้ผู้โชคดี">฿ ? , ? ? ?</p>
+                : prize.amount !== null ? <p className="ld__amount">{baht(prize.amount)}</p> : null}
+              {prize.note && !hideAmt ? <p className="ld__note">{prize.note}</p> : null}
             </motion.div>
           </AnimatePresence>
 
@@ -251,27 +256,33 @@ export default function LuckyDraw() {
         <Finale data={data} byId={byId} />
       )}
 
-      <aside className="ld__list" aria-label="รายการรางวัล">
+      {showList ? <aside className="ld__list" aria-label="รายการรางวัล">
         {data.prizes.map((p, k) => {
           const m = p.winner ? byId.get(p.winner) : undefined;
+          const open = p.status === "claimed";
           return (
             <div key={p.id} className={"ld__li" + (p.id === data.current ? " is-cur" : "") + (p.status === "claimed" ? " is-done" : "")}>
               <span className="ld__lino">{k + 1}</span>
-              <span className="ld__liname">{p.name}{p.amount !== null ? <small>{baht(p.amount)}</small> : null}</span>
+              <span className="ld__liname">{hideName && !open ? "รางวัลปริศนา" : p.name}{p.amount !== null && (open || !hideAmt) ? <small>{baht(p.amount)}</small> : null}</span>
               <span className="ld__liwho">{p.status === "claimed" && m ? m.nickname : p.id === data.current ? "กำลังสุ่ม" : ""}</span>
             </div>
           );
         })}
-      </aside>
+      </aside> : null}
 
       <AnimatePresence>
         {(phase === "reveal" || phase === "confirm") && w && prize ? (
           <motion.div className="ld__win" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }}>
             <motion.div className="ld__card" initial={{ scale: 0.4, rotate: -6 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 220, damping: 14 }}>
-              <p className="ld__wk">ผู้โชคดี · {prize.name}{prize.amount !== null ? " · " + baht(prize.amount) : ""}</p>
+              <p className="ld__wk">ผู้โชคดี</p>
               <span className="ld__wface">{face(w) ? <img src={face(w)!} alt="" /> : null}</span>
               <h2>{w.nickname}</h2>
               {w.character ? <p className="ld__wchar">{w.character}</p> : null}
+              <motion.div className="ld__wprize" initial={{ opacity: 0, rotateX: 90, scale: 0.6 }} animate={{ opacity: 1, rotateX: 0, scale: 1 }}
+                transition={{ delay: hideAmt ? 1.1 : 0.3, type: "spring", stiffness: 180, damping: 12 }}>
+                <span>ได้รับ {prize.name}</span>
+                {prize.amount !== null ? <b>{baht(prize.amount)}</b> : null}
+              </motion.div>
               {phase === "reveal" ? (
                 <div className="ld__btns">
                   <button type="button" className="ld__btn ld__btn--no" onClick={() => setPhase("confirm")}>✕ สละสิทธิ์ <small>(←)</small></button>
@@ -294,6 +305,7 @@ export default function LuckyDraw() {
       <nav className="ld__ctl" aria-label="ควบคุม">
         <button type="button" className={sound ? "is-on" : ""} onClick={() => setSound(v => !v)} title="เสียงทั้งหมด (M)">{sound ? "เสียง: เปิด" : "เสียง: ปิด"}</button>
         <button type="button" className={music && sound ? "is-on" : ""} disabled={!sound} onClick={() => setMusic(v => !v)} title="เพลง (B)">{music ? "♫ เพลง: เปิด" : "♫ เพลง: ปิด"}</button>
+        <button type="button" className={showList ? "is-on" : ""} onClick={() => setShowList(v => !v)} title="รายการรางวัล (L)">รายการ</button>
         <button type="button" onClick={toggleFull} title="เต็มจอ (F)">เต็มจอ</button>
         <a href="/admin">Admin</a>
       </nav>
@@ -307,6 +319,7 @@ function Finale({ data, byId }: { data: View; byId: Map<string, Member> }) {
   return (
     <motion.div className="ld__finale" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}>
       <h1>ผู้โชคดีทั้งหมด</h1>
+      {(() => { const t = data.prizes.reduce((s, p) => s + (p.status === "claimed" && p.amount ? p.amount : 0), 0); return t ? <p className="ld__note">เงินรางวัลรวม {baht(t)} · {data.prizes.filter(p => p.status === "claimed").length} รางวัล</p> : null; })()}
       <div className="ld__grid">
         {data.prizes.map((p, k) => {
           const m = p.winner ? byId.get(p.winner) : undefined;
@@ -321,6 +334,12 @@ function Finale({ data, byId }: { data: View; byId: Map<string, Member> }) {
       </div>
     </motion.div>
   );
+}
+
+// "(2/4)" when several prizes share a name, e.g. four of รางวัลที่ 5.
+function setOf(all: Prize[], p: Prize): string {
+  const same = all.filter(x => x.name === p.name);
+  return same.length > 1 ? ` (${same.indexOf(p) + 1}/${same.length})` : "";
 }
 
 function toggleFull() {

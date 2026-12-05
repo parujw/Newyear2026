@@ -241,6 +241,8 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal((await people[1].c("/api/admin/luckydraw", { json: { action: "spin", prizeId: "p01" } })).status, 401);
   let ld = (await admin("/api/admin/luckydraw")).data;
   assert.equal(ld.prizes.length, 18);
+  assert.equal(ld.prizes.reduce((s, p) => s + p.amount, 0), 20000, "budget tiers");
+  assert.equal(ld.hide, "amount");
   assert.equal(ld.pool.length, 18);
   assert.ok(ld.members.every(m => !("pin" in m) && !("token" in m)));
   const edited = await admin("/api/admin/luckydraw", { method: "PUT", json: { prizes: [...ld.prizes.slice(0, 3).map((p, k) => ({ ...p, amount: String((k + 1) * 1000) })), { name: "รางวัลใหญ่", amount: "10,000" }], excluded: [st.members[0].id] } });

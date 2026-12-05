@@ -2,7 +2,8 @@ import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
 import { FieldValue, getFirestore, Timestamp, type DocumentData, type Firestore, type Transaction } from "firebase-admin/firestore";
 import { DEFAULT_EVENT, SEED_BUDGET, SEED_MEMBERS, type EventSettings } from "./seed";
 import { MAX_SLIDES, type Slide } from "./wrapped";
-import { withLinePack } from "./wrappedLine";
+import { LINE_CHAT_IDS, withLinePack } from "./wrappedLine";
+import { defaultLucky, isOldUntouchedDefault, readLucky } from "./luckydraw";
 
 // Firestore layout
 //   members/{m01..}        one member (PIN, token, answers)
@@ -240,6 +241,34 @@ const lineWrapped: Migration = {
     logSystem(fs, tx, "wrapped_save", { migration: "2026-12-05-line-wrapped", added: next.length - slides.length });
   },
 };
+const lineChat: Migration = {
+  id: "2026-12-05-line-chat",
+  run: async (fs, tx) => {
+    const ref = fs.doc("meta/wrapped");
+    const d = (await tx.get(ref)).data();
+    const all = await listMembers(fs, tx);
+    if (!d) return;
+    const slides = (d.slides ?? []) as Slide[];
+    if (slides.some(x => x.template === "chat")) return; // chat slides were already imported by hand
+    const next = withLinePack(slides, n => all.find(m => m.nickname === n)?.id, id => LINE_CHAT_IDS.has(id));
+    if (next.length === slides.length) return;
+    tx.set(ref, { slides: next.slice(0, MAX_SLIDES), updated_at: FieldValue.serverTimestamp() }, { merge: true });
+    logSystem(fs, tx, "wrapped_save", { migration: "2026-12-05-line-chat", added: next.length - slides.length });
+  },
+};
+
+// Lucky draw: replace the first plain 18-prize list with the budget tiers, if it was never touched.
+const luckyTiers: Migration = {
+  id: "2026-12-05-lucky-tiers",
+  run: async (fs, tx) => {
+    const ref = fs.doc("meta/luckydraw");
+    const d = (await tx.get(ref)).data();
+    if (!d || !isOldUntouchedDefault(readLucky(d))) return;
+    const l = readLucky(d);
+    tx.set(ref, { ...defaultLucky(), excluded: l.excluded, updated_at: FieldValue.serverTimestamp() });
+    logSystem(fs, tx, "lucky_edit", { migration: "2026-12-05-lucky-tiers" });
+  },
+};
 
 const MIGRATIONS: Migration[] = [
   addMember("2026-12-03-add-fiw-v2", "ฟิว"),
@@ -252,6 +281,8 @@ const MIGRATIONS: Migration[] = [
   missions,
   setCast("2026-12-04-guanyin", ["อุ่น"]),
   lineWrapped,
+  lineChat,
+  luckyTiers,
 ];
 
 async function migrate(fs: Firestore) {

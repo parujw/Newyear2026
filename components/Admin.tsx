@@ -11,7 +11,7 @@ import { blankSlide, corporatePack, DEFAULT_BGM_LOOP_SEC, DEFAULT_SOUND_FILES, i
 import { ping as testPing, playFile, ring as testRing, startMusic } from "./wrapSound";
 import { COPILOT_PROMPTS } from "@/lib/copilot";
 import { withLinePack } from "@/lib/wrappedLine";
-import type { Forfeit, Prize as LuckyPrize } from "@/lib/luckydraw";
+import type { Forfeit, Hide, Prize as LuckyPrize } from "@/lib/luckydraw";
 
 type AMember = {
   id: string; nickname: string; character: string; costume: string; photo: string | null; art: string | null;
@@ -903,7 +903,7 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
 }
 
 // ───────── Lucky Draw (prizes for /luckydraw) ─────────
-type LuckyView = { prizes: LuckyPrize[]; excluded: string[]; forfeits: Forfeit[]; pool: string[]; current: string | null };
+type LuckyView = { prizes: LuckyPrize[]; excluded: string[]; forfeits: Forfeit[]; hide: Hide; pool: string[]; current: string | null };
 type Draft = { id: string; name: string; amount: string; note: string };
 const toDraft = (p: LuckyPrize): Draft => ({ id: p.id, name: p.name, amount: p.amount === null ? "" : String(p.amount), note: p.note });
 
@@ -911,6 +911,7 @@ function LuckyEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =
   const [v, setV] = useState<LuckyView | null>(null);
   const [rows, setRows] = useState<Draft[]>([]);
   const [excluded, setExcluded] = useState<string[]>([]);
+  const [hide, setHide] = useState<Hide>("amount");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmText, setConfirmText] = useState("");
@@ -919,7 +920,7 @@ function LuckyEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =
 
   const take = (d: LuckyView, keepEdits = false) => {
     setV(d);
-    if (!keepEdits) { setRows(d.prizes.map(toDraft)); setExcluded(d.excluded); setDirty(false); }
+    if (!keepEdits) { setRows(d.prizes.map(toDraft)); setExcluded(d.excluded); setHide(d.hide); setDirty(false); }
   };
   const load = useCallback(async () => {
     try { take(await api<LuckyView>("/api/admin/luckydraw")); } catch (e) { say(e instanceof Error ? e.message : "โหลดไม่สำเร็จ", true); }
@@ -940,7 +941,7 @@ function LuckyEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =
   const save = async () => {
     setBusy(true);
     try {
-      const d = await api<LuckyView>("/api/admin/luckydraw", { method: "PUT", json: { prizes: rows.map(r => ({ id: r.id || undefined, name: r.name, amount: r.amount.trim() === "" ? null : r.amount, note: r.note })), excluded } });
+      const d = await api<LuckyView>("/api/admin/luckydraw", { method: "PUT", json: { prizes: rows.map(r => ({ id: r.id || undefined, name: r.name, amount: r.amount.trim() === "" ? null : r.amount, note: r.note })), excluded, hide } });
       take(d); say("บันทึกรางวัลแล้ว");
     } catch (e) { say(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ", true); }
     finally { setBusy(false); }
@@ -969,6 +970,13 @@ function LuckyEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =
           <div className="tile"><b>{v.pool.length}</b><span>รายชื่อเหลือในโถ</span></div>
           <div className="tile"><b>{total ? total.toLocaleString("th-TH") : "—"}</b><span>เงินรางวัลรวม (บาท)</span></div>
         </div>
+        <label className="afield" style={{ maxWidth: 520 }}><span>บนจอ ปิดไว้ให้ลุ้น (เปิดเผยตอนได้ผู้โชคดี · รายการสรุปโชว์ตอนจบ หรือกด L)</span>
+          <select value={hide} onChange={e => { setHide(e.target.value as Hide); setDirty(true); }}>
+            <option value="amount">ปิดจำนวนเงิน (แสดงชื่อรางวัล)</option>
+            <option value="all">ปิดทั้งชื่อรางวัลและจำนวนเงิน</option>
+            <option value="none">แสดงทั้งหมด</option>
+          </select>
+        </label>
         <div className="arow">
           <button type="button" className="abtn" disabled={busy || !dirty} onClick={() => void save()}>{busy ? "กำลังบันทึก…" : dirty ? "บันทึกรางวัล" : "บันทึกแล้ว"}</button>
           <a className="abtn abtn--pink" href="/luckydraw" target="_blank" rel="noreferrer" onClick={e => { if (dirty && !confirm("ยังไม่ได้บันทึก เปิดหน้าสุ่มด้วยข้อมูลล่าสุดที่บันทึกไว้ไหม?")) e.preventDefault(); }}>เปิดหน้าสุ่มรางวัล ↗</a>
