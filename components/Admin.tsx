@@ -11,6 +11,7 @@ import { blankSlide, corporatePack, DEFAULT_BGM_LOOP_SEC, DEFAULT_SOUND_FILES, i
 import { ping as testPing, playFile, ring as testRing, startMusic } from "./wrapSound";
 import { COPILOT_PROMPTS } from "@/lib/copilot";
 import { withLinePack } from "@/lib/wrappedLine";
+import type { Forfeit, Prize as LuckyPrize } from "@/lib/luckydraw";
 
 type AMember = {
   id: string; nickname: string; character: string; costume: string; photo: string | null; art: string | null;
@@ -28,7 +29,7 @@ type State = {
   event: EventSettings; library: LibraryItem[]; uploads: { url: string; type: string; at: string }[];
   audit: AuditRow[]; budget: BudgetRow[];
 };
-type Tab = "overview" | "members" | "teams" | "event" | "draw" | "wrapped" | "budget" | "log";
+type Tab = "overview" | "members" | "teams" | "event" | "draw" | "lucky" | "wrapped" | "budget" | "log";
 
 const PHASE_TH: Record<Phase, string> = {
   open: "เปิดให้จับอยู่", closed: "พักการจับฉลาก", matched: "พักการจับฉลาก", revealing: "พักการจับฉลาก", ended: "พักการจับฉลาก",
@@ -77,7 +78,7 @@ export default function Admin() {
   if (authed === false) return <Login onIn={() => void load()} />;
   if (!st) return <div className="adm adm--boot">กำลังโหลด…</div>;
 
-  const tabs: [Tab, string][] = [["overview", "ภาพรวม"], ["members", "สมาชิก"], ["teams", "ทีมแพะ"], ["event", "ข้อมูลงาน"], ["draw", "จับฉลาก"], ["wrapped", "Wrapped 2026"], ["budget", "งบประมาณ"], ["log", "Audit Log"]];
+  const tabs: [Tab, string][] = [["overview", "ภาพรวม"], ["members", "สมาชิก"], ["teams", "ทีมแพะ"], ["event", "ข้อมูลงาน"], ["draw", "จับฉลาก"], ["lucky", "Lucky Draw"], ["wrapped", "Wrapped 2026"], ["budget", "งบประมาณ"], ["log", "Audit Log"]];
   return (
     <div className="adm">
       <header className="adm__bar">
@@ -93,6 +94,7 @@ export default function Admin() {
           tab === "teams" ? <Teams st={st} run={run} /> :
           tab === "event" ? <EventEditor st={st} run={run} say={say} /> :
           tab === "draw" ? <Draw st={st} run={run} /> :
+          tab === "lucky" ? <LuckyEditor st={st} say={say} /> :
           tab === "wrapped" ? <WrappedEditor st={st} say={say} /> :
           tab === "budget" ? <Budget st={st} run={run} /> :
           <Log rows={st.audit} />}
@@ -895,6 +897,161 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
             }}>คัดลอก Prompt</button>
           </details>
         ))}
+      </section>
+    </>
+  );
+}
+
+// ───────── Lucky Draw (prizes for /luckydraw) ─────────
+type LuckyView = { prizes: LuckyPrize[]; excluded: string[]; forfeits: Forfeit[]; pool: string[]; current: string | null };
+type Draft = { id: string; name: string; amount: string; note: string };
+const toDraft = (p: LuckyPrize): Draft => ({ id: p.id, name: p.name, amount: p.amount === null ? "" : String(p.amount), note: p.note });
+
+function LuckyEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) => void }) {
+  const [v, setV] = useState<LuckyView | null>(null);
+  const [rows, setRows] = useState<Draft[]>([]);
+  const [excluded, setExcluded] = useState<string[]>([]);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [reason, setReason] = useState("");
+  const nick = (id: string | null) => st.members.find(m => m.id === id)?.nickname ?? "—";
+
+  const take = (d: LuckyView, keepEdits = false) => {
+    setV(d);
+    if (!keepEdits) { setRows(d.prizes.map(toDraft)); setExcluded(d.excluded); setDirty(false); }
+  };
+  const load = useCallback(async () => {
+    try { take(await api<LuckyView>("/api/admin/luckydraw")); } catch (e) { say(e instanceof Error ? e.message : "โหลดไม่สำเร็จ", true); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [say]);
+  useEffect(() => { void load(); }, [load]);
+  // results change on the big screen: refresh them while nothing is being edited here
+  useEffect(() => {
+    if (dirty) return;
+    const t = setInterval(() => { api<LuckyView>("/api/admin/luckydraw").then(d => take(d)).catch(() => {}); }, 6000);
+    return () => clearInterval(t);
+  }, [dirty]);
+
+  if (!v) return <section className="acard"><p>กำลังโหลด…</p></section>;
+  const byId = new Map(v.prizes.map(p => [p.id, p]));
+  const edit = (k: number, p: Partial<Draft>) => { setRows(r => r.map((x, j) => (j === k ? { ...x, ...p } : x))); setDirty(true); };
+  const move = (k: number, d: number) => { setRows(r => { const a = [...r]; const [x] = a.splice(k, 1); a.splice(k + d, 0, x); return a; }); setDirty(true); };
+  const save = async () => {
+    setBusy(true);
+    try {
+      const d = await api<LuckyView>("/api/admin/luckydraw", { method: "PUT", json: { prizes: rows.map(r => ({ id: r.id || undefined, name: r.name, amount: r.amount.trim() === "" ? null : r.amount, note: r.note })), excluded } });
+      take(d); say("บันทึกรางวัลแล้ว");
+    } catch (e) { say(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ", true); }
+    finally { setBusy(false); }
+  };
+  const act = async (json: Record<string, unknown>, ok: string) => {
+    setBusy(true);
+    try { take(await api<LuckyView>("/api/admin/luckydraw", { json }), dirty); say(ok); return true; }
+    catch (e) { say(e instanceof Error ? e.message : "ไม่สำเร็จ", true); return false; }
+    finally { setBusy(false); }
+  };
+  const claimed = v.prizes.filter(p => p.status === "claimed").length;
+  const total = rows.reduce((s, r) => s + (Number(r.amount.replace(/[,\s]/g, "")) || 0), 0);
+  const won = new Set(v.prizes.flatMap(p => (p.winner ? [p.winner] : [])));
+  const gaveUp = new Set(v.forfeits.map(f => f.memberId));
+
+  return (
+    <>
+      <section className="acard">
+        <h2>Lucky Draw · สุ่มรางวัล</h2>
+        <p className="muted">เปิด <b>/luckydraw</b> บนเครื่องที่ต่อจอ (เครื่องนี้ต้องเข้าระบบทีมจัดงานอยู่) แล้วให้หัวหน้ากดคลิกเกอร์:
+          <b> → </b>เริ่มหมุน · หลังได้ผู้โชคดี <b>→</b> รับรางวัล / <b>←</b> สละสิทธิ์ (กด ← อีกครั้งเพื่อยืนยัน แล้วสุ่มรางวัลเดิมใหม่) · F เต็มจอ · M เสียง · B เพลง
+          · หนึ่งคนได้รางวัลเดียว คนที่สละสิทธิ์จะไม่ถูกสุ่มอีก (คืนสิทธิ์ได้ด้านล่าง)</p>
+        <div className="tiles">
+          <div className="tile"><b>{v.prizes.length}</b><span>รางวัล</span></div>
+          <div className="tile"><b>{claimed}</b><span>แจกแล้ว</span></div>
+          <div className="tile"><b>{v.pool.length}</b><span>รายชื่อเหลือในโถ</span></div>
+          <div className="tile"><b>{total ? total.toLocaleString("th-TH") : "—"}</b><span>เงินรางวัลรวม (บาท)</span></div>
+        </div>
+        <div className="arow">
+          <button type="button" className="abtn" disabled={busy || !dirty} onClick={() => void save()}>{busy ? "กำลังบันทึก…" : dirty ? "บันทึกรางวัล" : "บันทึกแล้ว"}</button>
+          <a className="abtn abtn--pink" href="/luckydraw" target="_blank" rel="noreferrer" onClick={e => { if (dirty && !confirm("ยังไม่ได้บันทึก เปิดหน้าสุ่มด้วยข้อมูลล่าสุดที่บันทึกไว้ไหม?")) e.preventDefault(); }}>เปิดหน้าสุ่มรางวัล ↗</a>
+          {dirty ? <button type="button" className="abtn abtn--ghost" onClick={() => take(v)}>ยกเลิกการแก้ไข</button> : null}
+        </div>
+      </section>
+
+      <section className="acard">
+        <h3>รางวัล (เรียงตามลำดับที่จะสุ่ม)</h3>
+        <p className="muted">ใส่จำนวนเงินทีหลังได้ ช่องเงินว่างไว้ = บนจอจะไม่แสดงจำนวนเงิน · รางวัลที่มีผู้ได้แล้วลบไม่ได้ ต้องยกเลิกผลก่อน</p>
+        <div className="lprizes">
+          {rows.map((r, k) => {
+            const p = byId.get(r.id);
+            return (
+              <div key={r.id || "new" + k} className={"lprize" + (p?.id === v.current ? " is-cur" : "")}>
+                <b className="lprize__no">{k + 1}</b>
+                <input aria-label="ชื่อรางวัล" placeholder="ชื่อรางวัล" value={r.name} maxLength={80} onChange={e => edit(k, { name: e.target.value })} />
+                <input aria-label="จำนวนเงิน (บาท)" placeholder="เงิน (ใส่ทีหลังได้)" inputMode="decimal" value={r.amount} onChange={e => edit(k, { amount: e.target.value })} />
+                <input aria-label="หมายเหตุ" placeholder="หมายเหตุ (ไม่ใส่ก็ได้)" value={r.note} maxLength={120} onChange={e => edit(k, { note: e.target.value })} />
+                <span className="lprize__who">
+                  {p?.status === "claimed" ? <>✓ {nick(p.winner)}</> : p?.status === "drawn" ? <>รอตัดสิน: {nick(p.winner)}</> : p?.id === v.current ? "ถัดไป" : p ? "รอสุ่ม" : "ใหม่ (ยังไม่บันทึก)"}
+                </span>
+                <span className="lprize__act">
+                  <button type="button" className="abtn abtn--ghost abtn--sm" disabled={k === 0} onClick={() => move(k, -1)} aria-label="เลื่อนขึ้น">↑</button>
+                  <button type="button" className="abtn abtn--ghost abtn--sm" disabled={k === rows.length - 1} onClick={() => move(k, 1)} aria-label="เลื่อนลง">↓</button>
+                  {p?.winner ? (
+                    <button type="button" className="abtn abtn--ghost abtn--sm" disabled={busy || dirty} title={dirty ? "บันทึกการแก้ไขก่อน" : undefined} onClick={() => {
+                      const why = prompt(`ยกเลิกผล “${p.name}” (${nick(p.winner)})? รางวัลจะกลับไปรอสุ่ม และ ${nick(p.winner)} กลับเข้าโถ\nใส่เหตุผล (บันทึกลง Audit Log):`);
+                      if (why && why.trim()) void act({ action: "undo", prizeId: p.id, reason: why.trim() }, "ยกเลิกผลแล้ว");
+                    }}>ยกเลิกผล</button>
+                  ) : (
+                    <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => { setRows(x => x.filter((_, j) => j !== k)); setDirty(true); }}>ลบ</button>
+                  )}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <div className="arow">
+          <button type="button" className="abtn abtn--ghost" disabled={rows.length >= 60} onClick={() => { setRows(x => [...x, { id: "", name: `รางวัลที่ ${x.length + 1}`, amount: "", note: "" }]); setDirty(true); }}>+ เพิ่มรางวัล</button>
+        </div>
+      </section>
+
+      <section className="acard">
+        <h3>รายชื่อในโถ</h3>
+        <p className="muted">กดที่ชื่อเพื่อเอาออก/ใส่กลับ (เช่น คนที่ไม่ได้มางาน) แล้วกดบันทึก · ✓ = ได้รางวัลแล้ว · ✕ = สละสิทธิ์</p>
+        <div className="wchips">
+          {st.members.map(m => {
+            const out = excluded.includes(m.id);
+            const tag = won.has(m.id) ? " ✓" : gaveUp.has(m.id) ? " ✕" : "";
+            return (
+              <button key={m.id} type="button" className={"wchip" + (out ? "" : " is-on")} aria-pressed={!out} title={m.rsvp === "no" ? "ตอบว่าไม่ไปงาน" : undefined}
+                onClick={() => { setExcluded(x => (out ? x.filter(i => i !== m.id) : [...x, m.id])); setDirty(true); }}>
+                {m.nickname}{tag}{m.rsvp === "no" ? " (ไม่ไป)" : ""}
+              </button>
+            );
+          })}
+        </div>
+        {v.forfeits.length ? (
+          <>
+            <h3>สละสิทธิ์</h3>
+            <ul className="lforfeits">
+              {v.forfeits.map((f, k) => (
+                <li key={k}><b>{nick(f.memberId)}</b> สละ “{f.prizeName}” · {when(f.at)}
+                  {!won.has(f.memberId) && v.forfeits.findIndex(x => x.memberId === f.memberId) === k
+                    ? <button type="button" className="abtn abtn--ghost abtn--sm" disabled={busy} onClick={() => confirm(`คืนสิทธิ์ให้ ${nick(f.memberId)} กลับเข้าโถ?`) && void act({ action: "restore", memberId: f.memberId }, "คืนสิทธิ์แล้ว")}>คืนสิทธิ์</button>
+                    : null}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+      </section>
+
+      <section className="acard danger">
+        <h3>เริ่มสุ่มใหม่ทั้งหมด</h3>
+        <p className="muted">ล้างผู้ได้รางวัลและรายการสละสิทธิ์ทั้งหมด (รายชื่อรางวัลและจำนวนเงินยังอยู่) บันทึกลง Audit Log</p>
+        <div className="arow">
+          <label className="afield"><span>เหตุผล</span><input value={reason} onChange={e => setReason(e.target.value)} /></label>
+          <label className="afield"><span>พิมพ์ RESET เพื่อยืนยัน</span><input value={confirmText} onChange={e => setConfirmText(e.target.value)} /></label>
+          <button type="button" className="abtn abtn--danger" disabled={busy || confirmText !== "RESET" || !reason.trim()}
+            onClick={async () => { if (await act({ action: "reset", confirm: confirmText, reason }, "ล้างผลการสุ่มแล้ว")) { setConfirmText(""); setReason(""); } }}>ล้างผลทั้งหมด</button>
+        </div>
       </section>
     </>
   );

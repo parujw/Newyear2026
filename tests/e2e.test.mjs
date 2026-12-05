@@ -235,4 +235,36 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal((await admin("/api/admin/wrapped", { method: "PUT", json: { slides: Array(61).fill(slides[0]), open: false } })).status, 400);
   const snd = await admin("/api/admin/wrapped", { method: "PUT", json: { slides, open: true, sounds: { ring: "https://evil.example/a.mp3", ping: null, on: false } } });
   assert.deepEqual(snd.data.sounds, { ring: null, ping: null, bgm: null, on: false, music: true, vol: 35 }, "outside sound files are dropped");
+
+  // lucky draw: organizers only; 18 prizes to start; nobody wins twice; give-ups are redrawn
+  assert.equal((await people[1].c("/api/admin/luckydraw")).status, 401);
+  assert.equal((await people[1].c("/api/admin/luckydraw", { json: { action: "spin", prizeId: "p01" } })).status, 401);
+  let ld = (await admin("/api/admin/luckydraw")).data;
+  assert.equal(ld.prizes.length, 18);
+  assert.equal(ld.pool.length, 18);
+  assert.ok(ld.members.every(m => !("pin" in m) && !("token" in m)));
+  const edited = await admin("/api/admin/luckydraw", { method: "PUT", json: { prizes: [...ld.prizes.slice(0, 3).map((p, k) => ({ ...p, amount: String((k + 1) * 1000) })), { name: "รางวัลใหญ่", amount: "10,000" }], excluded: [st.members[0].id] } });
+  assert.equal(edited.status, 200);
+  ld = edited.data;
+  assert.deepEqual(ld.prizes.map(p => p.amount), [1000, 2000, 3000, 10000]);
+  assert.equal(ld.pool.length, 17);
+  const s1 = await admin("/api/admin/luckydraw", { json: { action: "spin", prizeId: ld.prizes[0].id } });
+  assert.equal(s1.status, 200);
+  assert.notEqual(s1.data.winner, st.members[0].id, "people left out are never drawn");
+  assert.equal((await admin("/api/admin/luckydraw", { json: { action: "spin", prizeId: ld.prizes[0].id } })).data.winner, s1.data.winner, "a double press keeps the same winner");
+  assert.equal((await admin("/api/admin/luckydraw", { json: { action: "claim", prizeId: ld.prizes[0].id } })).status, 200);
+  const s2 = await admin("/api/admin/luckydraw", { json: { action: "spin", prizeId: ld.prizes[1].id } });
+  const gaveUp = s2.data.winner;
+  const f = await admin("/api/admin/luckydraw", { json: { action: "forfeit", prizeId: ld.prizes[1].id } });
+  assert.equal(f.data.current, ld.prizes[1].id, "the same prize is drawn again");
+  assert.ok(!f.data.pool.includes(gaveUp) && !f.data.pool.includes(s1.data.winner));
+  const s3 = await admin("/api/admin/luckydraw", { json: { action: "spin", prizeId: ld.prizes[1].id } });
+  assert.ok(![gaveUp, s1.data.winner, st.members[0].id].includes(s3.data.winner));
+  assert.equal((await admin("/api/admin/luckydraw", { method: "PUT", json: { prizes: ld.prizes.slice(1), excluded: [] } })).status, 409, "a prize with a winner cannot be removed");
+  assert.equal((await admin("/api/admin/luckydraw", { json: { action: "undo", prizeId: ld.prizes[0].id } })).status, 400, "undo needs a reason");
+  assert.equal((await admin("/api/admin/luckydraw", { json: { action: "reset", confirm: "RESET" } })).status, 400, "reset needs a reason");
+  const rs = await admin("/api/admin/luckydraw", { json: { action: "reset", confirm: "RESET", reason: "ทดสอบ" } });
+  assert.ok(rs.data.prizes.every(p => p.status === "ready") && rs.data.forfeits.length === 0);
+  const log = (await admin("/api/admin/state")).data.audit.map(a => a.action);
+  for (const a of ["lucky_edit", "lucky_spin", "lucky_claim", "lucky_forfeit", "lucky_reset"]) assert.ok(log.includes(a), "audit " + a);
 });

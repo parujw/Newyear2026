@@ -1,0 +1,77 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { apply, current, defaultLucky, editLucky, pool, readLucky, type Lucky } from "../lib/luckydraw.ts";
+
+const ids = Array.from({ length: 18 }, (_, i) => "m" + i);
+const rnd = (n: number) => Math.floor(Math.random() * n);
+const T = "2026-12-31T20:00:00.000Z";
+
+test("a full show: every prize goes to a different person, forfeits are redrawn and never come back", () => {
+  for (let run = 0; run < 400; run++) {
+    let l: Lucky = editLucky(defaultLucky(), { prizes: defaultLucky().prizes.slice(0, 12), excluded: ["m17"] }, ids);
+    const gaveUp = new Set<string>();
+    while (current(l) && pool(l, ids).length) {
+      const p = current(l)!;
+      const s = apply(l, { action: "spin", prizeId: p.id }, ids, rnd, T);
+      assert.ok(s.winner && !gaveUp.has(s.winner) && s.winner !== "m17");
+      // a second press of the clicker returns the same winner instead of drawing again
+      assert.equal(apply(s.next, { action: "spin", prizeId: p.id }, ids, rnd, T).winner, s.winner);
+      l = s.next;
+      if (Math.random() < 0.25) {
+        const f = apply(l, { action: "forfeit", prizeId: p.id }, ids, rnd, T);
+        gaveUp.add(f.winner!);
+        l = f.next;
+        assert.equal(current(l)!.id, p.id, "the same prize is drawn again");
+      } else {
+        l = apply(l, { action: "claim", prizeId: p.id }, ids, rnd, T).next;
+      }
+    }
+    const winners = l.prizes.flatMap(p => (p.winner ? [p.winner] : []));
+    assert.equal(new Set(winners).size, winners.length, "nobody wins twice");
+    for (const w of winners) assert.ok(!gaveUp.has(w) && w !== "m17");
+  }
+});
+
+test("prizes are drawn in order, and an empty pool is refused", () => {
+  let l = defaultLucky();
+  assert.throws(() => apply(l, { action: "spin", prizeId: l.prizes[1].id }, ids, rnd, T), /ต้องสุ่ม/);
+  assert.throws(() => apply(l, { action: "claim", prizeId: l.prizes[0].id }, ids, rnd, T), /ยังไม่ได้สุ่ม/);
+  l = apply(l, { action: "spin", prizeId: l.prizes[0].id }, ["a"], rnd, T).next;
+  l = apply(l, { action: "claim", prizeId: l.prizes[0].id }, ["a"], rnd, T).next;
+  assert.throws(() => apply(l, { action: "spin", prizeId: l.prizes[1].id }, ["a"], rnd, T), /ไม่มีรายชื่อ/);
+  assert.throws(() => apply(l, { action: "forfeit", prizeId: l.prizes[0].id }, ["a"], rnd, T), /รับรางวัลไปแล้ว/);
+});
+
+test("undo, restore and reset put people back in the pool", () => {
+  let l = defaultLucky();
+  const p = l.prizes[0].id;
+  const s = apply(l, { action: "spin", prizeId: p }, ids, rnd, T);
+  l = apply(s.next, { action: "forfeit", prizeId: p }, ids, rnd, T).next;
+  assert.ok(!pool(l, ids).includes(s.winner!));
+  l = apply(l, { action: "restore", memberId: s.winner! }, ids, rnd, T).next;
+  assert.ok(pool(l, ids).includes(s.winner!));
+  const s2 = apply(l, { action: "spin", prizeId: p }, ids, rnd, T);
+  l = apply(s2.next, { action: "claim", prizeId: p }, ids, rnd, T).next;
+  l = apply(l, { action: "undo", prizeId: p }, ids, rnd, T).next;
+  assert.equal(l.prizes[0].status, "ready");
+  assert.equal(pool(l, ids).length, 18);
+  l = apply(apply(l, { action: "spin", prizeId: p }, ids, rnd, T).next, { action: "reset" }, ids, rnd, T).next;
+  assert.ok(l.prizes.every(x => x.status === "ready" && !x.winner) && !l.forfeits.length);
+});
+
+test("editing keeps drawn results, adds/removes prizes, and checks amounts", () => {
+  let l = defaultLucky();
+  l = apply(l, { action: "spin", prizeId: l.prizes[0].id }, ids, rnd, T).next;
+  const w = l.prizes[0].winner;
+  const input = l.prizes.map(p => ({ id: p.id, name: p.name + "!", amount: "1,500", note: "" }));
+  const e = editLucky(l, { prizes: [...input.slice(0, 5), { name: "รางวัลพิเศษ", amount: null }], excluded: ["m3", "nobody"] }, ids);
+  assert.equal(e.prizes.length, 6);
+  assert.equal(e.prizes[0].winner, w);
+  assert.equal(e.prizes[0].amount, 1500);
+  assert.equal(e.prizes[5].amount, null);
+  assert.ok(e.prizes[5].id && e.prizes[5].status === "ready");
+  assert.deepEqual(e.excluded, ["m3"]);
+  assert.throws(() => editLucky(l, { prizes: input.slice(1) }, ids), /ยกเลิกผลก่อน/);
+  assert.throws(() => editLucky(l, { prizes: [{ name: "x", amount: "-5" }] }, ids), /จำนวนเงิน/);
+  assert.deepEqual(readLucky(JSON.parse(JSON.stringify(e))), e);
+});

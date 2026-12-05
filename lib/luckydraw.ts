@@ -1,0 +1,140 @@
+// Lucky draw (/luckydraw): prizes drawn one at a time on the big screen, slot-machine style.
+// A person can win at most once. The winner either takes the prize or gives it up; giving it up puts the
+// prize back for a redraw and keeps that person out of later rounds (organizers can put them back).
+// Stored in one Firestore doc, meta/luckydraw. Pure logic here so it can be unit-tested.
+
+export type PrizeStatus = "ready" | "drawn" | "claimed";
+export type Prize = { id: string; name: string; amount: number | null; note: string; winner: string | null; status: PrizeStatus; at: string | null };
+export type Forfeit = { memberId: string; prizeId: string; prizeName: string; at: string };
+export type Lucky = { prizes: Prize[]; excluded: string[]; forfeits: Forfeit[] };
+
+export const MAX_PRIZES = 60;
+export const DEFAULT_PRIZES = 18;
+
+export class LuckyError extends Error {
+  status: number;
+  constructor(status: number, message: string) { super(message); this.status = status; }
+}
+
+const newId = (k: number) => "p" + Date.now().toString(36) + k.toString(36) + Math.random().toString(36).slice(2, 6);
+
+export function defaultLucky(): Lucky {
+  return {
+    prizes: Array.from({ length: DEFAULT_PRIZES }, (_, k) => ({ id: "p" + String(k + 1).padStart(2, "0"), name: `รางวัลที่ ${k + 1}`, amount: null, note: "", winner: null, status: "ready" as const, at: null })),
+    excluded: [],
+    forfeits: [],
+  };
+}
+
+// Reads whatever is stored, dropping anything malformed.
+export function readLucky(raw: unknown): Lucky {
+  if (!raw || typeof raw !== "object") return defaultLucky();
+  const r = raw as Record<string, unknown>;
+  const prizes = (Array.isArray(r.prizes) ? r.prizes : []).flatMap((x): Prize[] => {
+    const p = (x ?? {}) as Record<string, unknown>;
+    if (typeof p.id !== "string") return [];
+    const status: PrizeStatus = p.status === "drawn" || p.status === "claimed" ? p.status : "ready";
+    const winner = typeof p.winner === "string" && status !== "ready" ? p.winner : null;
+    return [{ id: p.id, name: typeof p.name === "string" ? p.name : "", amount: typeof p.amount === "number" ? p.amount : null, note: typeof p.note === "string" ? p.note : "", winner, status: winner ? status : "ready", at: typeof p.at === "string" ? p.at : null }];
+  });
+  const excluded = (Array.isArray(r.excluded) ? r.excluded : []).filter((x): x is string => typeof x === "string");
+  const forfeits = (Array.isArray(r.forfeits) ? r.forfeits : []).flatMap((x): Forfeit[] => {
+    const f = (x ?? {}) as Record<string, unknown>;
+    return typeof f.memberId === "string" ? [{ memberId: f.memberId, prizeId: String(f.prizeId ?? ""), prizeName: String(f.prizeName ?? ""), at: String(f.at ?? "") }] : [];
+  });
+  return { prizes, excluded, forfeits };
+}
+
+// Who can still be drawn: in the member list, not left out, not a winner already, not someone who gave a prize up.
+export function pool(l: Lucky, memberIds: string[]): string[] {
+  const out = new Set([...l.excluded, ...l.forfeits.map(f => f.memberId), ...l.prizes.flatMap(p => (p.winner ? [p.winner] : []))]);
+  return memberIds.filter(id => !out.has(id));
+}
+
+// The prize on stage: the first one not yet handed out.
+export const current = (l: Lucky) => l.prizes.find(p => p.status !== "claimed") ?? null;
+
+const findPrize = (l: Lucky, id: unknown) => {
+  const p = l.prizes.find(x => x.id === id);
+  if (!p) throw new LuckyError(404, "ไม่พบรางวัลนี้");
+  return p;
+};
+const withPrize = (l: Lucky, id: string, patch: Partial<Prize>): Lucky => ({ ...l, prizes: l.prizes.map(p => (p.id === id ? { ...p, ...patch } : p)) });
+
+export type Act =
+  | { action: "spin"; prizeId: string }
+  | { action: "claim"; prizeId: string }
+  | { action: "forfeit"; prizeId: string }
+  | { action: "undo"; prizeId: string }
+  | { action: "restore"; memberId: string }
+  | { action: "reset" };
+
+// Applies one action. `rand(n)` returns a whole number 0..n-1. Repeating a spin or a decision
+// (a double press on the clicker) gives the same answer instead of drawing again.
+export function apply(l: Lucky, act: Act, memberIds: string[], rand: (n: number) => number, nowIso: string): { next: Lucky; winner?: string; changed: boolean } {
+  switch (act.action) {
+    case "spin": {
+      const p = findPrize(l, act.prizeId);
+      if (p.status === "drawn") return { next: l, winner: p.winner!, changed: false };
+      if (p.status === "claimed") throw new LuckyError(409, "รางวัลนี้มีผู้รับไปแล้ว");
+      const c = current(l);
+      if (c && c.id !== p.id) throw new LuckyError(409, `ต้องสุ่ม “${c.name}” ก่อน`);
+      const left = pool(l, memberIds);
+      if (!left.length) throw new LuckyError(409, "ไม่มีรายชื่อเหลือให้สุ่มแล้ว");
+      const w = left[rand(left.length)];
+      return { next: withPrize(l, p.id, { winner: w, status: "drawn", at: nowIso }), winner: w, changed: true };
+    }
+    case "claim": {
+      const p = findPrize(l, act.prizeId);
+      if (p.status === "claimed") return { next: l, winner: p.winner!, changed: false };
+      if (p.status !== "drawn") throw new LuckyError(409, "ยังไม่ได้สุ่มรางวัลนี้");
+      return { next: withPrize(l, p.id, { status: "claimed", at: nowIso }), winner: p.winner!, changed: true };
+    }
+    case "forfeit": {
+      const p = findPrize(l, act.prizeId);
+      if (p.status === "ready") return { next: l, changed: false };
+      if (p.status !== "drawn") throw new LuckyError(409, "รับรางวัลไปแล้ว ถ้าจะเปลี่ยนให้ยกเลิกผลในหน้า Admin");
+      const f: Forfeit = { memberId: p.winner!, prizeId: p.id, prizeName: p.name, at: nowIso };
+      return { next: { ...withPrize(l, p.id, { winner: null, status: "ready", at: null }), forfeits: [...l.forfeits, f] }, winner: p.winner!, changed: true };
+    }
+    case "undo": {
+      const p = findPrize(l, act.prizeId);
+      if (p.status === "ready") return { next: l, changed: false };
+      return { next: withPrize(l, p.id, { winner: null, status: "ready", at: null }), winner: p.winner!, changed: true };
+    }
+    case "restore": {
+      if (!l.forfeits.some(f => f.memberId === act.memberId)) return { next: l, changed: false };
+      return { next: { ...l, forfeits: l.forfeits.filter(f => f.memberId !== act.memberId) }, changed: true };
+    }
+    case "reset":
+      return { next: { ...l, prizes: l.prizes.map(p => ({ ...p, winner: null, status: "ready" as const, at: null })), forfeits: [] }, changed: true };
+  }
+}
+
+const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+// The admin's edit of the prize list and who is left out. Results already drawn stay attached to their
+// prize (matched by id); a prize that has a winner cannot be removed until its result is undone.
+export function editLucky(l: Lucky, input: { prizes?: unknown; excluded?: unknown }, memberIds: string[]): Lucky {
+  if (!Array.isArray(input.prizes)) throw new LuckyError(400, "รูปแบบรายการรางวัลไม่ถูกต้อง");
+  if (input.prizes.length > MAX_PRIZES) throw new LuckyError(400, `ใส่ได้ไม่เกิน ${MAX_PRIZES} รางวัล`);
+  const old = new Map(l.prizes.map(p => [p.id, p]));
+  const seen = new Set<string>();
+  const prizes = input.prizes.map((raw, k): Prize => {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    let id = typeof r.id === "string" && /^[a-z0-9]{1,40}$/i.test(r.id) ? r.id : "";
+    if (!id || seen.has(id)) id = newId(k);
+    seen.add(id);
+    const name = text(r.name, 80) || `รางวัลที่ ${k + 1}`;
+    const n = typeof r.amount === "number" ? r.amount : typeof r.amount === "string" && r.amount.trim() ? Number(r.amount.replace(/[,\s]/g, "")) : null;
+    if (n !== null && (!Number.isFinite(n) || n < 0 || n > 10_000_000)) throw new LuckyError(400, `จำนวนเงินของ “${name}” ไม่ถูกต้อง`);
+    const was = old.get(id);
+    return { id, name, amount: n === null ? null : Math.round(n * 100) / 100, note: text(r.note, 120), winner: was?.winner ?? null, status: was?.status ?? "ready", at: was?.at ?? null };
+  });
+  const kept = new Set(prizes.map(p => p.id));
+  const lost = l.prizes.find(p => p.winner && !kept.has(p.id));
+  if (lost) throw new LuckyError(409, `“${lost.name}” มีผู้ได้รางวัลแล้ว ยกเลิกผลก่อนจึงจะลบได้`);
+  const ids = new Set(memberIds);
+  const excluded = [...new Set((Array.isArray(input.excluded) ? input.excluded : []).filter((x): x is string => typeof x === "string" && ids.has(x)))];
+  return { ...l, prizes, excluded };
+}
