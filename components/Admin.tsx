@@ -10,6 +10,7 @@ import { Goat } from "./Goat";
 import { blankSlide, corporatePack, isTemplate, MAX_SLIDES, NO_SOUNDS, TEMPLATES, THEMES, type Slide, type Sounds, type Template } from "@/lib/wrapped";
 import { ping as testPing, playFile, ring as testRing } from "./wrapSound";
 import { COPILOT_PROMPTS } from "@/lib/copilot";
+import { withLinePack } from "@/lib/wrappedLine";
 
 type AMember = {
   id: string; nickname: string; character: string; costume: string; photo: string | null; art: string | null;
@@ -854,6 +855,9 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
             onClick={() => change([...slides, blankSlide(add, "s" + Date.now().toString(36), slides.length % THEMES.length)])}>+ เพิ่มสไลด์</button>
           <button type="button" className="abtn abtn--ghost" disabled={slides.length + corporatePack().length > MAX_SLIDES}
             onClick={() => change([...slides, ...corporatePack("p" + Date.now().toString(36))])}>+ เพิ่มชุด Corporate Wrapped ภาษาไทย (13 สไลด์)</button>
+          <button type="button" className="abtn abtn--ghost" disabled={slides.some(x => x.id.startsWith("ln"))}
+            title={slides.some(x => x.id.startsWith("ln")) ? "มีสไลด์จาก LINE อยู่แล้ว" : undefined}
+            onClick={() => change(withLinePack(slides, n => st.members.find(m => m.nickname === n)?.id))}>+ เพิ่มชุดจากแชท LINE (16 สไลด์)</button>
           <button type="button" className="abtn" disabled={busy || !dirty} onClick={() => void save()}>{busy ? "กำลังบันทึก…" : "บันทึกสไลด์"}</button>
         </div>
       </section>

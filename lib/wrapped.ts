@@ -58,7 +58,7 @@ export function cleanSounds(v: unknown): Sounds {
   return { ring: a(o.ring), ping: a(o.ping), on: o.on !== false };
 }
 
-export const MAX_SLIDES = 40;
+export const MAX_SLIDES = 60;
 
 export function blankSlide(template: Template, id: string, theme = 0): Slide {
   return { id, template, theme, hidden: false, kicker: "", title: "", stat: "", statLabel: "", caption: "", image: null, memberIds: [], items: [] };

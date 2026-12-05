@@ -220,6 +220,8 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal((await people[1].c("/api/admin/wrapped", { method: "PUT", json: { slides: [], open: true } })).status, 401);
   const w0 = (await admin("/api/wrapped")).data;
   assert.ok(w0.admin && w0.slides.length >= 8 && w0.members.length === 18);
+  const tle = w0.members.find(m => m.nickname === "เติ้ล");
+  assert.ok(w0.slides.some(s => s.id.startsWith("ln") && s.memberIds.includes(tle.id)), "starter deck includes the LINE slides");
   const slides = w0.slides.map((s, k) => ({ ...s, hidden: k === 1, memberIds: s.template === "award" ? [w0.members[0].id, "nobody"] : s.memberIds, image: s.template === "photo" ? "https://evil.example/x.jpg" : s.image }));
   const saved = await admin("/api/admin/wrapped", { method: "PUT", json: { slides, open: true } });
   assert.equal(saved.status, 200);
@@ -230,7 +232,7 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal(seen.status, 200);
   assert.equal(seen.data.slides.length, slides.length - 1);
   assert.ok(!seen.data.slides.some(s => s.hidden));
-  assert.equal((await admin("/api/admin/wrapped", { method: "PUT", json: { slides: Array(41).fill(slides[0]), open: false } })).status, 400);
+  assert.equal((await admin("/api/admin/wrapped", { method: "PUT", json: { slides: Array(61).fill(slides[0]), open: false } })).status, 400);
   const snd = await admin("/api/admin/wrapped", { method: "PUT", json: { slides, open: true, sounds: { ring: "https://evil.example/a.mp3", ping: null, on: false } } });
   assert.deepEqual(snd.data.sounds, { ring: null, ping: null, on: false }, "outside sound files are dropped");
 });

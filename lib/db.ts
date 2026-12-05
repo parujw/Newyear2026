@@ -1,6 +1,8 @@
 import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
 import { FieldValue, getFirestore, Timestamp, type DocumentData, type Firestore, type Transaction } from "firebase-admin/firestore";
 import { DEFAULT_EVENT, SEED_BUDGET, SEED_MEMBERS, type EventSettings } from "./seed";
+import { MAX_SLIDES, type Slide } from "./wrapped";
+import { withLinePack } from "./wrappedLine";
 
 // Firestore layout
 //   members/{m01..}        one member (PIN, token, answers)
@@ -223,6 +225,22 @@ const missions: Migration = {
   },
 };
 
+// Add the LINE-group slides to a Wrapped deck the organizers already saved (a new deck gets them from the starter).
+const lineWrapped: Migration = {
+  id: "2026-12-05-line-wrapped",
+  run: async (fs, tx) => {
+    const ref = fs.doc("meta/wrapped");
+    const d = (await tx.get(ref)).data();
+    const all = await listMembers(fs, tx);
+    if (!d) return;
+    const slides = (d.slides ?? []) as Slide[];
+    const next = withLinePack(slides, n => all.find(m => m.nickname === n)?.id);
+    if (next.length === slides.length) return;
+    tx.set(ref, { slides: next.slice(0, MAX_SLIDES), updated_at: FieldValue.serverTimestamp() }, { merge: true });
+    logSystem(fs, tx, "wrapped_save", { migration: "2026-12-05-line-wrapped", added: next.length - slides.length });
+  },
+};
+
 const MIGRATIONS: Migration[] = [
   addMember("2026-12-03-add-fiw-v2", "ฟิว"),
   setEvent("2026-12-03-date-schedule", { dateText: DEFAULT_EVENT.dateText, schedule: DEFAULT_EVENT.schedule }),
@@ -233,6 +251,7 @@ const MIGRATIONS: Migration[] = [
   missionChudThai,
   missions,
   setCast("2026-12-04-guanyin", ["อุ่น"]),
+  lineWrapped,
 ];
 
 async function migrate(fs: Firestore) {
