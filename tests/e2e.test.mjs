@@ -314,7 +314,31 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal((await admin("/api/admin/chudthai", { method: "PUT", json: { photos: { 1: photo }, winner: 1, published: false } })).status, 200);
   assert.equal((await people[0].c("/api/me")).data.chudthai, null);
   await admin("/api/admin/chudthai", { method: "PUT", json: { photos: { 1: photo }, winner: 1, published: true } });
-  assert.deepEqual((await people[0].c("/api/me")).data.chudthai, { photos: { 1: photo }, winner: 1 });
+  assert.deepEqual((await people[0].c("/api/me")).data.chudthai, { photos: { 1: photo }, winner: 1, scores: null });
+
+  // /pollchudthai: other departments vote with name + department; votes and names stay private
+  const outsider = client();
+  assert.equal((await outsider("/api/poll/chudthai")).data.open, false);
+  assert.equal((await outsider("/api/poll/chudthai", { json: { name: "สมชาย ใจดี", unit: "ธม.", team: 1 } })).status, 409, "closed");
+  await admin("/api/admin/chudthai", { method: "PUT", json: { pollOpen: true } });
+  const pg = (await outsider("/api/poll/chudthai")).data;
+  assert.ok(pg.open && pg.units.length === 7 && pg.teams.length === 1 && !JSON.stringify(pg).includes("votes"));
+  assert.equal((await outsider("/api/poll/chudthai", { json: { name: "สมชาย ใจดี", unit: "บขย.", team: 1 } })).status, 400, "unit must be in the list");
+  assert.equal((await outsider("/api/poll/chudthai", { json: { name: "สมชาย ใจดี", unit: "ธม.", team: 2 } })).status, 400, "team without a photo");
+  assert.equal((await outsider("/api/poll/chudthai", { json: { name: "สมชาย ใจดี", unit: "ธม.", team: 1 } })).status, 200);
+  assert.equal((await outsider("/api/poll/chudthai", { json: { name: " สมชาย  ใจดี ", unit: "ธม.", team: 1 } })).status, 200, "same person again replaces");
+  assert.equal((await outsider("/api/poll/chudthai", { json: { name: "สมหญิง", unit: "รยย.", team: 1 } })).status, 200);
+  let ctv = (await admin("/api/admin/chudthai")).data;
+  assert.equal(ctv.votes.length, 2);
+  assert.equal(ctv.scores[0].total, 10, "2 votes × 5");
+  ctv = (await admin("/api/admin/chudthai", { method: "PUT", json: { bonuses: [{ ...ctv.bonuses[0], teams: [1] }], showScores: true } })).data;
+  assert.equal(ctv.scores[0].total, 60, "somersault bonus +50");
+  assert.ok(ctv.pollOpen && ctv.photos["1"], "partial edits keep the rest");
+  const ctMine = (await people[0].c("/api/me")).data.chudthai;
+  assert.equal(ctMine.scores[0].total, 60);
+  assert.ok(!JSON.stringify(ctMine).includes("สมชาย"), "voter names stay with the organizers");
+  assert.equal((await admin("/api/admin/chudthai", { json: { action: "clearVotes", confirm: "RESET" } })).status, 400);
+  assert.equal((await admin("/api/admin/chudthai", { json: { action: "clearVotes", confirm: "RESET", reason: "ทดสอบ" } })).data.votes.length, 0);
   const log2 = (await admin("/api/admin/state")).data.audit.map(a => a.action);
-  for (const a of ["game_config", "game_start", "game_vote", "game_reveal", "game_reset", "chudthai_save"]) assert.ok(log2.includes(a), "audit " + a);
+  for (const a of ["game_config", "game_start", "game_vote", "game_reveal", "game_reset", "chudthai_save", "chudthai_vote", "chudthai_clear_votes"]) assert.ok(log2.includes(a), "audit " + a);
 });

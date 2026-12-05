@@ -2,7 +2,13 @@ import { audit, db, listMembers, now, publicMember } from "@/lib/db";
 import { body, HttpError, json, route, str } from "@/lib/http";
 import { requireMember } from "@/lib/me";
 import { GameError, readGame, results, vote, type Game } from "@/lib/goatgame";
-import { publicChudThai, readChudThai } from "@/lib/chudthai";
+import { publicChudThai, readChudThai, scores } from "@/lib/chudthai";
+import { listVotes } from "@/lib/chudthaiVotes";
+
+async function chud(fs: Awaited<ReturnType<typeof db>>, raw: unknown) {
+  const c = readChudThai(raw);
+  return publicChudThai(c, c.published && c.showScores ? scores(c, await listVotes(fs)) : undefined);
+}
 
 export const dynamic = "force-dynamic";
 const REF = "meta/goatgame";
@@ -35,7 +41,7 @@ export const GET = route(async () => {
   const fs = await db();
   const m = await requireMember(fs);
   const [snap, members, ct] = await Promise.all([fs.doc(REF).get(), listMembers(fs), fs.doc("meta/chudthai").get()]);
-  return json({ me: publicMember(m), ...view(readGame(snap.data()), m.id, members), chudthai: publicChudThai(readChudThai(ct.data())) });
+  return json({ me: publicMember(m), ...view(readGame(snap.data()), m.id, members), chudthai: await chud(fs, ct.data()) });
 });
 
 // seen (opened the secret role card) · vote

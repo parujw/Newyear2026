@@ -1,30 +1,47 @@
 import { audit, db, now } from "@/lib/db";
-import { body, imageUrl, json, route } from "@/lib/http";
+import { body, HttpError, imageUrl, json, route, str } from "@/lib/http";
 import { requireAdmin } from "@/lib/admin";
-import { isTeam, TEAMS } from "@/lib/teams";
-import { readChudThai } from "@/lib/chudthai";
+import { editChudThai, readChudThai, scores } from "@/lib/chudthai";
+import { listVotes } from "@/lib/chudthaiVotes";
 
 export const dynamic = "force-dynamic";
 const REF = "meta/chudthai";
 
+async function view(fs: Awaited<ReturnType<typeof db>>) {
+  const [c, votes] = await Promise.all([fs.doc(REF).get().then(s => readChudThai(s.data())), listVotes(fs)]);
+  return { ...c, scores: scores(c, votes), votes: votes.sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "")) };
+}
+
 export const GET = route(async () => {
   await requireAdmin();
-  const fs = await db();
-  return json(readChudThai((await fs.doc(REF).get()).data()));
+  return json(await view(await db()));
 });
 
-// { photos: {1: url, …}, winner: 1-4 | null, published }
+// Any of: photos, winner, published, pollOpen, votePoints, bonuses, showScores
 export const PUT = route(async (req: Request) => {
   await requireAdmin();
   const b = await body(req);
-  const photos: Record<string, string> = {};
-  const raw = (b.photos ?? {}) as Record<string, unknown>;
-  for (const t of TEAMS) { const u = imageUrl(raw[String(t.n)] ?? null); if (u) photos[String(t.n)] = u; }
-  const winner = isTeam(b.winner) ? b.winner : null;
-  const published = b.published === true;
   const fs = await db();
-  const next = { photos, winner, published };
-  await fs.doc(REF).set({ ...next, updated_at: now() });
-  await audit(fs, "admin", "chudthai_save", { photos: Object.keys(photos).length, winner, published });
-  return json(next);
+  const ref = fs.doc(REF);
+  const next = editChudThai(readChudThai((await ref.get()).data()), b, imageUrl);
+  await ref.set({ ...next, updated_at: now() });
+  await audit(fs, "admin", "chudthai_save", { changed: Object.keys(b).join(","), photos: Object.keys(next.photos).length, winner: next.winner, published: next.published, pollOpen: next.pollOpen });
+  return json(await view(fs));
+});
+
+// Clear all poll votes (RESET + reason)
+export const POST = route(async (req: Request) => {
+  await requireAdmin();
+  const b = await body(req);
+  if (str(b.action, 20) !== "clearVotes") throw new HttpError(400, "ไม่รู้จักคำสั่งนี้");
+  if (str(b.confirm, 20) !== "RESET") throw new HttpError(400, "พิมพ์คำว่า RESET เพื่อยืนยัน");
+  const reason = str(b.reason, 300);
+  if (!reason) throw new HttpError(400, "ใส่เหตุผลก่อน (บันทึกลง Audit Log)");
+  const fs = await db();
+  const snap = await fs.collection("chudthaiVotes").get();
+  const batch = fs.batch();
+  snap.docs.forEach(d => batch.delete(d.ref));
+  await batch.commit();
+  await audit(fs, "admin", "chudthai_clear_votes", { votes: snap.size, reason });
+  return json(await view(fs));
 });

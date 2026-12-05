@@ -12,6 +12,7 @@ export function ChudThaiGallery({ ct, myTeam }: { ct: ChudThaiPublic; myTeam?: n
         {TEAMS.map(t => {
           const src = ct.photos[String(t.n)];
           const win = ct.winner === t.n;
+          const sc = ct.scores?.find(x => x.team === t.n);
           return (
             <figure key={t.n} className={"ctg__item" + (win ? " is-win" : "")} style={{ ["--team" as string]: t.color }}>
               {src ? (
@@ -23,6 +24,7 @@ export function ChudThaiGallery({ ct, myTeam }: { ct: ChudThaiPublic; myTeam?: n
               <figcaption>
                 <b>ทีม {t.n}{myTeam === t.n ? " · ทีมคุณ" : ""}</b>
                 <span>{t.name}</span>
+                {sc ? <span className="ctg__score">{sc.total} คะแนน<small>โหวต {sc.votes} คน = {sc.votePoints}{sc.bonuses.map(b => ` · ${b.label} +${b.points}`).join("")}</small></span> : null}
                 {win ? <em>ชนะเลิศ Chud Thai</em> : null}
               </figcaption>
             </figure>

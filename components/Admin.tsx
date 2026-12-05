@@ -1069,7 +1069,9 @@ function LuckyEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =
 // ───────── เกมจับแพะ (/game) + Chud Thai team photos ─────────
 type GResult = { tally: { id: string; votes: number }[]; goats: { id: string; mission: string; votes: number; caught: boolean }[]; allCaught: boolean; winners: string[] };
 type GView = { phase: "off" | "playing" | "voting" | "revealed"; goatCount: number; missionList: string[]; players: string[]; seen: number; voted: number; result: GResult | null };
-type CTState = { photos: Record<string, string>; winner: number | null; published: boolean };
+type CTBonus = { id: string; label: string; points: number; teams: number[] };
+type CTScore = { team: number; votes: number; votePoints: number; bonus: number; total: number };
+type CTState = { photos: Record<string, string>; winner: number | null; published: boolean; pollOpen: boolean; votePoints: number; bonuses: CTBonus[]; showScores: boolean; scores: CTScore[]; votes: { name: string; unit: string; team: number; at: string | null }[] };
 const GPHASE: Record<GView["phase"], string> = { off: "ยังไม่เริ่ม", playing: "กำลังเล่น (แพะได้รับภารกิจแล้ว)", voting: "เปิดโหวต", revealed: "เฉลยแล้ว" };
 
 function GameEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) => void }) {
@@ -1194,49 +1196,150 @@ function GameEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =>
 function ChudThaiEditor({ say }: { say: (t: string, bad?: boolean) => void }) {
   const [c, setC] = useState<CTState | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  useEffect(() => { api<CTState>("/api/admin/chudthai").then(setC).catch(e => say(e instanceof Error ? e.message : "โหลดไม่สำเร็จ", true)); }, [say]);
+  const [pts, setPts] = useState("5");
+  const [bonuses, setBonuses] = useState<CTBonus[]>([]);
+  const [dirty, setDirty] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [reason, setReason] = useState("");
+  const [showVoters, setShowVoters] = useState(false);
+  const take = (d: CTState, keep = false) => { setC(d); if (!keep) { setPts(String(d.votePoints)); setBonuses(d.bonuses); setDirty(false); } };
+  useEffect(() => { api<CTState>("/api/admin/chudthai").then(d => take(d)).catch(e => say(e instanceof Error ? e.message : "โหลดไม่สำเร็จ", true)); }, [say]);
+  // votes come in from other departments: refresh while the scoring isn't being edited
+  useEffect(() => {
+    if (dirty) return;
+    const t = setInterval(() => { api<CTState>("/api/admin/chudthai").then(d => take(d)).catch(() => {}); }, 8000);
+    return () => clearInterval(t);
+  }, [dirty]);
   if (!c) return <section className="acard"><p>กำลังโหลด…</p></section>;
-  const save = async (next: CTState, ok: string) => {
+  const save = async (patch: Partial<CTState>, ok: string) => {
     setBusy("save");
-    try { setC(await api<CTState>("/api/admin/chudthai", { method: "PUT", json: next })); say(ok); }
-    catch (e) { say(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ", true); }
+    try { take(await api<CTState>("/api/admin/chudthai", { method: "PUT", json: patch }), dirty && !("bonuses" in patch)); say(ok); return true; }
+    catch (e) { say(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ", true); return false; }
     finally { setBusy(null); }
   };
+  const editB = (k: number, p: Partial<CTBonus>) => { setBonuses(b => b.map((x, j) => (j === k ? { ...x, ...p } : x))); setDirty(true); };
+  const best = Math.max(...c.scores.map(s => s.total));
+  const pollUrl = typeof window !== "undefined" ? location.origin + "/pollchudthai" : "/pollchudthai";
+
   return (
-    <section className="acard">
-      <h3>Mission 1 · Chud Thai · รูปแต่ละทีม</h3>
-      <p className="muted">อัปโหลดรูปทีมละ 1 รูป (บันทึกทันที) · เลือกทีมชนะได้ · กด <b>ประกาศ</b> แล้วทุกคนจะเห็นรูปในหน้ากิจกรรมและหน้า /game · บนจอใหญ่ /game/screen กด C เพื่อโชว์รูป แล้วกด → ประกาศทีมชนะ</p>
-      <div className="ctadm">
-        {TEAMS.map(t => {
-          const src = c.photos[String(t.n)];
-          return (
-            <div key={t.n} className="ctadm__team" style={{ borderColor: t.color }}>
-              <b>ทีม {t.n}</b><small>{t.name}</small>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {src ? <img src={src} alt={"ทีม " + t.n} /> : <div className="ctadm__none">ยังไม่มีรูป</div>}
-              <label className="abtn abtn--ghost abtn--sm">
-                {busy === "t" + t.n ? "กำลังอัปโหลด…" : src ? "เปลี่ยนรูป" : "อัปโหลดรูป"}
-                <input type="file" accept="image/*" hidden onChange={async e => {
-                  const f = e.target.files?.[0]; e.target.value = "";
-                  if (!f) return;
-                  setBusy("t" + t.n);
-                  try { const url = await upload(f); await save({ ...c, photos: { ...c.photos, [t.n]: url } }, `บันทึกรูปทีม ${t.n} แล้ว`); }
-                  catch (err) { say(err instanceof Error ? err.message : "อัปโหลดไม่สำเร็จ", true); setBusy(null); }
-                }} />
-              </label>
-              {src ? <button type="button" className="abtn abtn--ghost abtn--sm" disabled={!!busy} onClick={() => { const p = { ...c.photos }; delete p[String(t.n)]; void save({ ...c, photos: p }, "ลบรูปแล้ว"); }}>ลบรูป</button> : null}
-              <label className="ctadm__win"><input type="radio" name="ctwin" checked={c.winner === t.n} disabled={!!busy} onChange={() => void save({ ...c, winner: t.n }, `ตั้งทีม ${t.n} เป็นทีมชนะ`)} /> ทีมชนะ</label>
+    <>
+      <section className="acard">
+        <h3>Mission 1 · Chud Thai · รูปแต่ละทีม</h3>
+        <p className="muted">อัปโหลดรูปทีมละ 1 รูป (บันทึกทันที) · กด <b>ประกาศ</b> แล้วทุกคนในงานจะเห็นรูปในหน้ากิจกรรมและหน้า /game · บนจอใหญ่ /game/screen กด C เพื่อโชว์รูป → คะแนน → ทีมชนะ
+          · ถ้าเลือกทีมชนะไว้ มือถือทุกคนจะเห็นป้าย “ชนะเลิศ” ทันที ถ้าอยากลุ้นบนจอ ให้เลือกตอนจะประกาศ</p>
+        <div className="ctadm">
+          {TEAMS.map(t => {
+            const src = c.photos[String(t.n)];
+            return (
+              <div key={t.n} className="ctadm__team" style={{ borderColor: t.color }}>
+                <b>ทีม {t.n}</b><small>{t.name}</small>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {src ? <img src={src} alt={"ทีม " + t.n} /> : <div className="ctadm__none">ยังไม่มีรูป</div>}
+                <label className="abtn abtn--ghost abtn--sm">
+                  {busy === "t" + t.n ? "กำลังอัปโหลด…" : src ? "เปลี่ยนรูป" : "อัปโหลดรูป"}
+                  <input type="file" accept="image/*" hidden onChange={async e => {
+                    const f = e.target.files?.[0]; e.target.value = "";
+                    if (!f) return;
+                    setBusy("t" + t.n);
+                    try { const url = await upload(f); await save({ photos: { ...c.photos, [t.n]: url } }, `บันทึกรูปทีม ${t.n} แล้ว`); }
+                    catch (err) { say(err instanceof Error ? err.message : "อัปโหลดไม่สำเร็จ", true); setBusy(null); }
+                  }} />
+                </label>
+                {src ? <button type="button" className="abtn abtn--ghost abtn--sm" disabled={!!busy} onClick={() => { if (!confirm(`ลบรูปทีม ${t.n}?`)) return; const p = { ...c.photos }; delete p[String(t.n)]; void save({ photos: p }, "ลบรูปแล้ว"); }}>ลบรูป</button> : null}
+                <label className="ctadm__win"><input type="radio" name="ctwin" checked={c.winner === t.n} disabled={!!busy} onChange={() => void save({ winner: t.n }, `ตั้งทีม ${t.n} เป็นทีมชนะ`)} /> ทีมชนะ</label>
+              </div>
+            );
+          })}
+        </div>
+        <div className="arow">
+          {c.winner ? <button type="button" className="abtn abtn--ghost" disabled={!!busy} onClick={() => void save({ winner: null }, "ล้างทีมชนะแล้ว")}>ยังไม่เลือกทีมชนะ</button> : null}
+          {c.published
+            ? <button type="button" className="abtn abtn--ghost" disabled={!!busy} onClick={() => void save({ published: false }, "ซ่อนรูปจากผู้ร่วมงานแล้ว")}>ซ่อนจากผู้ร่วมงาน</button>
+            : <button type="button" className="abtn abtn--pink" disabled={!!busy || !Object.keys(c.photos).length} onClick={() => void save({ published: true }, "ประกาศแล้ว ทุกคนเห็นรูปแล้ว")}>ประกาศรูปให้ทุกคนในงานเห็น</button>}
+          <span className="muted">{c.published ? "รูป: ประกาศแล้ว" : "รูป: ยังไม่ประกาศ"}</span>
+        </div>
+      </section>
+
+      <section className="acard">
+        <h3>โพลจากหน่วยงานอื่น · /pollchudthai</h3>
+        <p className="muted">ส่งลิงก์นี้ให้หน่วยงานอื่น: <b>{pollUrl}</b> · ผู้โหวตต้องกรอกชื่อและเลือกหน่วยงาน (รยย. ผคย. ผรย. พฮย. พคย. กยย. ธม.) · โหวตได้คนละ 1 ทีม ถ้าชื่อ+หน่วยงานซ้ำ ระบบนับครั้งล่าสุด
+          · หน้าโพลไม่แสดงผลโหวต · โพลใช้รูปที่อัปโหลดด้านบน (ไม่ต้องกดประกาศก่อน)</p>
+        <div className="arow">
+          {c.pollOpen
+            ? <button type="button" className="abtn abtn--ghost" disabled={!!busy} onClick={() => confirm("ปิดโหวต?") && void save({ pollOpen: false }, "ปิดโหวตแล้ว")}>ปิดโหวต</button>
+            : <button type="button" className="abtn abtn--pink" disabled={!!busy || !Object.keys(c.photos).length} onClick={() => void save({ pollOpen: true }, "เปิดโหวตแล้ว")}>เปิดโหวต</button>}
+          <a className="abtn abtn--ghost" href="/pollchudthai" target="_blank" rel="noreferrer">เปิดหน้าโพล ↗</a>
+          <button type="button" className="abtn abtn--ghost" onClick={() => { void navigator.clipboard?.writeText(pollUrl).then(() => say("คัดลอกลิงก์แล้ว")); }}>คัดลอกลิงก์</button>
+          <span className="muted">สถานะ: {c.pollOpen ? "เปิดโหวตอยู่" : "ปิดโหวต"} · โหวตทั้งหมด {c.votes.length} คน</span>
+        </div>
+
+        <h3>คะแนน</h3>
+        <table className="atable ctscore">
+          <thead><tr><th>ทีม</th><th>โหวต</th><th>คะแนนโหวต</th><th>โบนัส</th><th>รวม</th></tr></thead>
+          <tbody>
+            {c.scores.map(s => (
+              <tr key={s.team} className={s.total === best && best > 0 ? "is-top" : ""}>
+                <td><b style={{ color: TEAMS.find(t => t.n === s.team)?.color }}>ทีม {s.team}</b></td>
+                <td>{s.votes}</td><td>{s.votePoints}</td><td>{s.bonus}</td><td><b>{s.total}</b>{s.total === best && best > 0 ? " ← นำ" : ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="muted">โหวตแยกตามหน่วยงาน: {[...new Set(c.votes.map(v => v.unit))].map(u => `${u} ${c.votes.filter(v => v.unit === u).length}`).join(" · ") || "ยังไม่มี"}</p>
+
+        <h3>ตั้งค่าการให้คะแนน</h3>
+        <label className="afield" style={{ maxWidth: 220 }}><span>คะแนนต่อ 1 โหวต</span>
+          <input inputMode="numeric" value={pts} onChange={e => { setPts(e.target.value); setDirty(true); }} />
+        </label>
+        <p className="muted">ภารกิจโบนัส: ติ๊กทีมที่ทำสำเร็จ</p>
+        <div className="ctbonus">
+          {bonuses.map((b, k) => (
+            <div key={b.id || k} className="ctbonus__row">
+              <input aria-label="ชื่อภารกิจ" value={b.label} maxLength={100} onChange={e => editB(k, { label: e.target.value })} />
+              <input aria-label="คะแนน" inputMode="numeric" value={String(b.points)} onChange={e => editB(k, { points: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
+              <span className="ctbonus__teams">
+                {TEAMS.map(t => (
+                  <label key={t.n}><input type="checkbox" checked={b.teams.includes(t.n)} onChange={e => editB(k, { teams: e.target.checked ? [...b.teams, t.n] : b.teams.filter(x => x !== t.n) })} /> ทีม {t.n}</label>
+                ))}
+              </span>
+              <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => { setBonuses(x => x.filter((_, j) => j !== k)); setDirty(true); }}>ลบ</button>
             </div>
-          );
-        })}
-      </div>
-      <div className="arow">
-        {c.winner ? <button type="button" className="abtn abtn--ghost" disabled={!!busy} onClick={() => void save({ ...c, winner: null }, "ล้างทีมชนะแล้ว")}>ยังไม่เลือกทีมชนะ</button> : null}
-        {c.published
-          ? <button type="button" className="abtn abtn--ghost" disabled={!!busy} onClick={() => void save({ ...c, published: false }, "ซ่อนรูปจากผู้ร่วมงานแล้ว")}>ซ่อนจากผู้ร่วมงาน</button>
-          : <button type="button" className="abtn abtn--pink" disabled={!!busy || !Object.keys(c.photos).length} onClick={() => void save({ ...c, published: true }, "ประกาศแล้ว ทุกคนเห็นรูปแล้ว")}>ประกาศให้ทุกคนเห็น</button>}
-        <span className="muted">{c.published ? "สถานะ: ประกาศแล้ว" : "สถานะ: ยังไม่ประกาศ (เห็นแค่ทีมจัดงาน)"}</span>
-      </div>
-    </section>
+          ))}
+        </div>
+        <div className="arow">
+          <button type="button" className="abtn abtn--ghost" disabled={bonuses.length >= 20} onClick={() => { setBonuses(x => [...x, { id: "", label: "ภารกิจใหม่", points: 10, teams: [] }]); setDirty(true); }}>+ เพิ่มภารกิจโบนัส</button>
+          <button type="button" className="abtn" disabled={!!busy || !dirty} onClick={() => void save({ votePoints: Number(pts), bonuses }, "บันทึกการให้คะแนนแล้ว")}>{dirty ? "บันทึกการให้คะแนน" : "บันทึกแล้ว"}</button>
+          {dirty ? <button type="button" className="abtn abtn--ghost" onClick={() => take(c)}>ยกเลิกการแก้ไข</button> : null}
+        </div>
+        <div className="arow">
+          <label className="ctadm__win"><input type="checkbox" checked={c.showScores} disabled={!!busy} onChange={e => void save({ showScores: e.target.checked }, e.target.checked ? "แสดงคะแนนให้คนในงานแล้ว" : "ซ่อนคะแนนแล้ว")} /> แสดงคะแนนให้คนในงานเห็น (ใต้รูปแต่ละทีม หลังประกาศรูปแล้ว)</label>
+        </div>
+
+        <div className="arow">
+          <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => setShowVoters(x => !x)}>{showVoters ? "ซ่อนรายชื่อผู้โหวต" : `ดูรายชื่อผู้โหวต (${c.votes.length})`}</button>
+        </div>
+        {showVoters ? (
+          <table className="atable">
+            <thead><tr><th>เวลา</th><th>ชื่อ</th><th>หน่วยงาน</th><th>โหวตให้</th></tr></thead>
+            <tbody>{c.votes.map((v, k) => <tr key={k}><td>{when(v.at)}</td><td>{v.name}</td><td>{v.unit}</td><td>ทีม {v.team}</td></tr>)}</tbody>
+          </table>
+        ) : null}
+      </section>
+
+      <section className="acard danger">
+        <h3>ล้างผลโหวต Chud Thai</h3>
+        <p className="muted">ลบโหวตทั้งหมดจากหน้าโพล (รูปและการตั้งค่าคะแนนยังอยู่) บันทึกลง Audit Log</p>
+        <div className="arow">
+          <label className="afield"><span>เหตุผล</span><input value={reason} onChange={e => setReason(e.target.value)} /></label>
+          <label className="afield"><span>พิมพ์ RESET เพื่อยืนยัน</span><input value={confirmText} onChange={e => setConfirmText(e.target.value)} /></label>
+          <button type="button" className="abtn abtn--danger" disabled={!!busy || confirmText !== "RESET" || !reason.trim()} onClick={async () => {
+            setBusy("clear");
+            try { take(await api<CTState>("/api/admin/chudthai", { json: { action: "clearVotes", confirm: confirmText, reason } }), dirty); say("ล้างโหวตแล้ว"); setConfirmText(""); setReason(""); }
+            catch (e) { say(e instanceof Error ? e.message : "ไม่สำเร็จ", true); }
+            finally { setBusy(null); }
+          }}>ล้างโหวตทั้งหมด</button>
+        </div>
+      </section>
+    </>
   );
 }
