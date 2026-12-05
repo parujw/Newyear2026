@@ -270,6 +270,21 @@ const luckyTiers: Migration = {
   },
 };
 
+// Mission 1 is now the goat game (its own card, links to /game); Chud Thai, Lucky Draw and Gift Exchange
+// move to Missions 2–4. Organizer-edited text is kept; only the "Mission N ·" prefix changes.
+const goatMission: Migration = {
+  id: "2026-12-05-goat-mission-1",
+  run: async (fs, tx) => {
+    const ev = await getEvent(fs, tx);
+    const n: Record<string, number> = { costume: 2, lucky: 3, gift: 4 };
+    const renum = (a: (typeof ev.activities)[number]) => (n[a.key] ? { ...a, title: a.title.replace(/^Mission\s*\d+\s*·\s*/, `Mission ${n[a.key]} · `) } : a);
+    const goat = DEFAULT_EVENT.activities.find(a => a.key === "goat")!;
+    const activities = [...(ev.activities.some(a => a.key === "goat") ? [] : [goat]), ...ev.activities.map(renum)];
+    tx.set(fs.doc("meta/event"), { value: { ...ev, activities }, updated_at: FieldValue.serverTimestamp() }, { merge: true });
+    logSystem(fs, tx, "event_edit", { fields: ["activities"], migration: "2026-12-05-goat-mission-1" });
+  },
+};
+
 const MIGRATIONS: Migration[] = [
   addMember("2026-12-03-add-fiw-v2", "ฟิว"),
   setEvent("2026-12-03-date-schedule", { dateText: DEFAULT_EVENT.dateText, schedule: DEFAULT_EVENT.schedule }),
@@ -283,6 +298,7 @@ const MIGRATIONS: Migration[] = [
   lineWrapped,
   lineChat,
   luckyTiers,
+  goatMission,
 ];
 
 async function migrate(fs: Firestore) {

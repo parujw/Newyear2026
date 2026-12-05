@@ -76,7 +76,7 @@ export const SEED_MEMBERS: { nickname: string; character: string; art: string | 
 ];
 
 export type ScheduleItem = { time: string; title: string; scene: "travel" | "dress" | "mission" | "temple" | "meeting" | "break" | "opening" | "dinner" | "party" };
-export type Activity = { key: "costume" | "lucky" | "games" | "gift"; title: string; body: string; items?: string[]; hidden?: boolean };
+export type Activity = { key: "goat" | "costume" | "lucky" | "games" | "gift"; title: string; body: string; items?: string[]; hidden?: boolean };
 
 export type EventSettings = {
   dateText: string;
@@ -110,12 +110,13 @@ export const DEFAULT_EVENT: EventSettings = {
     { time: "18.00 น.", title: "รับประทานอาหาร และเริ่มกิจกรรมสานสัมพันธ์", scene: "opening" },
   ],
   activities: [
+    { key: "goat", title: "Mission 1 · เกมจับแพะ", body: "มีแพะแฝงตัวอยู่ในหมู่เรา แต่ละตัวมีภารกิจลับ เปิดการ์ดดูบทบาทของคุณ เนียนให้สุด แล้ววันงานมาโหวตจับแพะกัน" },
     {
       key: "costume",
-      title: "Mission 1 · Chud Thai",
-      body: "ระหว่างเดินชมวัดอรุณ ให้แต่ละทีมถ่ายรูปประกวดในธีม Chud Thai ความงามที่จับต้องไม่ได้",
+      title: "Mission 2 · Chud Thai",
+      body: "ระหว่างเดินชมวัดอรุณ ให้แต่ละทีมถ่ายรูปประกวดในธีม Chud Thai ความงามที่จับต้องไม่ได้ (กติกาและคะแนนพิเศษเปิดวันงาน)",
     },
-    { key: "lucky", title: "Mission 2 · Lucky Draw", body: "ลุ้นรางวัลสุดพิเศษจากพี่ๆ สุดน่ารัก" },
+    { key: "lucky", title: "Mission 3 · Lucky Draw", body: "ลุ้นรางวัลสุดพิเศษจากพี่ๆ สุดน่ารัก" },
     {
       key: "games",
       title: "เกมสานสามัคคี",
@@ -123,7 +124,7 @@ export const DEFAULT_EVENT: EventSettings = {
       body: "4 ส่วนงานแข่งกันแบบไม่มีใครยอมใคร",
       items: ["Horse Racing — เกมแข่งม้า", "Doraemon Card Game — เกมการ์ดโดราเอมอน", "SPARK Racing Challenge — เกมขับรถ"],
     },
-    { key: "gift", title: "Mission 3 · Gift Exchange", body: "จับฉลากแลกของขวัญธีม พ. ทุกคนจะได้ชื่อผู้รับของขวัญของตัวเองแบบลับเฉพาะ" },
+    { key: "gift", title: "Mission 4 · Gift Exchange", body: "จับฉลากแลกของขวัญธีม พ. ทุกคนจะได้ชื่อผู้รับของขวัญของตัวเองแบบลับเฉพาะ" },
   ],
   rules: [
     "ของขวัญมูลค่าไม่ต่ำกว่า {min} บาท",

@@ -8,10 +8,11 @@ export const metadata: Metadata = { title: "QR สำหรับพิมพ์
 export const dynamic = "force-dynamic";
 
 // Printable A4 posters with a QR code: /qr/vote (goat vote, for the team on the day),
-// /qr/game (role cards + Chud Thai rules), /qr/poll (Chud Thai poll for other departments).
+// /qr/game (role cards + goat rules), /qr/chudthai (Chud Thai rules), /qr/poll (Chud Thai poll for other departments).
 const POSTERS = {
   vote: { path: "/vote", kicker: "ภารกิจวันงาน · เฉพาะทีม บขย.", title: "โหวตจับแพะ", lines: ["สแกน แล้วเลือกชื่อของคุณ", "เลือกผู้ต้องสงสัยที่คิดว่าเป็น “แพะ”", "โหวตได้คนละ 1 ครั้ง แก้ได้จนกว่าจะเฉลย"] },
-  game: { path: "/game", kicker: "ภารกิจวันงาน · เฉพาะทีม บขย.", title: "เกมจับแพะ · Chud Thai", lines: ["สแกน แล้วเลือกชื่อของคุณ", "แตะการ์ดดูบทบาทลับของคุณ (อย่าให้ใครเห็น!)", "ดูกติกาและคะแนน Mission Chud Thai"] },
+  game: { path: "/game", kicker: "Mission 1 · เฉพาะทีม บขย.", title: "เกมจับแพะ · บทบาทคุณคืออะไร?", lines: ["สแกน แล้วเลือกชื่อของคุณ", "แตะการ์ดดูบทบาทลับของคุณ (อย่าให้ใครเห็น!)", "อ่านกติกาจับแพะ แล้วเนียนให้สุด"] },
+  chudthai: { path: "/chudthai", kicker: "Mission 2 · เฉพาะทีม บขย.", title: "กติกา Chud Thai", lines: ["สแกนดูกติกาและคะแนนพิเศษ", "ถ่ายรูปทีมในชุดไทย ทีมละ 1 รูป", "ดูรูปและคะแนนทุกทีมได้ที่หน้านี้"] },
   poll: { path: "/pollchudthai", kicker: "เชิญทุกหน่วยงานร่วมโหวต", title: "โหวตชุดไทย ทีมไหนปังสุด", lines: ["คุณได้รับสิทธิ์เป็นกรรมการ! สแกนแล้วใส่ชื่อเล่นและหน่วยงาน", "แตะรูปทีมที่ชอบที่สุด 1 ทีม", "กรรมการ 1 ท่าน โหวตได้ 1 ครั้ง"] },
 } as const;
 

@@ -348,7 +348,7 @@ function EventEditor({ st, run, say }: { st: State; run: Run; say: (t: string, b
   const set = <K extends keyof EventSettings>(k: K, v: EventSettings[K]) => setE({ ...e, [k]: v });
   const imageKeys = [
     ...["travel", "temple", "meeting", "break", "opening", "dinner", "party"].map(s => ["scene_" + s, "ภาพช่วง " + s]),
-    ...["costume", "lucky", "games", "gift"].map(a => ["activity_" + a, "ภาพกิจกรรม " + a]),
+    ...["goat", "costume", "lucky", "games", "gift"].map(a => ["activity_" + a, "ภาพกิจกรรม " + a]),
     ["finale", "ภาพทีมหน้าสุดท้าย"],
   ];
   return (
@@ -1124,7 +1124,7 @@ function GameEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =>
           · ท้ายงานเปิดโหวต ทุกคนเลือกผู้ต้องสงสัย {g.goatCount} คน · แพะที่ได้โหวตติดอันดับ {g.goatCount} คนแรก (เสมอกันที่เส้น = ถูกจับ) ถือว่าถูกจับ
           · <b>จับได้ครบ → ทุกคนยกเว้นแพะได้รางวัล</b> · <b>แพะตัวไหนรอด → แพะที่รอดได้รางวัล</b></p>
         <p className="muted">ทีมจัดงานก็ไม่เห็นว่าใครเป็นแพะจนกว่าจะกดเฉลย (เห็นแค่จำนวนคนที่เปิดดูบทบาท/โหวตแล้ว)</p>
-        <p className="muted"><b>ลำดับที่แนะนำ:</b> กด “สุ่มแพะ + เริ่มเกม” ได้เลยตั้งแต่ก่อนวันงาน แล้วส่งลิงก์ <b>/game</b> ให้ทุกคนเปิดการ์ดดูบทบาทและกติกา Chud Thai (ยังโหวตไม่ได้) · วันงานพิมพ์ <b>QR โหวตแพะ</b> (ลิงก์ /vote) ไปวางให้ทีมงานสแกน กด “เปิดโหวต” แล้ว “ปิดโหวต + เฉลย” บนจอใหญ่</p>
+        <p className="muted"><b>ลำดับที่แนะนำ:</b> กด “สุ่มแพะ + เริ่มเกม” ได้เลยตั้งแต่ก่อนวันงาน แล้วส่งลิงก์ <b>/game</b> (หรือรูป PR ด้านล่าง) ให้ทุกคนเปิดการ์ดดูบทบาท (ยังโหวตไม่ได้) · Mission 2 Chud Thai แยกอยู่หน้า <b>/chudthai</b> เปิดวันงาน · วันงานพิมพ์ <b>QR โหวตแพะ</b> (ลิงก์ /vote) ไปวางให้ทีมงานสแกน กด “เปิดโหวต” แล้ว “ปิดโหวต + เฉลย” บนจอใหญ่</p>
         <div className="tiles">
           <div className="tile"><b>{GPHASE[g.phase]}</b><span>สถานะ</span></div>
           <div className="tile"><b>{n}</b><span>ผู้เล่น</span></div>
@@ -1139,7 +1139,8 @@ function GameEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =>
           {g.phase === "playing" ? <button type="button" className="abtn" disabled={busy} onClick={() => confirm("เปิดโหวตจับแพะ?") && void act({ action: "voting" }, "เปิดโหวตแล้ว")}>เปิดโหวต</button> : null}
           {g.phase === "voting" ? <button type="button" className="abtn abtn--pink" disabled={busy} onClick={() => confirm(`เฉลยตอนนี้? (โหวตแล้ว ${g.voted}/${n} คน) หลังเฉลยโหวตเพิ่มไม่ได้`) && void act({ action: "reveal" }, "เฉลยแล้ว")}>ปิดโหวต + เฉลย</button> : null}
           <a className="abtn abtn--ghost" href="/game/screen" target="_blank" rel="noreferrer">เปิดจอใหญ่ ↗</a>
-          <a className="abtn abtn--ghost" href="/game" target="_blank" rel="noreferrer">หน้าการ์ด + กติกา /game ↗</a>
+          <a className="abtn abtn--ghost" href="/game" target="_blank" rel="noreferrer">หน้าการ์ด + กติกาจับแพะ /game ↗</a>
+          <a className="abtn abtn--pink" href="/pr/game" target="_blank" rel="noreferrer">รูป PR “บทบาทคุณคืออะไร” (PNG) ↗</a>
           <a className="abtn abtn--ghost" href="/vote" target="_blank" rel="noreferrer">หน้าโหวต /vote ↗</a>
           <a className="abtn abtn--pink" href="/qr/vote" target="_blank" rel="noreferrer">พิมพ์ QR โหวตแพะ ↗</a>
           <a className="abtn abtn--ghost" href="/qr/game" target="_blank" rel="noreferrer">พิมพ์ QR การ์ด ↗</a>
@@ -1229,8 +1230,8 @@ function ChudThaiEditor({ say }: { say: (t: string, bad?: boolean) => void }) {
   return (
     <>
       <section className="acard">
-        <h3>Mission 1 · Chud Thai · รูปแต่ละทีม</h3>
-        <p className="muted">อัปโหลดรูปทีมละ 1 รูป (บันทึกทันที) · กด <b>ประกาศ</b> แล้วทุกคนในงานจะเห็นรูปในหน้ากิจกรรมและหน้า /game · จอประกาศ <b>/chudthai/screen</b> (หรือกด C ใน /game/screen): กติกา → รูปทุกทีม → คะแนน → ทีมชนะ กด → ทีละขั้น
+        <h3>Mission 2 · Chud Thai · รูปแต่ละทีม</h3>
+        <p className="muted">อัปโหลดรูปทีมละ 1 รูป (บันทึกทันที) · กด <b>ประกาศ</b> แล้วทุกคนในงานจะเห็นรูปในหน้ากิจกรรมและหน้า /chudthai · จอประกาศ <b>/chudthai/screen</b> (หรือกด C ใน /game/screen): กติกา → รูปทุกทีม → คะแนน → ทีมชนะ กด → ทีละขั้น
           · ถ้าเลือกทีมชนะไว้ มือถือทุกคนจะเห็นป้าย “ชนะเลิศ” ทันที ถ้าอยากลุ้นบนจอ ให้เลือกตอนจะประกาศ</p>
         <div className="ctadm">
           {TEAMS.map(t => {
@@ -1276,6 +1277,8 @@ function ChudThaiEditor({ say }: { say: (t: string, bad?: boolean) => void }) {
           <a className="abtn abtn--ghost" href="/pollchudthai" target="_blank" rel="noreferrer">เปิดหน้าโพล ↗</a>
           <a className="abtn abtn--ghost" href="/qr/poll" target="_blank" rel="noreferrer">พิมพ์ QR โพล ↗</a>
           <a className="abtn abtn--ghost" href="/chudthai/screen" target="_blank" rel="noreferrer">จอประกาศในห้องประชุม ↗</a>
+          <a className="abtn abtn--ghost" href="/chudthai" target="_blank" rel="noreferrer">หน้ากติกา /chudthai ↗</a>
+          <a className="abtn abtn--pink" href="/pr/chudthai" target="_blank" rel="noreferrer">รูป PR กติกา Chud Thai (PNG) ↗</a>
           <button type="button" className="abtn abtn--ghost" onClick={() => { void navigator.clipboard?.writeText(pollUrl).then(() => say("คัดลอกลิงก์แล้ว")); }}>คัดลอกลิงก์</button>
           <span className="muted">สถานะ: {c.pollOpen ? "เปิดโหวตอยู่" : "ปิดโหวต"} · โหวตทั้งหมด {c.votes.length} คน</span>
         </div>
@@ -1325,7 +1328,7 @@ function ChudThaiEditor({ say }: { say: (t: string, bad?: boolean) => void }) {
         <div className="arow">
           {c.rulesOpen
             ? <button type="button" className="abtn abtn--ghost" disabled={!!busy} onClick={() => confirm("ซ่อนกติกาและคะแนนพิเศษอีกครั้ง?") && void save({ rulesOpen: false }, "ซ่อนกติกาแล้ว")}>ซ่อนกติกา</button>
-            : <button type="button" className="abtn abtn--pink" disabled={!!busy || dirty} title={dirty ? "บันทึกก่อน" : undefined} onClick={() => confirm("เปิดเผยกติกาและคะแนนพิเศษให้ทุกคนเห็น (หน้ากิจกรรม, /game, หน้าโพล)?") && void save({ rulesOpen: true }, "เปิดเผยกติกาแล้ว")}>เปิดเผยกติกา + คะแนนพิเศษ</button>}
+            : <button type="button" className="abtn abtn--pink" disabled={!!busy || dirty} title={dirty ? "บันทึกก่อน" : undefined} onClick={() => confirm("เปิดเผยกติกาและคะแนนพิเศษให้ทุกคนเห็น (หน้ากิจกรรม, /chudthai, หน้าโพล)?") && void save({ rulesOpen: true }, "เปิดเผยกติกาแล้ว")}>เปิดเผยกติกา + คะแนนพิเศษ</button>}
           <span className="muted">สถานะ: {c.rulesOpen ? "ทุกคนเห็นกติกาแล้ว" : "ยังเป็นความลับ"}</span>
         </div>
         <div className="arow">

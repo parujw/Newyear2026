@@ -313,8 +313,10 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   const photo = "/api/assets/00000000-0000-4000-8000-000000000000";
   assert.equal((await admin("/api/admin/chudthai", { method: "PUT", json: { photos: { 1: photo }, winner: 1, published: false } })).status, 200);
   assert.equal((await people[0].c("/api/me")).data.chudthai, null);
+  assert.equal((await fetch(BASE + "/api/chudthai").then(r => r.json())).chudthai, null, "/chudthai stays locked until published or revealed");
   await admin("/api/admin/chudthai", { method: "PUT", json: { photos: { 1: photo }, winner: 1, published: true } });
   assert.deepEqual((await people[0].c("/api/me")).data.chudthai, { photos: { 1: photo }, winner: 1, scores: null, rules: null });
+  assert.deepEqual((await fetch(BASE + "/api/chudthai").then(r => r.json())).chudthai, { photos: { 1: photo }, winner: 1, scores: null, rules: null });
 
   // /pollchudthai: other departments vote with name + department; votes and names stay private
   const outsider = client();

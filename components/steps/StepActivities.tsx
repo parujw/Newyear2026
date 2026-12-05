@@ -35,6 +35,16 @@ function Scene({ a, c }: { a: Activity; c: Ctx }) {
       </div>
     );
   }
+  if (a.key === "goat") {
+    // Secret goats among us: one goat hides behind a face-down role card.
+    return (
+      <div className="act__scene act__scene--goat">
+        <LiveGoat size={84} hat="cap" mood="wink" moveKind="sway" />
+        <motion.div className="goatcard" aria-hidden animate={{ rotate: [-6, 4, -6] }} transition={{ duration: 2.4, repeat: Infinity }}>?</motion.div>
+        <LiveGoat size={84} hat="party" prop="flag" mood="wow" moveKind="hop" flip delay={0.3} />
+      </div>
+    );
+  }
   if (a.key === "costume") {
     // Team photo contest in Thai dress at Wat Arun: one goat per team, holding its team colour.
     return (
@@ -92,6 +102,8 @@ export function StepActivities({ c }: { c: Ctx }) {
             {a.items?.length ? (
               <ul className="act__items">{a.items.map(t => <li key={t}>{t}</li>)}</ul>
             ) : null}
+            {a.key === "goat" ? <a className="act__go" href="/game">เปิดการ์ดดูบทบาทลับของคุณ →</a> : null}
+            {a.key === "costume" ? <a className="act__go act__go--ghost" href="/chudthai">{c.me.chudthai?.rules ? "ดูกติกา Chud Thai →" : "กติกา Chud Thai (เปิดวันงาน)"}</a> : null}
             {a.key === "costume" && c.me.chudthai ? (
               <div className="act__results">{Object.keys(c.me.chudthai.photos).length ? <h4>ผลงานแต่ละทีม</h4> : null}<ChudThaiGallery ct={c.me.chudthai} myTeam={c.me.member.team} /></div>
             ) : null}

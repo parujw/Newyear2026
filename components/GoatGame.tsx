@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, fullName, type ChudThaiPublic, type PublicMember } from "./api";
 import { Portrait } from "./Art";
 import { Goat } from "./Goat";
-import { ChudThaiGallery } from "./ChudThaiGallery";
 import { Confetti, type ConfettiHandle } from "./Confetti";
 import { sfx } from "./sound";
 import { LiveGoat } from "./ui";
@@ -86,7 +85,7 @@ export default function GoatGame({ mode = "game" }: { mode?: "game" | "vote" }) 
       <header className="gg__head">
         <LiveGoat size={64} hat="cap" mood="wink" moveKind="sway" />
         <div>
-          <span className="gg__kicker">ปีใหม่ พ. แพะ แบ๊ะๆ 2027</span>
+          <span className="gg__kicker">ปีใหม่ พ. แพะ แบ๊ะๆ 2027 · Mission 1</span>
           <h1>{mode === "vote" ? "โหวตจับแพะ" : "เกมจับแพะ"}</h1>
         </div>
       </header>
@@ -173,10 +172,16 @@ export default function GoatGame({ mode = "game" }: { mode?: "game" | "vote" }) 
 
       {v.phase === "revealed" && v.result ? <Reveal v={v} r={v.result} byId={byId} /> : null}
 
-      {mode === "game" && v.chudthai ? (
-        <section className="gg__card">
-          <h2>Mission 1 · Chud Thai</h2>
-          <ChudThaiGallery ct={v.chudthai} />
+      {mode === "game" && v.phase !== "off" && v.phase !== "revealed" ? (
+        <section className="gg__card"><h2>กติกาจับแพะ</h2><Rules n={v.goatCount} /></section>
+      ) : null}
+
+      {mode === "game" ? (
+        <section className={"gg__card gg__next" + (v.chudthai ? "" : " is-locked")}>
+          <span className="gg__kicker">Mission ต่อไป</span>
+          {v.chudthai
+            ? <><h2>Mission 2 · Chud Thai เปิดแล้ว!</h2><a className="gg__btn" href="/chudthai">ดูกติกา Chud Thai</a></>
+            : <><h2>Mission 2 · รอก่อนนะ</h2><p>จะเปิดเผยในวันงาน</p></>}
         </section>
       ) : null}
     </main>

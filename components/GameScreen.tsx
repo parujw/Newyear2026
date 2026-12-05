@@ -74,7 +74,7 @@ export default function GameScreen({ start = "game" }: { start?: "game" | "chud"
       <Confetti ref={boom} />
       {mode === "chud" ? (
         <section className="gs__chud">
-          <h1>Mission 1 · Chud Thai</h1>
+          <h1>Mission 2 · Chud Thai</h1>
           {ctStep === 0 && ct ? (
             <div className="gs__rulesWrap">
             <motion.img className="gs__rulesArt" src="/art/chudthai-rules.jpg" alt="" initial={{ opacity: 0, rotate: -8, scale: 0.7 }} animate={{ opacity: 1, rotate: -3, scale: 1 }} transition={{ type: "spring", stiffness: 120, damping: 12 }} />

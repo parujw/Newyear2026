@@ -1,7 +1,7 @@
 import QRCode from "qrcode";
 
 // QR code (SVG) for one of the app's own pages, e.g. on the big screen while voting is open.
-const PATHS = ["/vote", "/game", "/pollchudthai"];
+const PATHS = ["/vote", "/game", "/pollchudthai", "/chudthai"];
 
 export async function GET(req: Request) {
   const u = new URL(req.url);
