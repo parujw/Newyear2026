@@ -7,7 +7,7 @@ import type { EventSettings, LibraryItem } from "@/lib/seed";
 import { api, ApiError, fullName, type Phase } from "./api";
 import { Portrait } from "./Art";
 import { Goat } from "./Goat";
-import { blankSlide, corporatePack, isTemplate, MAX_SLIDES, NO_SOUNDS, TEMPLATES, THEMES, type Slide, type Sounds, type Template } from "@/lib/wrapped";
+import { blankSlide, corporatePack, DEFAULT_SOUND_FILES, isTemplate, MAX_SLIDES, maxItems, NO_SOUNDS, TEMPLATES, THEMES, type Slide, type Sounds, type Template } from "@/lib/wrapped";
 import { ping as testPing, playFile, ring as testRing } from "./wrapSound";
 import { COPILOT_PROMPTS } from "@/lib/copilot";
 import { withLinePack } from "@/lib/wrappedLine";
@@ -640,6 +640,7 @@ const FIELDS: Record<Template, Field[]> = {
   sentence: ["kicker", "title", "stat", "statLabel", "caption"],
   phrases: ["title", "kicker", "items"],
   awards: ["title", "kicker", "items"],
+  chat: ["title", "kicker", "members", "items", "caption"],
   song: ["kicker", "title", "image", "stat", "statLabel", "caption"],
   outro: ["kicker", "title", "caption"],
 };
@@ -654,6 +655,7 @@ function fieldLabel(t: Template, f: Field): string {
     sentence: { kicker: "บรรทัดแรก (เช่น ปีนี้คุณ)", title: "บรรทัดต่อไป (เช่น ดื่มกาแฟไปทั้งหมด) · Enter เพื่อขึ้นบรรทัดใหม่", statLabel: "หน่วย (เช่น แก้ว)", caption: "มุกปิดท้าย" },
     phrases: { title: "หัวข้อ (เช่น Top 5 คำฮิตแห่งปี)", kicker: "บรรทัดรองใต้หัวข้อ", items: "5 วลี (บรรทัดรองใส่หรือไม่ใส่ก็ได้)" },
     awards: { title: "หัวข้อ (เช่น Corporate Awards)", kicker: "บรรทัดรองใต้หัวข้อ", items: "รางวัล (ชื่อรางวัล : ได้แก่ / คำอธิบาย) สูงสุด 5" },
+    chat: { title: "ชื่อห้องแชท (แถบบนสุด เช่น ทริปเชียงใหม่)", kicker: "หัวข้อเล็กเหนือห้องแชท", members: "คนที่อยู่ฝั่งขวา (บับเบิลสีเขียว) เลือก 1 คน", items: "ข้อความ (สูงสุด 8) · บรรทัดรองใส่ “ชื่อเล่น · เวลา” เช่น เติ้ล · 09:12", caption: "คำบรรยายหลังข้อความครบ" },
     song: { kicker: "หัวข้อเล็ก (เช่น #1 เพลงที่ฟังมากที่สุด)", title: "ชื่อเพลง (ขึ้นบนปกด้วยถ้าไม่ใส่รูป)", image: "รูปปก (ไม่ใส่ก็ได้ จะทำปกสีให้)", stat: "เปิดฟังไปกี่…", statLabel: "หน่วย (เช่น วันในปี 2026)" },
   };
   const D: Record<Field, string> = {
@@ -704,7 +706,7 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
           hidden: r.hidden === true,
           kicker: txt(r.kicker), title: txt(r.title), stat: txt(r.stat), statLabel: txt(r.statLabel), caption: txt(r.caption),
           memberIds,
-          items: (Array.isArray(r.items) ? r.items : []).slice(0, 5).map((it: { title?: unknown; sub?: unknown }) => ({ title: txt(it?.title), sub: txt(it?.sub), image: null })),
+          items: (Array.isArray(r.items) ? r.items : []).slice(0, maxItems(t)).map((it: { title?: unknown; sub?: unknown }) => ({ title: txt(it?.title), sub: txt(it?.sub), image: null })),
         } as Slide;
       });
       if (slides.length + made.length > MAX_SLIDES) throw new Error(`รวมแล้วเกิน ${MAX_SLIDES} สไลด์ ลบสไลด์ที่ไม่ใช้ก่อน`);
@@ -751,22 +753,23 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
       <section className="acard">
         <h3>เสียงประกอบ (สไตล์ MS Teams)</h3>
         <p className="muted">ทุกสไลด์มีเสียงแจ้งเตือนแชท สไลด์ “เพลงที่ฟังมากที่สุด” มีเสียงเรียกเข้าแบบ Teams และลิสต์มีเสียงป๊อปทีละบรรทัด
-          เสียงในตัวสร้างจากเบราว์เซอร์ (ไม่ใช่ไฟล์เสียงจริงของ Microsoft) ถ้ามีไฟล์เสียงที่ใช้ได้ อัปโหลดแทนได้ (MP3/M4A/WAV ไม่เกิน 900 KB)
+          สไลด์แชท LINE มีเสียงป๊อปทุกครั้งที่ข้อความเด้ง · ระบบมีไฟล์เสียงของงานติดมาแล้ว (แต่งขึ้นใหม่ ไม่ใช่ไฟล์ของ Microsoft หรือ LINE)
+          ถ้ามีไฟล์เสียงที่ชอบกว่า อัปโหลดแทนได้ (MP3/M4A/WAV ไม่เกิน 900 KB)
           · บนจอกด M เพื่อเปิด/ปิดเสียง · เบราว์เซอร์จะเริ่มมีเสียงหลังกดปุ่มหรือคีย์ครั้งแรก</p>
         <label className="acheck"><input type="checkbox" checked={sounds.on} onChange={e => setSnd({ on: e.target.checked })} /> เปิดเสียงเป็นค่าเริ่มต้น</label>
         {(["ring", "ping"] as const).map(k => (
           <div key={k} className="arow">
             <b style={{ minWidth: 150 }}>{k === "ring" ? "เสียงเรียกเข้า" : "เสียงแจ้งเตือนแชท"}</b>
-            <span className="muted">{sounds[k] ? "ใช้ไฟล์ที่อัปโหลด" : "ใช้เสียงในตัว"}</span>
+            <span className="muted">{sounds[k] ? "ใช้ไฟล์ที่อัปโหลด" : "ใช้ไฟล์เสียงของงาน (" + DEFAULT_SOUND_FILES[k].split("/").pop() + ")"}</span>
             <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => {
-              if (sounds[k]) { const stop = playFile(sounds[k]!); setTimeout(stop, 6000); }
-              else if (k === "ring") { const stop = testRing(2); setTimeout(stop, 5000); } else testPing();
+              const stop = playFile(sounds[k] ?? DEFAULT_SOUND_FILES[k], false, k === "ring" ? () => testRing(2) : testPing);
+              setTimeout(stop, 6000);
             }}>▶ ทดลองฟัง</button>
             <label className="abtn abtn--ghost abtn--sm">
               {upBusy === k ? "กำลังอัปโหลด…" : "อัปโหลดไฟล์เสียง"}
               <input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg,audio/webm" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadSound(k, f); }} />
             </label>
-            {sounds[k] ? <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => setSnd({ [k]: null })}>กลับไปใช้เสียงในตัว</button> : null}
+            {sounds[k] ? <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => setSnd({ [k]: null })}>กลับไปใช้ไฟล์เสียงของงาน</button> : null}
           </div>
         ))}
       </section>
@@ -818,14 +821,14 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
               );
               if (f === "items") return (
                 <div key={f} className="afield wslide__wide"><span>{label}</span>
-                  {[0, 1, 2, 3, 4].map(j => {
+                  {Array.from({ length: maxItems(s.template) }, (_, j) => j).map(j => {
                     const it = s.items[j] ?? { title: "", sub: "", image: null };
                     const setIt = (p: Partial<typeof it>) => { const items = [...s.items]; while (items.length <= j) items.push({ title: "", sub: "", image: null }); items[j] = { ...it, ...p }; upd(k, { items }); };
                     return (
                       <div key={j} className="witem">
                         <b>{j + 1}</b>
-                        <input placeholder={s.template === "awards" ? "ชื่อรางวัล" : s.template === "phrases" ? "วลี" : "ชื่อรายการ"} value={it.title} maxLength={80} onChange={e => setIt({ title: e.target.value })} />
-                        <input placeholder={s.template === "awards" ? "ได้แก่ / คำอธิบาย" : "บรรทัดรอง"} value={it.sub} maxLength={80} onChange={e => setIt({ sub: e.target.value })} />
+                        <input placeholder={s.template === "awards" ? "ชื่อรางวัล" : s.template === "phrases" ? "วลี" : s.template === "chat" ? "ข้อความ" : "ชื่อรายการ"} value={it.title} maxLength={80} onChange={e => setIt({ title: e.target.value })} />
+                        <input placeholder={s.template === "awards" ? "ได้แก่ / คำอธิบาย" : s.template === "chat" ? "ชื่อเล่น · 09:12" : "บรรทัดรอง"} value={it.sub} maxLength={80} onChange={e => setIt({ sub: e.target.value })} />
                         {s.template === "toplist" ? <ImagePick label="" value={it.image} st={st} say={say} onPick={url => setIt({ image: url })} /> : null}
                       </div>
                     );
@@ -855,9 +858,14 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
             onClick={() => change([...slides, blankSlide(add, "s" + Date.now().toString(36), slides.length % THEMES.length)])}>+ เพิ่มสไลด์</button>
           <button type="button" className="abtn abtn--ghost" disabled={slides.length + corporatePack().length > MAX_SLIDES}
             onClick={() => change([...slides, ...corporatePack("p" + Date.now().toString(36))])}>+ เพิ่มชุด Corporate Wrapped ภาษาไทย (13 สไลด์)</button>
-          <button type="button" className="abtn abtn--ghost" disabled={slides.some(x => x.id.startsWith("ln"))}
-            title={slides.some(x => x.id.startsWith("ln")) ? "มีสไลด์จาก LINE อยู่แล้ว" : undefined}
-            onClick={() => change(withLinePack(slides, n => st.members.find(m => m.nickname === n)?.id))}>+ เพิ่มชุดจากแชท LINE (16 สไลด์)</button>
+          {(() => {
+            const idOf = (n: string) => st.members.find(m => m.nickname === n)?.id;
+            const add = withLinePack(slides, idOf).length - slides.length;
+            return (
+              <button type="button" className="abtn abtn--ghost" disabled={add === 0} title={add === 0 ? "มีสไลด์จาก LINE ครบแล้ว" : undefined}
+                onClick={() => change(withLinePack(slides, idOf).slice(0, MAX_SLIDES))}>+ เพิ่มชุดจากแชท LINE{add ? ` (${add} สไลด์ที่ยังไม่มี)` : " (ครบแล้ว)"}</button>
+            );
+          })()}
           <button type="button" className="abtn" disabled={busy || !dirty} onClick={() => void save()}>{busy ? "กำลังบันทึก…" : "บันทึกสไลด์"}</button>
         </div>
       </section>

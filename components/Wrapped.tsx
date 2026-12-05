@@ -1,7 +1,7 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { statNumber, THEMES, type Slide, type Sounds } from "@/lib/wrapped";
+import { DEFAULT_SOUND_FILES, statNumber, THEMES, type Slide, type Sounds } from "@/lib/wrapped";
 import type { PublicMember } from "./api";
 import { ping, playFile, pop, ring, setSoundEnabled } from "./wrapSound";
 
@@ -68,11 +68,12 @@ export default function Wrapped() {
     if (!cur || !sound) return;
     const files = data?.sounds;
     if (cur.template === "song") {
-      const t = setTimeout(() => { stop = files?.ring ? playFile(files.ring) : ring(3); }, 500);
+      const t = setTimeout(() => { stop = playFile(files?.ring ?? DEFAULT_SOUND_FILES.ring, false, () => ring(3)); }, 500);
       let stop = () => {};
       return () => { clearTimeout(t); stop(); };
     }
-    const t = setTimeout(() => { if (files?.ping) playFile(files.ping); else ping(); }, 250);
+    if (cur.template === "chat") return; // the chat bubbles make their own sounds
+    const t = setTimeout(() => { playFile(files?.ping ?? DEFAULT_SOUND_FILES.ping, false, ping); }, 250);
     return () => clearTimeout(t);
   }, [cur, sound, data?.sounds]);
 
@@ -121,7 +122,7 @@ export default function Wrapped() {
             exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.25 } }}
             transition={{ duration: 0.45, ease: [0.2, 0.8, 0.2, 1] }}
           >
-            <SlideBody s={s} people={s.memberIds.map(id => byId.get(id)).filter(Boolean) as PublicMember[]} featured={featured} />
+            <SlideBody s={s} people={s.memberIds.map(id => byId.get(id)).filter(Boolean) as PublicMember[]} featured={featured} all={data.members} />
           </motion.section>
         </AnimatePresence>
       </div>
@@ -146,7 +147,7 @@ function toggleFull() {
 const uniq = <T,>(a: T[]) => [...new Set(a)];
 const face = (m: PublicMember) => m.art ?? m.photo;
 
-function SlideBody({ s, people, featured }: { s: Slide; people: PublicMember[]; featured: PublicMember[] }) {
+function SlideBody({ s, people, featured, all }: { s: Slide; people: PublicMember[]; featured: PublicMember[]; all: PublicMember[] }) {
   switch (s.template) {
     case "intro": return <Intro s={s} />;
     case "topword": return <TopWord s={s} />;
@@ -158,6 +159,7 @@ function SlideBody({ s, people, featured }: { s: Slide; people: PublicMember[]; 
     case "sentence": return <Sentence s={s} />;
     case "phrases": return <Phrases s={s} />;
     case "awards": return <Awards s={s} />;
+    case "chat": return <Chat s={s} me={people[0]} all={all} />;
     case "song": return <Song s={s} />;
     case "outro": return <Outro s={s} people={featured} />;
   }
@@ -460,5 +462,74 @@ function Song({ s }: { s: Slide }) {
         {s.caption ? <motion.p className="wr__cap" {...rise(2.4)}>{s.caption}</motion.p> : null}
       </div>
     </div>
+  );
+}
+
+// LINE-style group chat: bubbles bounce in one by one, each after a short "typing…" bubble.
+// Item: title = message, sub = "nickname · 09:12". Messages from the slide's first chosen member sit on the right (green).
+const CHAT_START = 0.9, CHAT_STEP = 1.05, CHAT_TYPING = 0.45;
+function Chat({ s, me, all }: { s: Slide; me?: PublicMember; all: PublicMember[] }) {
+  const msgs = s.items.filter(x => x.title).map(it => {
+    const [who = "", time = ""] = it.sub.split("·").map(x => x.trim());
+    const m = all.find(p => p.nickname === who);
+    return { text: it.title, who, time, pic: m ? face(m) : null, mine: !!me && who === me.nickname };
+  });
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    setShown(0);
+    const ts = msgs.map((_, k) => setTimeout(() => {
+      setShown(k + 1);
+      playFile(DEFAULT_SOUND_FILES.pop, false, pop, 0.7);
+    }, (CHAT_START + k * CHAT_STEP) * 1000));
+    return () => ts.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.id, msgs.length]);
+  const typing = shown < msgs.length ? msgs[shown] : null;
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { const el = listRef.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }, [shown]);
+  const done = shown >= msgs.length;
+  return (
+    <>
+      {s.kicker ? <motion.p className="wr__kicker" {...rise(0.05)}>{s.kicker}</motion.p> : null}
+      <motion.div className="lchat" initial={{ opacity: 0, y: 60, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 160, damping: 18 }}>
+        <div className="lchat__bar">
+          <span className="lchat__back" aria-hidden>‹</span>
+          <b>{s.title || "SM & PMO Department"}</b>
+          <span className="lchat__icons" aria-hidden>⌕ ☰</span>
+        </div>
+        <div className="lchat__list" ref={listRef}>
+          {msgs.slice(0, shown).map((m, k) => {
+            const cont = k > 0 && msgs[k - 1].who === m.who;
+            return (
+              <motion.div key={k} className={"lmsg" + (m.mine ? " lmsg--me" : "") + (cont ? " lmsg--cont" : "")}
+                initial={{ opacity: 0, scale: 0.3, y: 24 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={{ type: "spring", stiffness: 520, damping: 17, mass: 0.8 }}
+                style={{ transformOrigin: m.mine ? "100% 100%" : "0% 100%" }}>
+                {!m.mine ? <span className="lmsg__ava">{cont ? null : m.pic ? <Img src={m.pic} /> : <i>{graphemes(m.who)[0] ?? "?"}</i>}</span> : null}
+                <div className="lmsg__col">
+                  {!m.mine && !cont ? <span className="lmsg__name">{m.who}</span> : null}
+                  <div className="lmsg__row">
+                    <p className="lmsg__bubble">{m.text}</p>
+                    <span className="lmsg__meta">{m.mine ? <>อ่านแล้ว<br /></> : null}{m.time}</span>
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
+          <AnimatePresence>
+            {typing ? (
+              <motion.div key={"t" + shown} className={"lmsg lmsg--typing" + (typing.mine ? " lmsg--me" : "")}
+                initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1, transition: { delay: shown ? CHAT_STEP - CHAT_TYPING : CHAT_START - CHAT_TYPING } }} exit={{ opacity: 0, transition: { duration: 0.08 } }}
+                style={{ transformOrigin: typing.mine ? "100% 100%" : "0% 100%" }}>
+                {!typing.mine ? <span className="lmsg__ava" /> : null}
+                <p className="lmsg__bubble lmsg__dots" aria-label="กำลังพิมพ์"><span /><span /><span /></p>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </div>
+        <div className="lchat__input" aria-hidden><span>＋</span><i>Aa</i><span>☺</span></div>
+      </motion.div>
+      {s.caption ? <motion.p className="wr__cap" initial={{ opacity: 0, y: 20 }} animate={done ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }} transition={{ duration: 0.5, delay: done ? 0.4 : 0 }}>{s.caption}</motion.p> : null}
+    </>
   );
 }

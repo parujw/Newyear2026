@@ -1,5 +1,6 @@
 // บขย. Wrapped from the team's LINE group "SM & PMO Department" (5 Jun – 4 Dec 2026, 1,829 messages).
-// Only counts and nicknames are kept here, no message text. Slide ids start with "ln".
+// Only counts and nicknames are kept here, no message text (the repo is public). Slide ids start with "ln".
+// Sample messages for the LINE-style "chat" slides are imported privately in Admin (JSON import).
 import { blankSlide, type ListItem, type Slide, type Template } from "./wrapped";
 
 type Extra = Partial<Slide> & { people?: string[] };
@@ -30,10 +31,15 @@ export function linePack(idOf: (nickname: string) => string | undefined): Slide[
   ];
 }
 
-// Put the LINE slides just before the closing slide (or at the end).
-export function withLinePack(slides: Slide[], idOf: (nickname: string) => string | undefined): Slide[] {
-  if (slides.some(x => x.id.startsWith("ln"))) return slides;
-  const pack = linePack(idOf);
-  const end = slides.length && slides[slides.length - 1].template === "outro" ? slides.length - 1 : slides.length;
+
+// Add the LINE slides that are missing (optionally only some ids): after the last LINE slide already
+// in the deck, else just before the closing slide (or at the end).
+export function withLinePack(slides: Slide[], idOf: (nickname: string) => string | undefined, only?: (id: string) => boolean): Slide[] {
+  const have = new Set(slides.map(x => x.id));
+  const pack = linePack(idOf).filter(x => !have.has(x.id) && (!only || only(x.id)));
+  if (!pack.length) return slides;
+  let at = -1;
+  slides.forEach((x, k) => { if (x.id.startsWith("ln")) at = k; });
+  const end = at >= 0 ? at + 1 : slides.length && slides[slides.length - 1].template === "outro" ? slides.length - 1 : slides.length;
   return [...slides.slice(0, end), ...pack, ...slides.slice(end)];
 }

@@ -3,6 +3,7 @@
 //  ring  a soft "incoming Teams call"-style marimba loop, for the #1 song slide
 //  ping  a chat-notification chime when a new slide comes in
 //  pop   a tiny blip as list rows appear
+// By default the show plays the original sound files in public/sounds; these synth sounds are the fallback.
 // The organizers can swap ring/ping for their own short audio files (Admin → Wrapped 2026).
 // Browsers only allow sound after a click or key press, so the first slide is silent.
 
@@ -69,11 +70,14 @@ export function ring(times = 3): () => void {
   };
 }
 
-// An organizer-uploaded file instead of the built-in sound.
-export function playFile(url: string, loop = false): () => void {
+// A sound file (the site's own in /sounds, or one the organizers uploaded). If the file cannot be
+// played (missing, unsupported), `fallback` (a built-in synth sound) runs instead.
+export function playFile(url: string, loop = false, fallback?: () => (() => void) | void, volume = 0.9): () => void {
   if (!enabled) return () => {};
   const a = new Audio(url);
-  a.loop = loop; a.volume = 0.9;
-  void a.play().catch(() => {});
-  return () => { a.pause(); a.src = ""; };
+  a.loop = loop; a.volume = volume;
+  let stopFb: (() => void) | void;
+  let stopped = false;
+  void a.play().catch(e => { if (!stopped && fallback && (e as DOMException)?.name !== "NotAllowedError") stopFb = fallback(); });
+  return () => { stopped = true; a.pause(); a.src = ""; stopFb?.(); };
 }

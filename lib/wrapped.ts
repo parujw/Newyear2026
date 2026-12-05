@@ -12,6 +12,7 @@ export const TEMPLATES = {
   sentence: { label: "ประโยค + ตัวเลข", hint: "เช่น “ปีนี้คุณดื่มกาแฟไปทั้งหมด” 312 แก้ว แล้วต่อด้วยมุกปิดท้าย" },
   phrases: { label: "Top 5 คำฮิต (กล่องเรืองแสง)", hint: "5 วลีติดปากในกล่องนีออน เช่น ได้ยินเสียงไหมคะ" },
   awards: { label: "รางวัลแห่งปี (หลายรางวัล)", hint: "รายชื่อรางวัลขำๆ เผยทีละบรรทัด เช่น MVP of the Year: คนที่รับจบทุกงาน" },
+  chat: { label: "แชท LINE (ข้อความเด้งทีละอัน)", hint: "ข้อความเด้งขึ้นทีละบับเบิลแบบห้องแชท LINE · ใส่ชื่อคนส่ง · เวลา ในบรรทัดรอง" },
   song: { label: "เพลงที่ฟังมากที่สุด (ปกอัลบั้ม)", hint: "ปกอัลบั้ม + แผ่นเสียง เช่น #1 เสียงเรียกเข้า Teams" },
   outro: { label: "ปิดท้าย", hint: "รวมทุกคนที่ได้รางวัล + คำขอบคุณ" },
 } as const;
@@ -47,9 +48,12 @@ export type Slide = {
   memberIds: string[];
   items: ListItem[];
 };
-// Sounds for the show. null = the built-in Teams-style sounds made in the browser.
+// Sounds for the show. null = the sound files that ship with the site (public/sounds).
 export type Sounds = { ring: string | null; ping: string | null; on: boolean };
 export const NO_SOUNDS: Sounds = { ring: null, ping: null, on: true };
+// Original sounds made for this site (not Microsoft's or LINE's audio).
+export const DEFAULT_SOUND_FILES = { ring: "/sounds/ring-call.mp3", ping: "/sounds/ping-chat.mp3", pop: "/sounds/ping-pop.mp3" } as const;
+export const maxItems = (t: Template) => (t === "chat" ? 8 : 5);
 export type Wrapped = { slides: Slide[]; open: boolean; sounds: Sounds };
 const AUDIO = /^\/api\/assets\/[0-9a-f-]{36}$/;
 export function cleanSounds(v: unknown): Sounds {
@@ -154,7 +158,7 @@ export function cleanSlides(input: unknown, memberIds: Set<string>): Slide[] {
       caption: str(r.caption, 240),
       image: img(r.image),
       memberIds: (Array.isArray(r.memberIds) ? r.memberIds : []).filter((m): m is string => typeof m === "string" && memberIds.has(m)).slice(0, 12),
-      items: (Array.isArray(r.items) ? r.items : []).slice(0, 5).map(it => {
+      items: (Array.isArray(r.items) ? r.items : []).slice(0, maxItems(isTemplate(r.template) ? r.template : "topword")).map(it => {
         const o = (it ?? {}) as Record<string, unknown>;
         return { title: str(o.title, 80), sub: str(o.sub, 80), image: img(o.image) };
       }),
