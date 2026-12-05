@@ -8,6 +8,7 @@ import { ChudThaiGallery } from "./ChudThaiGallery";
 import { Confetti, type ConfettiHandle } from "./Confetti";
 import { sfx } from "./sound";
 import { LiveGoat } from "./ui";
+import { StepWho } from "./steps/StepWho";
 
 type Result = { tally: { id: string; votes: number }[]; goats: { id: string; mission: string; votes: number; caught: boolean }[]; allCaught: boolean; winners: string[] };
 type View = {
@@ -26,8 +27,9 @@ type View = {
   chudthai: ChudThaiPublic | null;
 };
 
-// /game — เกมจับแพะ on each member's phone. Each phone shows only its own role.
-export default function GoatGame() {
+// /game — เกมจับแพะ + Chud Thai on each member's phone. Each phone shows only its own role.
+// /vote — the goat vote on the day (its own link / QR code), same data.
+export default function GoatGame({ mode = "game" }: { mode?: "game" | "vote" }) {
   const [v, setV] = useState<View | null>(null);
   const [err, setErr] = useState<{ status: number; msg: string } | null>(null);
   const [flipped, setFlipped] = useState(false);
@@ -49,15 +51,9 @@ export default function GoatGame() {
 
   if (err && !v) {
     return (
-      <main className="gg gg--msg">
-        <Goat size={120} mood="wow" />
-        {err.status === 401 ? (
-          <>
-            <h1>เข้าสู่ระบบก่อนเล่น</h1>
-            <p>เปิดหน้าแรก เลือกชื่อของคุณ แล้วกลับมาที่ลิงก์นี้อีกครั้ง</p>
-            <a className="gg__btn" href="/">ไปหน้าแรก</a>
-          </>
-        ) : <><h1>โหลดเกมไม่สำเร็จ</h1><p>{err.msg}</p><button type="button" className="gg__btn" onClick={() => void load()}>ลองใหม่</button></>}
+      <main className={"gg" + (err.status === 401 ? "" : " gg--msg")}>
+        {err.status === 401 ? null : <Goat size={120} mood="wow" />}
+        {err.status === 401 ? <SignIn onIn={() => void load()} /> : <><h1>โหลดเกมไม่สำเร็จ</h1><p>{err.msg}</p><button type="button" className="gg__btn" onClick={() => void load()}>ลองใหม่</button></>}
       </main>
     );
   }
@@ -91,7 +87,7 @@ export default function GoatGame() {
         <LiveGoat size={64} hat="cap" mood="wink" moveKind="sway" />
         <div>
           <span className="gg__kicker">ปีใหม่ พ. แพะ แบ๊ะๆ 2027</span>
-          <h1>เกมจับแพะ</h1>
+          <h1>{mode === "vote" ? "โหวตจับแพะ" : "เกมจับแพะ"}</h1>
         </div>
       </header>
 
@@ -108,7 +104,7 @@ export default function GoatGame() {
         </section>
       ) : null}
 
-      {v.inGame && (v.phase === "playing" || v.phase === "voting") && v.role ? (
+      {mode === "game" && v.inGame && (v.phase === "playing" || v.phase === "voting") && v.role ? (
         <section className="gg__rolewrap">
           <p className="gg__hint">{flipped ? "ดูเสร็จแล้วแตะการ์ดเพื่อปิด" : "แตะการ์ดเพื่อดูบทบาทลับ · อย่าให้ใครเห็นจอ!"}</p>
           <button type="button" className={"gg__role" + (flipped ? " is-open" : "") + (flipped && v.role.goat ? " is-goat" : "")} onClick={flip} aria-label={flipped ? "ปิดบทบาท" : "เปิดดูบทบาท"}>
@@ -140,11 +136,23 @@ export default function GoatGame() {
         </section>
       ) : null}
 
-      {v.phase === "playing" && v.inGame ? (
+      {mode === "game" && v.phase === "playing" && v.inGame ? (
         <section className="gg__card gg__card--slim"><p>ยังไม่เปิดโหวต เก็บความลับไว้ให้ดี วันงานทีมจัดงานจะเปิดโหวต แล้วหน้านี้จะให้เลือกผู้ต้องสงสัย {goatLabel}</p></section>
       ) : null}
 
-      {v.phase === "voting" && v.inGame ? (
+      {mode === "game" && v.phase === "voting" && v.inGame ? (
+        <section className="gg__card gg__go">
+          <h2>เปิดโหวตจับแพะแล้ว!</h2>
+          <p>{v.myVote ? "คุณโหวตแล้ว แก้โหวตได้จนกว่าจะเฉลย" : `เลือกผู้ต้องสงสัย ${v.goatCount} คน`}</p>
+          <a className="gg__btn" href="/vote">{v.myVote ? "ดู / แก้โหวต" : "ไปโหวต"}</a>
+        </section>
+      ) : null}
+
+      {mode === "vote" && v.inGame && v.phase === "playing" ? (
+        <section className="gg__card"><h2>ยังไม่เปิดโหวต</h2><p>ทีมจัดงานจะเปิดโหวตวันงาน แล้วสแกน QR นี้อีกครั้ง</p><a className="gg__link" href="/game">ดูบทบาทลับของคุณ →</a></section>
+      ) : null}
+
+      {mode === "vote" && v.phase === "voting" && v.inGame ? (
         <section className="gg__card">
           <h2>โหวตจับแพะ</h2>
           <p>เลือก <b>{v.goatCount}</b> คนที่คิดว่าเป็นแพะ ({pick.length}/{v.goatCount}) · โหวตแล้ว {v.voted}/{v.total} คน</p>
@@ -165,13 +173,28 @@ export default function GoatGame() {
 
       {v.phase === "revealed" && v.result ? <Reveal v={v} r={v.result} byId={byId} /> : null}
 
-      {v.chudthai ? (
+      {mode === "game" && v.chudthai ? (
         <section className="gg__card">
           <h2>Mission 1 · Chud Thai</h2>
           <ChudThaiGallery ct={v.chudthai} />
         </section>
       ) : null}
     </main>
+  );
+}
+
+// Signing in right here (QR codes lead straight to /vote): pick your name + answer your unlock words.
+function SignIn({ onIn }: { onIn: () => void }) {
+  const [members, setMembers] = useState<PublicMember[]>([]);
+  const [msg, setMsg] = useState("");
+  useEffect(() => { api<{ members: PublicMember[] }>("/api/public").then(d => setMembers(d.members)).catch(() => setMsg("โหลดรายชื่อไม่สำเร็จ ลองใหม่อีกครั้ง")); }, []);
+  const toast = (t: string) => { setMsg(t); setTimeout(() => setMsg(""), 4000); };
+  return (
+    <>
+      <p className="gg__hint">เลือกชื่อของคุณก่อน (ครั้งเดียวต่อเครื่อง)</p>
+      <StepWho members={members} onIn={onIn} toast={toast} />
+      {msg ? <div className="toast" role="status">{msg}</div> : null}
+    </>
   );
 }
 

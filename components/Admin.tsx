@@ -1124,7 +1124,7 @@ function GameEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =>
           · ท้ายงานเปิดโหวต ทุกคนเลือกผู้ต้องสงสัย {g.goatCount} คน · แพะที่ได้โหวตติดอันดับ {g.goatCount} คนแรก (เสมอกันที่เส้น = ถูกจับ) ถือว่าถูกจับ
           · <b>จับได้ครบ → ทุกคนยกเว้นแพะได้รางวัล</b> · <b>แพะตัวไหนรอด → แพะที่รอดได้รางวัล</b></p>
         <p className="muted">ทีมจัดงานก็ไม่เห็นว่าใครเป็นแพะจนกว่าจะกดเฉลย (เห็นแค่จำนวนคนที่เปิดดูบทบาท/โหวตแล้ว)</p>
-        <p className="muted"><b>ลำดับที่แนะนำ:</b> กด “สุ่มแพะ + เริ่มเกม” ได้เลยตั้งแต่ก่อนวันงาน แล้วส่งลิงก์ <b>/game</b> ให้ทุกคนเปิดการ์ดดูบทบาท (ยังโหวตไม่ได้) · วันงานค่อยกด “เปิดโหวต” แล้ว “ปิดโหวต + เฉลย” บนจอใหญ่</p>
+        <p className="muted"><b>ลำดับที่แนะนำ:</b> กด “สุ่มแพะ + เริ่มเกม” ได้เลยตั้งแต่ก่อนวันงาน แล้วส่งลิงก์ <b>/game</b> ให้ทุกคนเปิดการ์ดดูบทบาทและกติกา Chud Thai (ยังโหวตไม่ได้) · วันงานพิมพ์ <b>QR โหวตแพะ</b> (ลิงก์ /vote) ไปวางให้ทีมงานสแกน กด “เปิดโหวต” แล้ว “ปิดโหวต + เฉลย” บนจอใหญ่</p>
         <div className="tiles">
           <div className="tile"><b>{GPHASE[g.phase]}</b><span>สถานะ</span></div>
           <div className="tile"><b>{n}</b><span>ผู้เล่น</span></div>
@@ -1139,7 +1139,10 @@ function GameEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =>
           {g.phase === "playing" ? <button type="button" className="abtn" disabled={busy} onClick={() => confirm("เปิดโหวตจับแพะ?") && void act({ action: "voting" }, "เปิดโหวตแล้ว")}>เปิดโหวต</button> : null}
           {g.phase === "voting" ? <button type="button" className="abtn abtn--pink" disabled={busy} onClick={() => confirm(`เฉลยตอนนี้? (โหวตแล้ว ${g.voted}/${n} คน) หลังเฉลยโหวตเพิ่มไม่ได้`) && void act({ action: "reveal" }, "เฉลยแล้ว")}>ปิดโหวต + เฉลย</button> : null}
           <a className="abtn abtn--ghost" href="/game/screen" target="_blank" rel="noreferrer">เปิดจอใหญ่ ↗</a>
-          <a className="abtn abtn--ghost" href="/game" target="_blank" rel="noreferrer">หน้าผู้เล่น /game ↗</a>
+          <a className="abtn abtn--ghost" href="/game" target="_blank" rel="noreferrer">หน้าการ์ด + กติกา /game ↗</a>
+          <a className="abtn abtn--ghost" href="/vote" target="_blank" rel="noreferrer">หน้าโหวต /vote ↗</a>
+          <a className="abtn abtn--pink" href="/qr/vote" target="_blank" rel="noreferrer">พิมพ์ QR โหวตแพะ ↗</a>
+          <a className="abtn abtn--ghost" href="/qr/game" target="_blank" rel="noreferrer">พิมพ์ QR การ์ด ↗</a>
         </div>
         {g.result ? (
           <div className="gadm__res">
@@ -1271,6 +1274,7 @@ function ChudThaiEditor({ say }: { say: (t: string, bad?: boolean) => void }) {
             ? <button type="button" className="abtn abtn--ghost" disabled={!!busy} onClick={() => confirm("ปิดโหวต?") && void save({ pollOpen: false }, "ปิดโหวตแล้ว")}>ปิดโหวต</button>
             : <button type="button" className="abtn abtn--pink" disabled={!!busy || !Object.keys(c.photos).length} onClick={() => void save({ pollOpen: true }, "เปิดโหวตแล้ว")}>เปิดโหวต</button>}
           <a className="abtn abtn--ghost" href="/pollchudthai" target="_blank" rel="noreferrer">เปิดหน้าโพล ↗</a>
+          <a className="abtn abtn--ghost" href="/qr/poll" target="_blank" rel="noreferrer">พิมพ์ QR โพล ↗</a>
           <a className="abtn abtn--ghost" href="/chudthai/screen" target="_blank" rel="noreferrer">จอประกาศในห้องประชุม ↗</a>
           <button type="button" className="abtn abtn--ghost" onClick={() => { void navigator.clipboard?.writeText(pollUrl).then(() => say("คัดลอกลิงก์แล้ว")); }}>คัดลอกลิงก์</button>
           <span className="muted">สถานะ: {c.pollOpen ? "เปิดโหวตอยู่" : "ปิดโหวต"} · โหวตทั้งหมด {c.votes.length} คน</span>

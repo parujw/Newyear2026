@@ -117,7 +117,9 @@ export default function GameScreen({ start = "game" }: { start?: "game" | "chud"
             </>
           ) : (
             <>
-              <p className="gs__sub">เปิดโหวตแล้ว! เลือกผู้ต้องสงสัย {g.goatCount} คนใน <b>/game</b></p>
+              <p className="gs__sub">เปิดโหวตแล้ว! สแกน QR เลือกผู้ต้องสงสัย {g.goatCount} คน</p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="gs__qr" src="/api/qr?p=/vote" alt="QR โหวตจับแพะ" />
               <Meter label="โหวตแล้ว" a={g.voted} b={n} />
             </>
           )}
