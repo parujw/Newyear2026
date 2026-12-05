@@ -1267,7 +1267,7 @@ function ChudThaiEditor({ say }: { say: (t: string, bad?: boolean) => void }) {
 
       <section className="acard">
         <h3>โพลจากหน่วยงานอื่น · /pollchudthai</h3>
-        <p className="muted">ส่งลิงก์นี้ให้หน่วยงานอื่น: <b>{pollUrl}</b> · ผู้โหวตต้องกรอกชื่อและเลือกหน่วยงาน (รยย. ผคย. ผรย. พฮย. พคย. กยย. ธม.) · โหวตได้คนละ 1 ทีม ถ้าชื่อ+หน่วยงานซ้ำ ระบบนับครั้งล่าสุด
+        <p className="muted">ส่งลิงก์นี้ให้หน่วยงานอื่น: <b>{pollUrl}</b> · กรรมการใส่ชื่อเล่นและเลือกหน่วยงาน (รยย. ผคย. ผรย. พฮย. พคย. กยย. ธม.) · ชื่อเล่น+หน่วยงานโหวตได้ครั้งเดียว ถ้าซ้ำระบบจะบอกว่าโหวตไปแล้ว ให้เติมคำต่อท้ายชื่อเล่น
           · หน้าโพลไม่แสดงผลโหวต · โพลใช้รูปที่อัปโหลดด้านบน (ไม่ต้องกดประกาศก่อน)</p>
         <div className="arow">
           {c.pollOpen
@@ -1337,7 +1337,7 @@ function ChudThaiEditor({ say }: { say: (t: string, bad?: boolean) => void }) {
         </div>
         {showVoters ? (
           <table className="atable">
-            <thead><tr><th>เวลา</th><th>ชื่อ</th><th>หน่วยงาน</th><th>โหวตให้</th></tr></thead>
+            <thead><tr><th>เวลา</th><th>ชื่อเล่น</th><th>หน่วยงาน</th><th>โหวตให้</th></tr></thead>
             <tbody>{c.votes.map((v, k) => <tr key={k}><td>{when(v.at)}</td><td>{v.name}</td><td>{v.unit}</td><td>ทีม {v.team}</td></tr>)}</tbody>
           </table>
         ) : null}

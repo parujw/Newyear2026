@@ -81,16 +81,24 @@ export function editChudThai(c: ChudThai, b: Record<string, unknown>, photoUrl: 
   return next;
 }
 
-// One vote per person: the same name + department again replaces the earlier vote.
-export const voterKey = (name: string, unit: string) => unit + "|" + name.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+// One vote per judge: a nickname + department votes once. A nickname already used in that department
+// is refused (the judge adds a word to make it their own, e.g. แนน → แนนโน๊ะ). Spaces and case don't count.
+export const voterKey = (name: string, unit: string) => unit + "|" + name.normalize("NFC").replace(/\s+/g, "").toLowerCase();
+export const takenMessage = (name: string, unit: string) =>
+  `ชื่อเล่น “${name}” ของ ${unit} โหวตไปแล้ว ถ้าคุณยังไม่ได้โหวต ให้เติมคำต่อท้ายชื่อเล่น เช่น แนน → แนนโน๊ะ`;
+
+export function checkVoter(b: Record<string, unknown>): { name: string; unit: string } {
+  const name = typeof b.name === "string" ? b.name.replace(/\s+/g, " ").trim().slice(0, 30) : "";
+  if (name.length < 2) throw new Error("กรอกชื่อเล่นก่อนโหวต");
+  if (!isUnit(b.unit)) throw new Error("เลือกหน่วยงานก่อนโหวต");
+  return { name, unit: b.unit };
+}
 
 export function checkVote(b: Record<string, unknown>): Vote {
-  const name = typeof b.name === "string" ? b.name.replace(/\s+/g, " ").trim().slice(0, 60) : "";
-  if (name.length < 2) throw new Error("กรอกชื่อ-นามสกุลก่อนโหวต");
-  if (!isUnit(b.unit)) throw new Error("เลือกหน่วยงานก่อนโหวต");
+  const who = checkVoter(b);
   const team = Number(b.team);
   if (!isTeam(team)) throw new Error("เลือกทีมที่ชอบก่อนโหวต");
-  return { name, unit: b.unit, team };
+  return { ...who, team };
 }
 
 export function scores(c: ChudThai, votes: Vote[]): Score[] {

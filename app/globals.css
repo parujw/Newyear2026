@@ -1324,3 +1324,4 @@ body:has(.sp) { background: #ece6f5; }
   .qrp__kicker { font-size: 16px; } .qrp__sheet h1 { font-size: 60px; } .qrp__url, .qrp__sheet ol { font-size: 20px; }
 }
 .gs__qr { width: 26vh; height: 26vh; background: #fff; padding: 1vh; border-radius: 16px; }
+.poll__badge { justify-self: start; font-family: var(--display); font-weight: 700; font-size: 14px; color: var(--ink); background: var(--gold); border-radius: 99px; padding: 3px 12px; }

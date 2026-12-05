@@ -326,7 +326,11 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal((await outsider("/api/poll/chudthai", { json: { name: "สมชาย ใจดี", unit: "บขย.", team: 1 } })).status, 400, "unit must be in the list");
   assert.equal((await outsider("/api/poll/chudthai", { json: { name: "สมชาย ใจดี", unit: "ธม.", team: 2 } })).status, 400, "team without a photo");
   assert.equal((await outsider("/api/poll/chudthai", { json: { name: "สมชาย ใจดี", unit: "ธม.", team: 1 } })).status, 200);
-  assert.equal((await outsider("/api/poll/chudthai", { json: { name: " สมชาย  ใจดี ", unit: "ธม.", team: 1 } })).status, 200, "same person again replaces");
+  const again = await outsider("/api/poll/chudthai", { json: { name: "สมชายใจดี", unit: "ธม.", team: 1 } });
+  assert.equal(again.status, 409, "a nickname + department votes once");
+  assert.match(again.data.error, /โหวตไปแล้ว/);
+  assert.equal((await outsider("/api/poll/chudthai", { json: { action: "check", name: "สมชาย ใจดี", unit: "ธม." } })).status, 409);
+  assert.equal((await outsider("/api/poll/chudthai", { json: { action: "check", name: "สมชาย ใจดี", unit: "รยย." } })).status, 200, "same nickname, other department");
   assert.equal((await outsider("/api/poll/chudthai", { json: { name: "สมหญิง", unit: "รยย.", team: 1 } })).status, 200);
   let ctv = (await admin("/api/admin/chudthai")).data;
   assert.equal(ctv.votes.length, 2);

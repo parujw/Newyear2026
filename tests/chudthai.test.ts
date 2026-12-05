@@ -37,6 +37,8 @@ test("edits change only the given keys; votes are checked", () => {
   assert.throws(() => checkVote({ name: "ก", unit: "รยย.", team: 1 }), /ชื่อ/);
   assert.throws(() => checkVote({ name: "สมชาย", unit: "บขย.", team: 1 }), /หน่วยงาน/);
   assert.throws(() => checkVote({ name: "สมชาย", unit: "ธม.", team: 5 }), /ทีม/);
-  assert.deepEqual(checkVote({ name: "  สมชาย   ใจดี ", unit: "ธม.", team: "2" }), { name: "สมชาย ใจดี", unit: "ธม.", team: 2 });
-  assert.equal(voterKey("สมชาย  ใจดี", "ธม."), voterKey(" สมชาย ใจดี", "ธม."));
+  assert.deepEqual(checkVote({ name: "  แนน   โน๊ะ ", unit: "ธม.", team: "2" }), { name: "แนน โน๊ะ", unit: "ธม.", team: 2 });
+  assert.equal(voterKey("แนน โน๊ะ", "ธม."), voterKey("แนนโน๊ะ", "ธม."), "spaces don't make a new name");
+  assert.notEqual(voterKey("แนน", "ธม."), voterKey("แนน", "รยย."), "same nickname in another department is fine");
+  assert.notEqual(voterKey("แนน", "ธม."), voterKey("แนนโน๊ะ", "ธม."));
 });
