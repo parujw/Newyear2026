@@ -14,7 +14,9 @@ export type Me = {
   drawn: boolean;
   canReveal: boolean;
   counts: { total: number; yes: number; drawIn: number; replied: number; drawn: number };
+  chudthai?: ChudThaiPublic | null;
 };
+export type ChudThaiPublic = { photos: Record<string, string>; winner: number | null };
 export type Reveal = { first: boolean; receiver: PublicMember; wish: string | null; roster: PublicMember[] };
 
 export class ApiError extends Error {

@@ -29,7 +29,7 @@ type State = {
   event: EventSettings; library: LibraryItem[]; uploads: { url: string; type: string; at: string }[];
   audit: AuditRow[]; budget: BudgetRow[];
 };
-type Tab = "overview" | "members" | "teams" | "event" | "draw" | "lucky" | "wrapped" | "budget" | "log";
+type Tab = "overview" | "members" | "teams" | "event" | "draw" | "lucky" | "game" | "wrapped" | "budget" | "log";
 
 const PHASE_TH: Record<Phase, string> = {
   open: "เปิดให้จับอยู่", closed: "พักการจับฉลาก", matched: "พักการจับฉลาก", revealing: "พักการจับฉลาก", ended: "พักการจับฉลาก",
@@ -78,7 +78,7 @@ export default function Admin() {
   if (authed === false) return <Login onIn={() => void load()} />;
   if (!st) return <div className="adm adm--boot">กำลังโหลด…</div>;
 
-  const tabs: [Tab, string][] = [["overview", "ภาพรวม"], ["members", "สมาชิก"], ["teams", "ทีมแพะ"], ["event", "ข้อมูลงาน"], ["draw", "จับฉลาก"], ["lucky", "Lucky Draw"], ["wrapped", "Wrapped 2026"], ["budget", "งบประมาณ"], ["log", "Audit Log"]];
+  const tabs: [Tab, string][] = [["overview", "ภาพรวม"], ["members", "สมาชิก"], ["teams", "ทีมแพะ"], ["event", "ข้อมูลงาน"], ["draw", "จับฉลาก"], ["lucky", "Lucky Draw"], ["game", "เกมจับแพะ · Chud Thai"], ["wrapped", "Wrapped 2026"], ["budget", "งบประมาณ"], ["log", "Audit Log"]];
   return (
     <div className="adm">
       <header className="adm__bar">
@@ -95,6 +95,7 @@ export default function Admin() {
           tab === "event" ? <EventEditor st={st} run={run} say={say} /> :
           tab === "draw" ? <Draw st={st} run={run} /> :
           tab === "lucky" ? <LuckyEditor st={st} say={say} /> :
+          tab === "game" ? <GameEditor st={st} say={say} /> :
           tab === "wrapped" ? <WrappedEditor st={st} say={say} /> :
           tab === "budget" ? <Budget st={st} run={run} /> :
           <Log rows={st.audit} />}
@@ -1062,5 +1063,180 @@ function LuckyEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =
         </div>
       </section>
     </>
+  );
+}
+
+// ───────── เกมจับแพะ (/game) + Chud Thai team photos ─────────
+type GResult = { tally: { id: string; votes: number }[]; goats: { id: string; mission: string; votes: number; caught: boolean }[]; allCaught: boolean; winners: string[] };
+type GView = { phase: "off" | "playing" | "voting" | "revealed"; goatCount: number; missionList: string[]; players: string[]; seen: number; voted: number; result: GResult | null };
+type CTState = { photos: Record<string, string>; winner: number | null; published: boolean };
+const GPHASE: Record<GView["phase"], string> = { off: "ยังไม่เริ่ม", playing: "กำลังเล่น (แพะได้รับภารกิจแล้ว)", voting: "เปิดโหวต", revealed: "เฉลยแล้ว" };
+
+function GameEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) => void }) {
+  const [g, setG] = useState<GView | null>(null);
+  const [count, setCount] = useState(2);
+  const [players, setPlayers] = useState<string[]>([]);
+  const [missions, setMissions] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [reason, setReason] = useState("");
+  const nick = (id: string) => st.members.find(m => m.id === id)?.nickname ?? "?";
+
+  const take = (d: GView, keep = false) => {
+    setG(d);
+    if (!keep) { setCount(d.goatCount); setPlayers(d.players); setMissions(d.missionList.join("\n")); setDirty(false); }
+  };
+  const load = useCallback(async () => {
+    try { take(await api<GView>("/api/admin/game")); } catch (e) { say(e instanceof Error ? e.message : "โหลดไม่สำเร็จ", true); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [say]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (dirty) return;
+    const t = setInterval(() => { api<GView>("/api/admin/game").then(d => take(d)).catch(() => {}); }, 6000);
+    return () => clearInterval(t);
+  }, [dirty]);
+
+  if (!g) return <section className="acard"><p>กำลังโหลด…</p></section>;
+  const off = g.phase === "off";
+  const save = async () => {
+    setBusy(true);
+    try { take(await api<GView>("/api/admin/game", { method: "PUT", json: { goatCount: count, players, missionList: missions.split("\n") } })); say("บันทึกการตั้งค่าเกมแล้ว"); return true; }
+    catch (e) { say(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ", true); return false; }
+    finally { setBusy(false); }
+  };
+  const act = async (json: Record<string, unknown>, ok: string) => {
+    setBusy(true);
+    try { take(await api<GView>("/api/admin/game", { json })); say(ok); return true; }
+    catch (e) { say(e instanceof Error ? e.message : "ไม่สำเร็จ", true); return false; }
+    finally { setBusy(false); }
+  };
+  const n = g.players.length;
+
+  return (
+    <>
+      <section className="acard">
+        <h2>เกมจับแพะ · สปายแพะ</h2>
+        <p className="muted">ระบบสุ่ม <b>แพะ {g.goatCount} ตัว</b> จากผู้เล่น แต่ละตัวได้ภารกิจลับคนละข้อ ทุกคนเปิด <b>/game</b> บนมือถือแล้วเห็นแค่บทบาทของตัวเอง (แพะเห็นเพื่อนแพะด้วยกัน)
+          · ท้ายงานเปิดโหวต ทุกคนเลือกผู้ต้องสงสัย {g.goatCount} คน · แพะที่ได้โหวตติดอันดับ {g.goatCount} คนแรก (เสมอกันที่เส้น = ถูกจับ) ถือว่าถูกจับ
+          · <b>จับได้ครบ → ทุกคนยกเว้นแพะได้รางวัล</b> · <b>แพะตัวไหนรอด → แพะที่รอดได้รางวัล</b></p>
+        <p className="muted">ทีมจัดงานก็ไม่เห็นว่าใครเป็นแพะจนกว่าจะกดเฉลย (เห็นแค่จำนวนคนที่เปิดดูบทบาท/โหวตแล้ว)</p>
+        <div className="tiles">
+          <div className="tile"><b>{GPHASE[g.phase]}</b><span>สถานะ</span></div>
+          <div className="tile"><b>{n}</b><span>ผู้เล่น</span></div>
+          <div className="tile"><b>{off ? "—" : `${g.seen}/${n}`}</b><span>เปิดดูบทบาทแล้ว</span></div>
+          <div className="tile"><b>{g.phase === "voting" || g.phase === "revealed" ? `${g.voted}/${n}` : "—"}</b><span>โหวตแล้ว</span></div>
+        </div>
+        <div className="arow">
+          {off ? <button type="button" className="abtn" disabled={busy} onClick={async () => {
+            if (dirty && !(await save())) return;
+            if (confirm(`สุ่มแพะ ${count} ตัวจากผู้เล่น ${players.length} คน แล้วเริ่มเกม?\nหลังเริ่มแล้วแก้การตั้งค่าไม่ได้ (ต้อง Reset)`)) void act({ action: "start" }, "สุ่มแพะแล้ว เกมเริ่ม!");
+          }}>สุ่มแพะ + เริ่มเกม</button> : null}
+          {g.phase === "playing" ? <button type="button" className="abtn" disabled={busy} onClick={() => confirm("เปิดโหวตจับแพะ?") && void act({ action: "voting" }, "เปิดโหวตแล้ว")}>เปิดโหวต</button> : null}
+          {g.phase === "voting" ? <button type="button" className="abtn abtn--pink" disabled={busy} onClick={() => confirm(`เฉลยตอนนี้? (โหวตแล้ว ${g.voted}/${n} คน) หลังเฉลยโหวตเพิ่มไม่ได้`) && void act({ action: "reveal" }, "เฉลยแล้ว")}>ปิดโหวต + เฉลย</button> : null}
+          <a className="abtn abtn--ghost" href="/game/screen" target="_blank" rel="noreferrer">เปิดจอใหญ่ ↗</a>
+          <a className="abtn abtn--ghost" href="/game" target="_blank" rel="noreferrer">หน้าผู้เล่น /game ↗</a>
+        </div>
+        {g.result ? (
+          <div className="gadm__res">
+            <p><b>{g.result.allCaught ? "จับแพะได้ครบ → ทุกคนยกเว้นแพะได้รางวัล" : "แพะรอด → แพะที่รอดได้รางวัล"}</b> ({g.result.winners.length} คน)</p>
+            <ul>{g.result.goats.map(x => <li key={x.id}>แพะ <b>{nick(x.id)}</b> · {x.votes} โหวต · {x.caught ? "ถูกจับ" : "รอด"} · ภารกิจ: {x.mission}</li>)}</ul>
+            <p className="muted">ผู้ได้รางวัล: {g.result.winners.map(nick).join(", ")}</p>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="acard">
+        <h3>ตั้งค่า {off ? "" : "(ล็อกแล้ว เพราะเกมเริ่มแล้ว)"}</h3>
+        <label className="afield" style={{ maxWidth: 240 }}><span>จำนวนแพะ</span>
+          <select value={count} disabled={!off} onChange={e => { setCount(Number(e.target.value)); setDirty(true); }}>
+            <option value={1}>1 ตัว</option><option value={2}>2 ตัว</option><option value={3}>3 ตัว</option>
+          </select>
+        </label>
+        <p className="muted">ผู้เล่น ({players.length} คน) · กดชื่อเพื่อเอาออก/ใส่กลับ · ค่าเริ่มต้น = ทุกคนที่ไม่ได้ตอบว่าไม่ไป</p>
+        <div className="wchips">
+          {st.members.map(m => {
+            const on = players.includes(m.id);
+            return (
+              <button key={m.id} type="button" className={"wchip" + (on ? " is-on" : "")} aria-pressed={on} disabled={!off}
+                onClick={() => { setPlayers(x => (on ? x.filter(i => i !== m.id) : [...x, m.id])); setDirty(true); }}>
+                {m.nickname}{m.rsvp === "no" ? " (ไม่ไป)" : ""}
+              </button>
+            );
+          })}
+        </div>
+        <label className="afield"><span>ภารกิจลับ (บรรทัดละ 1 ข้อ · แพะแต่ละตัวได้คนละข้อแบบสุ่ม)</span>
+          <textarea rows={8} value={missions} disabled={!off} onChange={e => { setMissions(e.target.value); setDirty(true); }} />
+        </label>
+        <div className="arow">
+          <button type="button" className="abtn" disabled={busy || !dirty || !off} onClick={() => void save()}>{dirty ? "บันทึกการตั้งค่า" : "บันทึกแล้ว"}</button>
+          {dirty ? <button type="button" className="abtn abtn--ghost" onClick={() => take(g)}>ยกเลิกการแก้ไข</button> : null}
+        </div>
+      </section>
+
+      <ChudThaiEditor say={say} />
+
+      <section className="acard danger">
+        <h3>Reset เกมจับแพะ</h3>
+        <p className="muted">ล้างแพะ ภารกิจ และโหวตทั้งหมด กลับไปก่อนเริ่มเกม (การตั้งค่ายังอยู่) บันทึกลง Audit Log</p>
+        <div className="arow">
+          <label className="afield"><span>เหตุผล</span><input value={reason} onChange={e => setReason(e.target.value)} /></label>
+          <label className="afield"><span>พิมพ์ RESET เพื่อยืนยัน</span><input value={confirmText} onChange={e => setConfirmText(e.target.value)} /></label>
+          <button type="button" className="abtn abtn--danger" disabled={busy || confirmText !== "RESET" || !reason.trim()}
+            onClick={async () => { if (await act({ action: "reset", confirm: confirmText, reason }, "Reset เกมแล้ว")) { setConfirmText(""); setReason(""); } }}>Reset เกม</button>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function ChudThaiEditor({ say }: { say: (t: string, bad?: boolean) => void }) {
+  const [c, setC] = useState<CTState | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => { api<CTState>("/api/admin/chudthai").then(setC).catch(e => say(e instanceof Error ? e.message : "โหลดไม่สำเร็จ", true)); }, [say]);
+  if (!c) return <section className="acard"><p>กำลังโหลด…</p></section>;
+  const save = async (next: CTState, ok: string) => {
+    setBusy("save");
+    try { setC(await api<CTState>("/api/admin/chudthai", { method: "PUT", json: next })); say(ok); }
+    catch (e) { say(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ", true); }
+    finally { setBusy(null); }
+  };
+  return (
+    <section className="acard">
+      <h3>Mission 1 · Chud Thai · รูปแต่ละทีม</h3>
+      <p className="muted">อัปโหลดรูปทีมละ 1 รูป (บันทึกทันที) · เลือกทีมชนะได้ · กด <b>ประกาศ</b> แล้วทุกคนจะเห็นรูปในหน้ากิจกรรมและหน้า /game · บนจอใหญ่ /game/screen กด C เพื่อโชว์รูป แล้วกด → ประกาศทีมชนะ</p>
+      <div className="ctadm">
+        {TEAMS.map(t => {
+          const src = c.photos[String(t.n)];
+          return (
+            <div key={t.n} className="ctadm__team" style={{ borderColor: t.color }}>
+              <b>ทีม {t.n}</b><small>{t.name}</small>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {src ? <img src={src} alt={"ทีม " + t.n} /> : <div className="ctadm__none">ยังไม่มีรูป</div>}
+              <label className="abtn abtn--ghost abtn--sm">
+                {busy === "t" + t.n ? "กำลังอัปโหลด…" : src ? "เปลี่ยนรูป" : "อัปโหลดรูป"}
+                <input type="file" accept="image/*" hidden onChange={async e => {
+                  const f = e.target.files?.[0]; e.target.value = "";
+                  if (!f) return;
+                  setBusy("t" + t.n);
+                  try { const url = await upload(f); await save({ ...c, photos: { ...c.photos, [t.n]: url } }, `บันทึกรูปทีม ${t.n} แล้ว`); }
+                  catch (err) { say(err instanceof Error ? err.message : "อัปโหลดไม่สำเร็จ", true); setBusy(null); }
+                }} />
+              </label>
+              {src ? <button type="button" className="abtn abtn--ghost abtn--sm" disabled={!!busy} onClick={() => { const p = { ...c.photos }; delete p[String(t.n)]; void save({ ...c, photos: p }, "ลบรูปแล้ว"); }}>ลบรูป</button> : null}
+              <label className="ctadm__win"><input type="radio" name="ctwin" checked={c.winner === t.n} disabled={!!busy} onChange={() => void save({ ...c, winner: t.n }, `ตั้งทีม ${t.n} เป็นทีมชนะ`)} /> ทีมชนะ</label>
+            </div>
+          );
+        })}
+      </div>
+      <div className="arow">
+        {c.winner ? <button type="button" className="abtn abtn--ghost" disabled={!!busy} onClick={() => void save({ ...c, winner: null }, "ล้างทีมชนะแล้ว")}>ยังไม่เลือกทีมชนะ</button> : null}
+        {c.published
+          ? <button type="button" className="abtn abtn--ghost" disabled={!!busy} onClick={() => void save({ ...c, published: false }, "ซ่อนรูปจากผู้ร่วมงานแล้ว")}>ซ่อนจากผู้ร่วมงาน</button>
+          : <button type="button" className="abtn abtn--pink" disabled={!!busy || !Object.keys(c.photos).length} onClick={() => void save({ ...c, published: true }, "ประกาศแล้ว ทุกคนเห็นรูปแล้ว")}>ประกาศให้ทุกคนเห็น</button>}
+        <span className="muted">{c.published ? "สถานะ: ประกาศแล้ว" : "สถานะ: ยังไม่ประกาศ (เห็นแค่ทีมจัดงาน)"}</span>
+      </div>
+    </section>
   );
 }

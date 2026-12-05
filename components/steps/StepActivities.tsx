@@ -4,6 +4,7 @@ import type { Activity } from "@/lib/seed";
 import { GiftBox, Horse, Kart, Portrait, Sparkle } from "../Art";
 import { TEAMS } from "@/lib/teams";
 import { TeamDraw } from "../TeamDraw";
+import { ChudThaiGallery } from "../ChudThaiGallery";
 import { fullName } from "../api";
 import type { Ctx } from "../Journey";
 import { BigButton, LiveGoat, StepHeader } from "../ui";
@@ -90,6 +91,9 @@ export function StepActivities({ c }: { c: Ctx }) {
             <p className="act__body">{a.body}</p>
             {a.items?.length ? (
               <ul className="act__items">{a.items.map(t => <li key={t}>{t}</li>)}</ul>
+            ) : null}
+            {a.key === "costume" && c.me.chudthai ? (
+              <div className="act__results"><h4>ผลงานแต่ละทีม</h4><ChudThaiGallery ct={c.me.chudthai} myTeam={c.me.member.team} /></div>
             ) : null}
           </motion.article>
         ))}

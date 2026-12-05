@@ -269,4 +269,52 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.ok(rs.data.prizes.every(p => p.status === "ready") && rs.data.forfeits.length === 0);
   const log = (await admin("/api/admin/state")).data.audit.map(a => a.action);
   for (const a of ["lucky_edit", "lucky_spin", "lucky_claim", "lucky_forfeit", "lucky_reset"]) assert.ok(log.includes(a), "audit " + a);
+
+  // เกมจับแพะ: each player sees only their own role; organizers don't see the goats before the reveal
+  assert.equal((await people[1].c("/api/admin/game")).status, 401);
+  const ids = people.map(p => p.m.id);
+  assert.equal((await admin("/api/admin/game", { method: "PUT", json: { goatCount: 2, players: ids } })).status, 200);
+  assert.equal((await people[0].c("/api/game")).data.phase, "off");
+  const started = await admin("/api/admin/game", { json: { action: "start" } });
+  assert.equal(started.status, 200);
+  assert.ok(!("goats" in started.data) && !("missions" in started.data) && started.data.result === null, "no goats in the organizers' view");
+  assert.equal((await admin("/api/admin/game", { method: "PUT", json: { goatCount: 3 } })).status, 409);
+  const views = await Promise.all(people.map(p => p.c("/api/game")));
+  const goatIds = views.flatMap((v, k) => (v.data.role?.goat ? [ids[k]] : []));
+  assert.equal(goatIds.length, 2);
+  for (const v of views) {
+    assert.ok(!("goats" in v.data) && v.data.result === null);
+    if (v.data.role.goat) assert.equal(v.data.role.partners.length, 1);
+    else assert.ok(!JSON.stringify(v.data).includes("mission"), "a catcher never sees missions or goats");
+  }
+  assert.equal((await people[0].c("/api/game", { json: { action: "vote", targets: ids.slice(1, 3) } })).status, 409, "no voting before it opens");
+  assert.equal((await people[0].c("/api/game", { json: { action: "seen" } })).data.seen, true);
+  assert.equal((await admin("/api/admin/game")).data.seen, 1);
+  await admin("/api/admin/game", { json: { action: "voting" } });
+  // everyone votes for the two goats (goats vote for two others)
+  for (const [k, p] of people.entries()) {
+    const t = goatIds.includes(ids[k]) ? ids.filter(x => !goatIds.includes(x)).slice(0, 2) : goatIds;
+    assert.equal((await p.c("/api/game", { json: { action: "vote", targets: t } })).status, 200);
+  }
+  const mid = await admin("/api/admin/game");
+  assert.equal(mid.data.voted, people.length);
+  assert.equal(mid.data.result, null);
+  const rev = await admin("/api/admin/game", { json: { action: "reveal" } });
+  assert.ok(rev.data.result.allCaught);
+  assert.deepEqual([...rev.data.result.goats.map(g => g.id)].sort(), [...goatIds].sort());
+  const mine = (await people[0].c("/api/game")).data;
+  assert.equal(mine.iWon, !goatIds.includes(ids[0]));
+  assert.equal((await admin("/api/admin/game", { json: { action: "reset", confirm: "RESET" } })).status, 400, "reset needs a reason");
+  assert.equal((await admin("/api/admin/game", { json: { action: "reset", confirm: "RESET", reason: "ทดสอบ" } })).data.phase, "off");
+
+  // Chud Thai photos: hidden from members until published; only app image urls
+  assert.equal((await people[1].c("/api/admin/chudthai", { method: "PUT", json: { published: true } })).status, 401);
+  assert.equal((await admin("/api/admin/chudthai", { method: "PUT", json: { photos: { 1: "https://evil.example/x.jpg" } } })).status, 400);
+  const photo = "/api/assets/00000000-0000-4000-8000-000000000000";
+  assert.equal((await admin("/api/admin/chudthai", { method: "PUT", json: { photos: { 1: photo }, winner: 1, published: false } })).status, 200);
+  assert.equal((await people[0].c("/api/me")).data.chudthai, null);
+  await admin("/api/admin/chudthai", { method: "PUT", json: { photos: { 1: photo }, winner: 1, published: true } });
+  assert.deepEqual((await people[0].c("/api/me")).data.chudthai, { photos: { 1: photo }, winner: 1 });
+  const log2 = (await admin("/api/admin/state")).data.audit.map(a => a.action);
+  for (const a of ["game_config", "game_start", "game_vote", "game_reveal", "game_reset", "chudthai_save"]) assert.ok(log2.includes(a), "audit " + a);
 });

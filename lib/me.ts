@@ -3,6 +3,7 @@ import { solvedLine } from "./unlock";
 import { getDrawState, getEvent, getMember, listMembers, publicMember, receiverOf, type DB, type MemberRow } from "./db";
 import { HttpError } from "./http";
 import { memberId } from "./auth";
+import { publicChudThai, readChudThai } from "./chudthai";
 
 export async function requireMember(fs: DB): Promise<MemberRow> {
   const id = await memberId();
@@ -32,7 +33,7 @@ export async function counts(fs: DB) {
 
 // Everything the signed-in member's own screens need. Never includes anyone else's result.
 export async function mePayload(fs: DB, m: MemberRow) {
-  const [event, state, all, receiver] = await Promise.all([getEvent(fs), getDrawState(fs), listMembers(fs), receiverOf(fs, m.id)]);
+  const [event, state, all, receiver, ct] = await Promise.all([getEvent(fs), getDrawState(fs), listMembers(fs), receiverOf(fs, m.id), fs.doc("meta/chudthai").get()]);
   const c = tally(all);
   const team = isTeam(m.team) ? m.team : null;
   const teammates = team ? all.filter(x => x.team === team && x.id !== m.id).sort((a, b) => a.sort - b.sort).map(x => x.nickname) : [];
@@ -61,5 +62,6 @@ export async function mePayload(fs: DB, m: MemberRow) {
     drawn,
     canReveal,
     counts: { total: c.total, yes: c.yes, drawIn: c.drawIn, replied: c.total - c.noReply, drawn: c.viewed },
+    chudthai: publicChudThai(readChudThai(ct.data())),
   };
 }

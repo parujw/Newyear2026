@@ -1,0 +1,49 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { advance, configure, defaultGame, readGame, results, start, vote } from "../lib/goatgame.ts";
+
+const ids = Array.from({ length: 18 }, (_, i) => "m" + i);
+const rnd = (n: number) => Math.floor(Math.random() * n);
+
+test("start picks distinct goats from the players, each with a different mission", () => {
+  for (let run = 0; run < 500; run++) {
+    const n = 1 + (run % 3);
+    const g = start(configure(defaultGame(), { goatCount: n, players: ids.slice(0, 12) }, ids), rnd);
+    assert.equal(g.goats.length, n);
+    assert.equal(new Set(g.goats).size, n);
+    assert.ok(g.goats.every(id => g.players.includes(id)));
+    assert.equal(new Set(Object.values(g.missions)).size, n);
+  }
+  assert.throws(() => start(configure(defaultGame(), { goatCount: 3, players: ids.slice(0, 6) }, ids), rnd), /ผู้เล่นน้อยเกินไป/);
+  assert.throws(() => configure(defaultGame(), { goatCount: 4 }, ids), /จำนวนแพะ/);
+});
+
+test("voting rules and phases", () => {
+  let g = start(configure(defaultGame(), { goatCount: 2, players: ids }, ids), rnd);
+  assert.throws(() => vote(g, "m0", ["m1", "m2"]), /ยังไม่เปิดโหวต/);
+  assert.throws(() => advance(g, "revealed"), /เปิดโหวตก่อน/);
+  assert.throws(() => configure(g, { goatCount: 3 }, ids), /เริ่มแล้ว/);
+  g = advance(g, "voting");
+  assert.throws(() => vote(g, "m0", ["m1"]), /ให้ครบ 2/);
+  assert.throws(() => vote(g, "m0", ["m0", "m1"]), /ตัวเอง/);
+  assert.throws(() => vote(g, "m0", ["m1", "x"]), /ไม่ได้อยู่ในเกม/);
+  assert.throws(() => vote(g, "x", ["m1", "m2"]), /ไม่ได้อยู่ในเกม/);
+  g = vote(g, "m0", ["m1", "m2"]);
+  g = vote(g, "m0", ["m3", "m4"]); // changing a vote replaces it
+  assert.deepEqual(g.votes.m0, ["m3", "m4"]);
+  assert.deepEqual(readGame(JSON.parse(JSON.stringify(g))), g);
+});
+
+test("results: all goats caught → everyone else wins; a goat that escapes wins", () => {
+  const base = { ...defaultGame(), phase: "voting" as const, goatCount: 2, players: ["a", "b", "c", "d", "e", "f"], goats: ["a", "b"], missions: { a: "x", b: "y" } };
+  const caught = results({ ...base, votes: { c: ["a", "b"], d: ["a", "b"], e: ["a", "c"], f: ["b", "d"], a: ["c", "d"], b: ["c", "e"] } });
+  // a 3, b 3, c 4, d 2, e 1 → top two lines: c 4, then 3 (a and b tie at the line → both caught)
+  assert.ok(caught.allCaught);
+  assert.deepEqual(caught.winners.sort(), ["c", "d", "e", "f"]);
+  const escaped = results({ ...base, votes: { c: ["a", "d"], d: ["a", "c"], e: ["a", "c"], f: ["a", "c"] } });
+  assert.ok(!escaped.allCaught);
+  assert.deepEqual(escaped.goats.map(x => [x.id, x.caught]), [["a", true], ["b", false]]);
+  assert.deepEqual(escaped.winners, ["b"]);
+  const none = results({ ...base, votes: {} });
+  assert.deepEqual(none.winners.sort(), ["a", "b"], "no votes: the goats escape");
+});

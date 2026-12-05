@@ -1,0 +1,169 @@
+"use client";
+import { AnimatePresence, motion } from "framer-motion";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { TEAMS } from "@/lib/teams";
+import { api, ApiError, fullName, type PublicMember } from "./api";
+import { Portrait } from "./Art";
+import { Goat } from "./Goat";
+import { Confetti, type ConfettiHandle } from "./Confetti";
+import { sfx } from "./sound";
+import { LiveGoat } from "./ui";
+
+type Result = { tally: { id: string; votes: number }[]; goats: { id: string; mission: string; votes: number; caught: boolean }[]; allCaught: boolean; winners: string[] };
+type GameView = { phase: "off" | "playing" | "voting" | "revealed"; goatCount: number; players: string[]; seen: number; voted: number; result: Result | null; members: PublicMember[] };
+type CT = { photos: Record<string, string>; winner: number | null; published: boolean };
+
+// /game/screen — big screen for the organizers' laptop.
+// → / Space: next reveal step · ← back · C: Chud Thai photos · F: full screen.
+export default function GameScreen() {
+  const [g, setG] = useState<GameView | null>(null);
+  const [ct, setCt] = useState<CT | null>(null);
+  const [err, setErr] = useState<number | null>(null);
+  const [mode, setMode] = useState<"game" | "chud">("game");
+  const [step, setStep] = useState(0);     // reveal: 0 = title, 1..n = goat k, n+1 = outcome
+  const [ctStep, setCtStep] = useState(0); // chud thai: 0 = photos, 1 = winner
+  const boom = useRef<ConfettiHandle>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [a, b] = await Promise.all([api<GameView>("/api/admin/game"), api<CT>("/api/admin/chudthai")]);
+      setG(a); setCt(b); setErr(null);
+    } catch (e) { setErr(e instanceof ApiError ? e.status : 0); }
+  }, []);
+  useEffect(() => { void load(); const t = setInterval(() => void load(), 4000); return () => clearInterval(t); }, [load]);
+
+  const goats = g?.result?.goats ?? [];
+  const last = goats.length + 1;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const k = e.key;
+      if (k === "f" || k === "F") { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}); return; }
+      if (k === "c" || k === "C") { setMode(m => (m === "chud" ? "game" : "chud")); setCtStep(0); sfx.whoosh(); return; }
+      const fwd = k === "ArrowRight" || k === "PageDown" || k === " " || k === "Enter";
+      const back = k === "ArrowLeft" || k === "PageUp";
+      if (!fwd && !back) return;
+      e.preventDefault();
+      if (mode === "chud") {
+        if (fwd && ctStep === 0 && ct?.winner) { setCtStep(1); sfx.fanfare(); boom.current?.burst({ ms: 4000 }); }
+        if (back) setCtStep(0);
+        return;
+      }
+      if (g?.phase !== "revealed") return;
+      if (fwd && step < last) {
+        const s = step + 1;
+        setStep(s);
+        if (s <= goats.length) { sfx.drumroll(1.2); setTimeout(() => (goats[s - 1].caught ? sfx.boom() : sfx.chime()), 1200); }
+        else { sfx.fanfare(); boom.current?.burst({ ms: 5000 }); }
+      }
+      if (back && step > 0) setStep(step - 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mode, ctStep, ct?.winner, g?.phase, step, last, goats]);
+
+  if (err === 401) return <main className="gs gs--msg"><b>หน้านี้สำหรับทีมจัดงาน</b><p>เปิดลิงก์ผู้ดูแลบนเครื่องนี้ก่อน แล้วกลับมาที่ /game/screen</p></main>;
+  if (!g) return <main className="gs gs--msg"><p>{err !== null ? "โหลดไม่สำเร็จ กำลังลองใหม่…" : "กำลังโหลด…"}</p></main>;
+  const byId = new Map(g.members.map(m => [m.id, m]));
+  const n = g.players.length;
+
+  return (
+    <main className="gs" onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }))}>
+      <Confetti ref={boom} />
+      {mode === "chud" ? (
+        <section className="gs__chud">
+          <h1>Mission 1 · Chud Thai</h1>
+          {!ct || !Object.keys(ct.photos).length ? <p className="gs__sub">ยังไม่มีรูปทีม อัปโหลดในหน้าผู้ดูแล</p> : (
+            <div className={"gs__teams" + (ctStep ? " is-final" : "")}>
+              {TEAMS.map((t, i) => {
+                const src = ct.photos[String(t.n)];
+                const win = ctStep === 1 && ct.winner === t.n;
+                return (
+                  <motion.figure key={t.n} className={"gs__team" + (win ? " is-win" : ctStep ? " is-dim" : "")} style={{ ["--team" as string]: t.color }}
+                    initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0, scale: win ? 1.06 : 1 }} transition={{ delay: ctStep ? 0 : i * 0.25 }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {src ? <img src={src} alt={"ทีม " + t.n} /> : <div className="gs__nophoto">ยังไม่มีรูป</div>}
+                    <figcaption><b>ทีม {t.n}</b><span>{t.name}</span>{win ? <em>ชนะเลิศ!</em> : null}</figcaption>
+                  </motion.figure>
+                );
+              })}
+            </div>
+          )}
+          <p className="gs__keys">{ct?.winner ? "→ ประกาศทีมชนะ · " : ""}C กลับไปเกมจับแพะ</p>
+        </section>
+      ) : g.phase !== "revealed" ? (
+        <section className="gs__wait">
+          <LiveGoat size={170} hat="cap" mood="wink" moveKind="sway" />
+          <h1>เกมจับแพะ</h1>
+          {g.phase === "off" ? (
+            <p className="gs__sub">มีแพะ {g.goatCount} ตัวกำลังจะแฝงตัวเข้ามา · เปิด <b>/game</b> บนมือถือเพื่อดูบทบาทลับของคุณ</p>
+          ) : g.phase === "playing" ? (
+            <>
+              <p className="gs__sub">มี <b>แพะ {g.goatCount} ตัว</b> แฝงอยู่ในหมู่เรา {n} คน · แต่ละตัวมีภารกิจลับ</p>
+              <Meter label="เปิดดูบทบาทแล้ว" a={g.seen} b={n} />
+            </>
+          ) : (
+            <>
+              <p className="gs__sub">เปิดโหวตแล้ว! เลือกผู้ต้องสงสัย {g.goatCount} คนใน <b>/game</b></p>
+              <Meter label="โหวตแล้ว" a={g.voted} b={n} />
+            </>
+          )}
+          <p className="gs__rule">จับได้ครบ → ทุกคนยกเว้นแพะได้รางวัล · แพะรอด → แพะได้รางวัล</p>
+        </section>
+      ) : (
+        <section className="gs__reveal">
+          <AnimatePresence mode="wait">
+            {step === 0 ? (
+              <motion.div key="t" className="gs__wait" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
+                <Goat size={180} mood="wow" hat="party" />
+                <h1>ใครคือแพะ?</h1>
+                <p className="gs__sub">โหวตครบแล้ว {g.voted}/{n} คน · กด → เพื่อเฉลยทีละตัว</p>
+              </motion.div>
+            ) : step <= goats.length ? (
+              <GoatCard key={"g" + step} k={step} n={goats.length} x={goats[step - 1]} m={byId.get(goats[step - 1].id)} />
+            ) : (
+              <motion.div key="end" className="gs__end" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
+                <h1>{g.result!.allCaught ? "จับแพะได้ครบ!" : "แพะรอด!"}</h1>
+                <p className="gs__sub">{g.result!.allCaught ? "รางวัลเป็นของทุกคน ยกเว้นแพะ" : "รางวัลเป็นของแพะที่รอด"} · {g.result!.winners.length} คน</p>
+                <div className="gs__winners">
+                  {g.result!.winners.map((id, i) => {
+                    const m = byId.get(id);
+                    return m ? (
+                      <motion.div key={id} className="gs__winner" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 + i * 0.06 }}>
+                        <Portrait art={m.art} photo={m.photo} alt={fullName(m)} className="portrait--sm" />
+                        <span>{m.nickname}</span>
+                      </motion.div>
+                    ) : null;
+                  })}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </section>
+      )}
+      <p className="gs__foot">→ ถัดไป · ← ย้อน · C Chud Thai · F เต็มจอ</p>
+    </main>
+  );
+}
+
+function Meter({ label, a, b }: { label: string; a: number; b: number }) {
+  return (
+    <div className="gs__meter">
+      <div className="gs__bar"><i style={{ width: (b ? (a / b) * 100 : 0) + "%" }} /></div>
+      <b>{label} {a}/{b}</b>
+    </div>
+  );
+}
+
+function GoatCard({ k, n, x, m }: { k: number; n: number; x: Result["goats"][number]; m?: PublicMember }) {
+  return (
+    <motion.div className={"gs__goat" + (x.caught ? " is-caught" : " is-free")} initial={{ opacity: 0, rotateY: 90 }} animate={{ opacity: 1, rotateY: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.6 }}>
+      <span className="gs__count">แพะตัวที่ {k}/{n}</span>
+      {m ? <Portrait art={m.art} photo={m.photo} alt={fullName(m)} className="portrait--xl" /> : null}
+      <h2>{m ? fullName(m) : "?"}</h2>
+      <p className="gs__mission">ภารกิจลับ: {x.mission}</p>
+      <motion.span className="gs__stamp" initial={{ scale: 3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 1.2, type: "spring", stiffness: 300, damping: 14 }}>
+        {x.caught ? `ถูกจับ! (${x.votes} โหวต)` : `รอด! (${x.votes} โหวต)`}
+      </motion.span>
+    </motion.div>
+  );
+}
