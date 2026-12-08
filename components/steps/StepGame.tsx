@@ -1,7 +1,7 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, fullName, type PublicMember, type Reveal } from "../api";
+import { api, fullName, wishText, type PublicMember, type Reveal } from "../api";
 import { Logo, Portrait, Sparkle } from "../Art";
 import type { Ctx } from "../Journey";
 import { sfx } from "../sound";
@@ -306,7 +306,7 @@ export function StepGame({ c }: { c: Ctx }) {
             <p className="result__body">คือผู้รับของขวัญ พ. ของคุณ ห้ามบอกใครจนถึงวันงานนะ</p>
             <div className="result__wish">
               <span>ของที่ {data.receiver.nickname} อยากได้</span>
-              <b>{data.wish || "ยังไม่ได้บอก ลองกลับมาดูใหม่ภายหลังนะ"}</b>
+              <b>{data.wish ? wishText(data.wish) : "ยังไม่ได้บอก ลองกลับมาดูใหม่ภายหลังนะ"}</b>
             </div>
             <div className="result__btns">
               <BigButton busy={saving} onClick={save}>บันทึกภาพผลลัพธ์</BigButton>

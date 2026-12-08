@@ -1393,3 +1393,5 @@ body:has(.sp) { background: #ece6f5; }
 .wsl__total { margin-top: auto; padding-top: 18px; border-top: 4px dashed #c9b3dc; display: flex; justify-content: space-between; align-items: baseline; font: 700 34px var(--display); }
 .wsl__total b { font-size: 44px; color: #e2458f; }
 .wsl__foot { margin: 10px 0 0; text-align: center; font: 500 22px/1.4 var(--display); color: #8a5fb0; }
+.wsl__edit { width: min(1080px, 100%); display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 14px; background: rgba(255,255,255,.06); border-radius: 14px; padding: 12px; }
+.wsl__edit > p { grid-column: 1 / -1; margin: 0; }

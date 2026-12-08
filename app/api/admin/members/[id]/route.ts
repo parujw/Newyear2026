@@ -3,6 +3,7 @@ import { canLeave } from "@/lib/livedraw";
 import { body, HttpError, imageUrl, json, route, str } from "@/lib/http";
 import { requireAdmin } from "@/lib/admin";
 import { isTeam } from "@/lib/teams";
+import { cleanWish } from "@/lib/wish";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -23,6 +24,8 @@ export const PATCH = route(async (req: Request, ctx: Ctx) => {
     }
     if ("character" in b) { const v = str(b.character, 60); if (!v) throw new HttpError(400, "ชื่อตัวละครว่างไม่ได้"); set.character_name = v; }
     if ("costume" in b) set.costume = str(b.costume, 80);
+    // organizers can tidy a wish (e.g. "เพื่อ สุข ภาพ" → "เพื่อสุขภาพ"); empty clears it
+    if ("wish" in b) set.wish = typeof b.wish === "string" && !b.wish.trim() ? null : cleanWish(b.wish);
     if ("photo" in b) set.photo_url = imageUrl(b.photo);
     if ("art" in b) set.character_url = imageUrl(b.art);
     if ("sort" in b && Number.isInteger(b.sort)) set.sort = b.sort;

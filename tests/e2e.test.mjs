@@ -214,6 +214,11 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
     const logs = st.audit.filter(a => a.action === "draw_withdraw");
     assert.equal(logs.length, 2);
     assert.ok(!JSON.stringify(logs).includes(g), "audit leaks the giver");
+    // organizers can tidy a wish ("เพื่อ สุข ภาพ" → "เพื่อสุขภาพ"), same 3-word rule
+    assert.equal((await admin("/api/admin/members/" + pool[0].m.id, { method: "PATCH", json: { wish: "เพื่อสุขภาพ" } })).status, 200);
+    assert.equal((await pool[0].c("/api/me")).data.member.wish, "เพื่อสุขภาพ");
+    assert.equal((await admin("/api/admin/members/" + pool[0].m.id, { method: "PATCH", json: { wish: "ก ข ค ง" } })).status, 400);
+    assert.equal((await people[2].c("/api/admin/members/" + pool[0].m.id, { method: "PATCH", json: { wish: "x" } })).status, 401);
     st = (await admin("/api/admin/state")).data;
   }
 

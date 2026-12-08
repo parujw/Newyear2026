@@ -52,3 +52,7 @@ export const fullName = (m: { character: string; nickname: string }) => {
   if (n && c.endsWith(n)) return "พ. " + c;
   return "พ. " + c + (c.includes(" ") ? " " : "") + n; // "พงษ์สิทธิ์ คำภีร์ ปั้น", not "…คำภีร์ปั้น"
 };
+
+// Wishes are typed one word per box ("เพื่อ · สุข · ภาพ"). Thai doesn't space words, so join Thai
+// pieces for display ("เพื่อสุขภาพ"); spaces next to other scripts stay ("power bank").
+export const wishText = (w: string) => w.replace(/([฀-๿]) +(?=[฀-๿])/g, "$1");

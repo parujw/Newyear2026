@@ -1,7 +1,7 @@
 "use client";
 import { toPng } from "html-to-image";
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError } from "./api";
+import { api, ApiError, wishText } from "./api";
 import { Portrait } from "./Art";
 import { embedFonts } from "./PrPoster";
 
@@ -17,6 +17,8 @@ export default function WishSlip() {
   const [onlyDraw, setOnlyDraw] = useState(true);
   const [hideEmpty, setHideEmpty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [note, setNote] = useState("");
   const [vw, setVw] = useState(1080);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -54,8 +56,29 @@ export default function WishSlip() {
         <button type="button" className="abtn abtn--pink" disabled={busy || !list.length} onClick={() => void save()}>{busy ? "กำลังสร้างรูป…" : "ดาวน์โหลด PNG"}</button>
         <label className="pr__opt"><input type="checkbox" checked={onlyDraw} onChange={e => setOnlyDraw(e.target.checked)} /> เฉพาะคนร่วมจับฉลาก</label>
         <label className="pr__opt"><input type="checkbox" checked={hideEmpty} onChange={e => setHideEmpty(e.target.checked)} /> ซ่อนคนที่ยังไม่กรอก</label>
+        <button type="button" className="abtn abtn--ghost" onClick={() => setEditing(!editing)}>{editing ? "เสร็จ" : "แก้คำที่สมาชิกกรอก"}</button>
         <span>{W}×{H} px · กรอกแล้ว {filled}/{list.length} คน</span>
       </div>
+      {editing ? (
+        <div className="wsl__edit">
+          <p className="amuted">แก้แล้วกด Enter หรือคลิกออก บันทึกลงระบบทันที (คนที่จับได้ก็เห็นคำใหม่) เช่น “เพื่อ สุข ภาพ” → “เพื่อสุขภาพ”{note ? " · " + note : ""}</p>
+          {list.map(m => (
+            <label key={m.id} className="afield"><span>{m.nickname}</span>
+              <input defaultValue={m.wish ?? ""} placeholder="ยังไม่กรอก" onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                onBlur={async e => {
+                  const v = e.currentTarget.value.trim();
+                  if (v === (m.wish ?? "")) return;
+                  try {
+                    await api("/api/admin/members/" + m.id, { method: "PATCH", json: { wish: v } });
+                    const clean = v ? v.split(/\s+/).join(" ") : null;
+                    setSt(s => (s ? { ...s, members: s.members.map(x => (x.id === m.id ? { ...x, wish: clean } : x)) } : s));
+                    setNote("บันทึก " + m.nickname + " แล้ว");
+                  } catch (er) { setNote(m.nickname + ": " + (er instanceof Error ? er.message : "บันทึกไม่สำเร็จ")); }
+                }} />
+            </label>
+          ))}
+        </div>
+      ) : null}
       <div className="pr__stage" style={{ width: W * scale, height: H * scale }}>
         <div ref={ref} className="wsl" style={{ height: H, transform: `scale(${scale})` }}>
           <div className="wsl__paper">
@@ -68,7 +91,7 @@ export default function WishSlip() {
                 <li key={m.id}>
                   <span className="wsl__no">{String(i + 1).padStart(2, "0")}</span>
                   <Portrait art={m.art} photo={m.photo} alt="" className="wsl__face" />
-                  <span className="wsl__txt"><b>{m.nickname}</b><em className={m.wish ? "" : "is-empty"}>{m.wish ?? "ยังไม่บอก · เซอร์ไพรส์เลย!"}</em></span>
+                  <span className="wsl__txt"><b>{m.nickname}</b><em className={m.wish ? "" : "is-empty"}>{m.wish ? wishText(m.wish) : "ยังไม่บอก · เซอร์ไพรส์เลย!"}</em></span>
                 </li>
               ))}
             </ol>

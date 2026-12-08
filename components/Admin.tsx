@@ -304,7 +304,8 @@ function MemberEdit({ m, st, run, say, copy, origin, drawLocked }: {
       {m.unlockAnswers ? (
         <p className="amuted">เฉลยรหัสปลดล็อก: <b>{m.unlockAnswers.join(" · ")}</b><br />“{m.unlockLine}”</p>
       ) : <p className="amuted">ไม่มีรหัสปลดล็อก (เข้าได้เลย)</p>}
-      <p className="amuted">ของที่อยากได้: <b>{m.wish || "ยังไม่กรอก"}</b> · การเดินทาง: <b>{m.travel && m.travel in TRAVEL ? TRAVEL[m.travel as keyof typeof TRAVEL] : "ยังไม่ตอบ"}</b></p>
+      <WishEdit m={m} path={path} run={run} />
+      <p className="amuted">การเดินทาง: <b>{m.travel && m.travel in TRAVEL ? TRAVEL[m.travel as keyof typeof TRAVEL] : "ยังไม่ตอบ"}</b></p>
       {m.locked ? (
         <div className="arow">
           <span className="amuted">ชื่อนี้ถูกล็อกเพราะตอบรหัสปลดล็อกผิดหลายครั้ง</span>
@@ -566,6 +567,18 @@ function Draw({ st, run }: { st: State; run: Run }) {
 // Take one person out of the gift draw after others drew (e.g. พี่ทวน won't join). Shows only whether
 // someone had drawn them, never who. Swap someone else into their place, or re-draw for that person.
 type DrawStatus = { inDraw: boolean; drew: boolean; taken: boolean };
+// Organizers can tidy a member's wish, e.g. "เพื่อ สุข ภาพ" → "เพื่อสุขภาพ" (same 3-word rule).
+function WishEdit({ m, path, run }: { m: { wish: string | null }; path: string; run: Run }) {
+  const [w, setW] = useState(m.wish ?? "");
+  useEffect(() => setW(m.wish ?? ""), [m.wish]);
+  return (
+    <div className="arow">
+      <label className="afield" style={{ flex: 1 }}><span>ของที่อยากได้ (แก้แทนสมาชิกได้ · ไม่เกิน 3 คำ · เว้นว่าง = ล้าง)</span><input value={w} onChange={e => setW(e.target.value)} placeholder="ยังไม่กรอก" /></label>
+      <button type="button" className="abtn abtn--sm" disabled={w.trim() === (m.wish ?? "")} onClick={() => run(path, { method: "PATCH", json: { wish: w } }, "บันทึกของที่อยากได้แล้ว")}>บันทึก</button>
+    </div>
+  );
+}
+
 function Withdraw({ st, run }: { st: State; run: Run }) {
   const inDraw = st.members.filter(m => m.participant);
   const [id, setId] = useState(() => inDraw.find(m => m.nickname === "ทวน")?.id ?? "");
