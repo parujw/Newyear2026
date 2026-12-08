@@ -355,6 +355,7 @@ function EventEditor({ st, run, say }: { st: State; run: Run; say: (t: string, b
   return (
     <section>
       <h2>ข้อมูลงาน</h2>
+      <p className="amuted"><a href="/pr/schedule" target="_blank" rel="noreferrer">ทำรูป PR กำหนดการ + กิจกรรม (PNG ส่งไลน์) ↗</a> · ใช้ข้อมูลที่บันทึกในหน้านี้</p>
       <p className="amuted">แก้แล้วกดบันทึก หน้าเว็บของทุกคนจะเปลี่ยนทันที ไม่ต้องแก้โค้ด</p>
       <div className="agrid">
         <label className="afield"><span>วันที่</span><input value={e.dateText} onChange={x => set("dateText", x.target.value)} /></label>
@@ -539,6 +540,7 @@ function Draw({ st, run }: { st: State; run: Run }) {
           ? <button type="button" className="abtn" onClick={() => confirm("พักการจับฉลาก? คนที่ยังไม่จับจะกดไม่ได้จนกว่าจะเปิดใหม่") && act("close", "พักการจับฉลากแล้ว")}>พักการจับฉลาก</button>
           : <button type="button" className="abtn abtn--pink" onClick={() => act("open", "เปิดให้จับฉลากแล้ว")}>เปิดให้จับฉลาก</button>}
         <a className="abtn abtn--ghost" href="/pr/wish" target="_blank" rel="noreferrer">สลิป “ใครอยากได้อะไร” (PNG ส่งไลน์) ↗</a>
+        <a className="abtn abtn--ghost" href="/pr/schedule" target="_blank" rel="noreferrer">รูป PR กำหนดการ + กิจกรรม (PNG) ↗</a>
       </div>
       <h3>ยังไม่จับ</h3>
       <p>{waiting.map(m => m.nickname).join(", ") || "จับครบทุกคนแล้ว"}</p>
