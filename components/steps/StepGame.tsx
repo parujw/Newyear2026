@@ -282,7 +282,8 @@ export function StepGame({ c }: { c: Ctx }) {
             {me.canReveal ? (
               <>
                 <BigButton variant="pink" busy={busy} onClick={start} next={1} hint="เริ่มจับฉลาก" tap="แตะเพื่อเริ่มจับฉลาก">พ. พร้อมลุ้น!</BigButton>
-                <p className="note">{me.drawn ? "คุณจับไปแล้ว กดเพื่อดูผลเดิมอีกครั้ง" : "กดแล้วระบบสุ่มทันที ไม่มีวันได้ตัวเอง ผลจะล็อกเป็นของคุณ"}</p>
+                {me.receiverChanged ? <p className="note note--warn">มีเพื่อนถอนตัวจากการจับฉลาก ทีมจัดงานจึงปรับผู้รับของขวัญของคุณใหม่ กดดูชื่อล่าสุดได้เลย</p> : null}
+                <p className="note">{me.drawn ? "คุณจับไปแล้ว กดเพื่อดูผลล่าสุดอีกครั้ง" : "กดแล้วระบบสุ่มทันที ไม่มีวันได้ตัวเอง ผลจะล็อกเป็นของคุณ"}</p>
               </>
             ) : (
               <>

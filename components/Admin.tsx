@@ -548,6 +548,8 @@ function Draw({ st, run }: { st: State; run: Run }) {
       </ul>
       <p className="amuted">ระบบนี้ไม่แสดงว่าใครได้ใคร แม้แต่ผู้ดูแล สมาชิกแต่ละคนเห็นได้เฉพาะผลของตัวเอง</p>
 
+      <Withdraw st={st} run={run} />
+
       <div className="acard danger">
         <h3>Reset ผลจับฉลาก</h3>
         <p>ลบผลที่จับไปแล้วทั้งหมด แล้วพักการจับฉลากไว้ (กดเปิดใหม่เมื่อพร้อม) บันทึกลง Audit Log</p>
@@ -557,6 +559,78 @@ function Draw({ st, run }: { st: State; run: Run }) {
           onClick={async () => { if (await act("reset", "Reset แล้ว", { confirm: confirmText, reason })) { setConfirmText(""); setReason(""); } }}>Reset ผลจับฉลาก</button>
       </div>
     </section>
+  );
+}
+
+// Take one person out of the gift draw after others drew (e.g. พี่ทวน won't join). Shows only whether
+// someone had drawn them, never who. Swap someone else into their place, or re-draw for that person.
+type DrawStatus = { inDraw: boolean; drew: boolean; taken: boolean };
+function Withdraw({ st, run }: { st: State; run: Run }) {
+  const inDraw = st.members.filter(m => m.participant);
+  const [id, setId] = useState(() => inDraw.find(m => m.nickname === "ทวน")?.id ?? "");
+  const [info, setInfo] = useState<DrawStatus | null>(null);
+  const [mode, setMode] = useState<"swap" | "redraw">("swap");
+  const [swap, setSwap] = useState("");
+  const [reason, setReason] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const outside = st.members.filter(m => !m.participant && m.id !== id);
+  const who = st.members.find(m => m.id === id);
+  useEffect(() => {
+    setInfo(null);
+    if (!id) return;
+    api<{ status: DrawStatus }>("/api/admin/draw", { json: { action: "status", id } }).then(d => setInfo(d.status)).catch(() => setInfo(null));
+  }, [id, st]);
+  const go = async () => {
+    if (!who) return;
+    const sw = mode === "swap" ? st.members.find(m => m.id === swap) : null;
+    if (!confirm(sw ? `ถอน ${who.nickname} ออกจากการจับฉลาก แล้วให้ ${sw.nickname} เข้าแทนที่?` : `ถอน ${who.nickname} ออกจากการจับฉลาก แล้วสุ่มผู้รับใหม่ให้คนที่จับได้ ${who.nickname}?`)) return;
+    setBusy(true); setMsg("");
+    try {
+      const r = await api<{ withdrawn: { nickname: string; swapIn: string | null; someoneHadThem: boolean; theyHadDrawn: boolean; changed: number } }>("/api/admin/draw", { json: { action: "withdraw", id, swapIn: sw?.id ?? null, reason } });
+      const w = r.withdrawn;
+      setMsg(`ถอน ${w.nickname} แล้ว` + (w.swapIn ? ` · ${w.swapIn} เข้าแทนที่` : "")
+        + (w.someoneHadThem ? (w.swapIn ? ` · คนที่จับได้ ${w.nickname} จะเห็นชื่อ ${w.swapIn} แทน` : ` · สุ่มผู้รับใหม่ให้คนที่จับได้ ${w.nickname} แล้ว`) : ` · ยังไม่มีใครจับได้ ${w.nickname}`)
+        + (w.changed > 1 ? ` (ต้องปรับผลเพิ่มอีก ${w.changed - 1} คนเพื่อไม่ให้ใครได้ตัวเอง)` : "")
+        + " · คนที่ผลเปลี่ยนจะเห็นข้อความแจ้งในหน้าจับฉลาก");
+      setReason(""); setSwap("");
+      await run("/api/admin/state", { method: "GET" });
+    } catch (e) { setMsg(e instanceof Error ? e.message : "ไม่สำเร็จ"); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="acard">
+      <h3>ถอนคนออกจากการจับฉลาก / สลับคนแทน</h3>
+      <p className="amuted">ใช้ได้แม้มีคนจับไปแล้ว ระบบบอกแค่ว่า “มีคนจับได้คนนี้หรือยัง” ไม่บอกว่าใคร · คนอื่นผลเหมือนเดิม</p>
+      <label className="afield"><span>คนที่จะถอน</span>
+        <select value={id} onChange={e => setId(e.target.value)}><option value="">— เลือก —</option>{inDraw.map(m => <option key={m.id} value={m.id}>{m.nickname}</option>)}</select>
+      </label>
+      {who && info ? (
+        <ul className="check">
+          <li>{info.taken ? <b>มีคนจับได้ {who.nickname} แล้ว (1 คน · ไม่แสดงชื่อ)</b> : <>ยังไม่มีใครจับได้ {who.nickname}</>}</li>
+          <li>{info.drew ? `${who.nickname} จับฉลากไปแล้ว` : `${who.nickname} ยังไม่ได้จับฉลาก`}</li>
+        </ul>
+      ) : null}
+      {who ? (
+        <>
+          <div className="arow wd__mode">
+            <label><input type="radio" checked={mode === "swap"} onChange={() => setMode("swap")} /> ให้คนอื่นเข้าแทน</label>
+            <label><input type="radio" checked={mode === "redraw"} onChange={() => setMode("redraw")} /> ถอนออกเฉย ๆ (สุ่มผู้รับใหม่ให้คนที่จับได้)</label>
+          </div>
+          {mode === "swap" ? (
+            <label className="afield"><span>คนที่เข้าแทน (คนที่ยังไม่ได้ร่วมจับฉลาก) · {info?.taken ? `คนที่จับได้ ${who.nickname} จะได้ซื้อของขวัญให้คนนี้แทน` : "เข้าร่วมแทนที่"}{info?.drew ? ` และรับผลที่ ${who.nickname} จับไว้ต่อ` : ""}</span>
+              <select value={swap} onChange={e => setSwap(e.target.value)}><option value="">— เลือก —</option>{outside.map(m => <option key={m.id} value={m.id}>{m.nickname}</option>)}</select>
+            </label>
+          ) : null}
+          {mode === "swap" && !outside.length ? <p className="amuted">ทุกคนร่วมจับฉลากอยู่แล้ว เพิ่มสมาชิกใหม่ในแท็บสมาชิกก่อน หรือเลือก “ถอนออกเฉย ๆ”</p> : null}
+          <label className="afield"><span>เหตุผล (บันทึกลง Audit Log)</span><input value={reason} onChange={e => setReason(e.target.value)} placeholder="เช่น พี่ทวนไม่ร่วมจับฉลาก" /></label>
+          <button type="button" className="abtn abtn--pink" disabled={busy || !reason.trim() || (mode === "swap" && !swap)} onClick={() => void go()}>
+            {mode === "swap" ? "ถอน + สลับคนแทน" : "ถอนออกจากการจับฉลาก"}
+          </button>
+        </>
+      ) : null}
+      {msg ? <p className="note note--warn">{msg}</p> : null}
+    </div>
   );
 }
 

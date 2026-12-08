@@ -1,6 +1,6 @@
 import { isTeam } from "./teams";
 import { solvedLine } from "./unlock";
-import { getDrawState, getEvent, getMember, listMembers, publicMember, receiverOf, type DB, type MemberRow } from "./db";
+import { getDrawState, getEvent, getMember, listMembers, publicMember, type DB, type MemberRow } from "./db";
 import { HttpError } from "./http";
 import { memberId } from "./auth";
 import { publicChudThai, readChudThai, scores } from "./chudthai";
@@ -34,7 +34,8 @@ export async function counts(fs: DB) {
 
 // Everything the signed-in member's own screens need. Never includes anyone else's result.
 export async function mePayload(fs: DB, m: MemberRow) {
-  const [event, state, all, receiver, ct] = await Promise.all([getEvent(fs), getDrawState(fs), listMembers(fs), receiverOf(fs, m.id), fs.doc("meta/chudthai").get()]);
+  const [event, state, all, match, ct] = await Promise.all([getEvent(fs), getDrawState(fs), listMembers(fs), fs.doc("matches/" + m.id).get(), fs.doc("meta/chudthai").get()]);
+  const receiver = (match.get("receiver_id") as string | undefined) ?? null;
   const c = tally(all);
   const ctData = readChudThai(ct.data());
   const team = isTeam(m.team) ? m.team : null;
@@ -62,6 +63,8 @@ export async function mePayload(fs: DB, m: MemberRow) {
     phase: state.phase,
     inDraw,
     drawn,
+    // the organizers moved this member's result (someone withdrew): show a notice to look again
+    receiverChanged: drawn && !!match.get("changed_at"),
     canReveal,
     counts: { total: c.total, yes: c.yes, drawIn: c.drawIn, replied: c.total - c.noReply, drawn: c.viewed },
     chudthai: publicChudThai(ctData, ctData.showScores ? scores(ctData, await listVotes(fs)) : undefined),

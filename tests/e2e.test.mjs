@@ -178,6 +178,45 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal(st.check.left, 0);
   assert.ok(!JSON.stringify(st).includes("receiver_id"), "admin state leaks who-got-whom");
 
+  // someone withdraws after everyone drew (e.g. พี่ทวน): admin sees only that someone had them, never who
+  {
+    const t = pool[3], sub = people[12];
+    const g = received.get(t.m.id);
+    const tPick = results.find(([p]) => p === t)[1];
+    const giver = pool.find(p => p.m.id === g);
+    const bystander = results.find(([p, rid]) => p !== t && p !== giver && rid !== t.m.id);
+    const sres = await admin("/api/admin/draw", { json: { action: "status", id: t.m.id } });
+    assert.deepEqual(sres.data.status, { inDraw: true, drew: true, taken: true });
+    assert.ok(!JSON.stringify(sres.data).includes(g), "status leaks the giver");
+    assert.equal((await admin("/api/admin/draw", { json: { action: "withdraw", id: t.m.id, swapIn: sub.m.id } })).status, 400, "needs a reason");
+    assert.equal((await admin("/api/admin/draw", { json: { action: "withdraw", id: t.m.id, swapIn: pool[5].m.id, reason: "x" } })).status, 409, "swap-in must be outside the draw");
+    assert.equal((await people[1].c("/api/admin/draw", { json: { action: "withdraw", id: t.m.id, reason: "x" } })).status, 401);
+    const w = await admin("/api/admin/draw", { json: { action: "withdraw", id: t.m.id, swapIn: sub.m.id, reason: "ทวนไม่ร่วมจับฉลาก" } });
+    assert.equal(w.status, 200, JSON.stringify(w.data));
+    assert.equal(w.data.withdrawn.someoneHadThem, true);
+    assert.ok(!JSON.stringify(w.data).includes(g), "withdraw leaks the giver");
+    assert.equal((await giver.c("/api/me/reveal", { json: {} })).data.receiver.id, sub.m.id, "giver now has the swap-in");
+    assert.equal((await giver.c("/api/me")).data.receiverChanged, true);
+    const sr = (await sub.c("/api/me/reveal", { json: {} })).data;
+    assert.equal(sr.receiver.id, tPick, "swap-in inherits the pick");
+    assert.equal((await bystander[0].c("/api/me/reveal", { json: {} })).data.receiver.id, bystander[1], "others keep their result");
+    assert.equal((await bystander[0].c("/api/me")).data.receiverChanged, false);
+    assert.equal((await t.c("/api/me")).data.drawn, false);
+    st = (await admin("/api/admin/state")).data;
+    assert.equal(st.check.ok, true); assert.equal(st.check.drawn, 15); assert.equal(st.check.pool, 15);
+    // and plain withdraw: whoever had them gets a new random person
+    const w2 = await admin("/api/admin/draw", { json: { action: "withdraw", id: sub.m.id, reason: "ทดสอบถอนเฉย ๆ" } });
+    assert.equal(w2.status, 200, JSON.stringify(w2.data));
+    const nr = (await giver.c("/api/me/reveal", { json: {} })).data.receiver.id;
+    assert.notEqual(nr, sub.m.id); assert.notEqual(nr, giver.m.id);
+    st = (await admin("/api/admin/state")).data;
+    assert.equal(st.check.ok, true); assert.equal(st.check.drawn, 14); assert.equal(st.check.pool, 14); assert.equal(st.check.left, 0);
+    const logs = st.audit.filter(a => a.action === "draw_withdraw");
+    assert.equal(logs.length, 2);
+    assert.ok(!JSON.stringify(logs).includes(g), "audit leaks the giver");
+    st = (await admin("/api/admin/state")).data;
+  }
+
   // reset needs the word RESET and a reason
   assert.equal((await admin("/api/admin/draw", { json: { action: "reset", confirm: "reset", reason: "x" } })).status, 400);
   assert.equal((await admin("/api/admin/draw", { json: { action: "reset", confirm: "RESET" } })).status, 400);

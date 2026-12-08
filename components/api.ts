@@ -12,6 +12,7 @@ export type Me = {
   phase: Phase;
   inDraw: boolean;
   drawn: boolean;
+  receiverChanged?: boolean;
   canReveal: boolean;
   counts: { total: number; yes: number; drawIn: number; replied: number; drawn: number };
   chudthai?: ChudThaiPublic | null;

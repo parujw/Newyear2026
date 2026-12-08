@@ -55,3 +55,39 @@ test("the last-two trap: a must take b when b is the only other one left", () =>
   const c = candidates(pool, new Set(["x", "y"]), new Set(["a", "x"]), "a");
   assert.deepEqual(c, ["b"]);
 });
+
+test("withdraw after people drew keeps the draw valid (swap in or re-draw)", async () => {
+  const { withdraw } = await import("../lib/livedraw.ts");
+  const rnd = (n: number) => Math.floor(Math.random() * n);
+  for (let run = 0; run < 3000; run++) {
+    const pool = ids(3 + (run % 12));
+    const drew = new Set<string>(), taken = new Set<string>();
+    const pairs: { giver: string; receiver: string }[] = [];
+    const k = run % (pool.length + 1);
+    for (const me of shuffle(pool).slice(0, k)) {
+      const c = candidates(pool, drew, taken, me);
+      const r = c[rnd(c.length)];
+      drew.add(me); taken.add(r); pairs.push({ giver: me, receiver: r });
+    }
+    const out = pool[rnd(pool.length)];
+    const swap = run % 2 ? "new" : null;
+    let res;
+    try { res = withdraw(pool, pairs, out, swap, rnd); } catch { assert.ok(!swap && pool.length === 3, "only a tiny re-draw may refuse"); continue; }
+    assert.ok(!res.pool.includes(out));
+    if (swap) assert.ok(res.pool.includes("new"));
+    // others keep their pick; at most `changed` results move (normally only whoever had `out`)
+    const moved = pairs.filter(p => p.giver !== out && p.receiver !== out && !res.pairs.some(x => x.giver === p.giver && x.receiver === p.receiver)).length;
+    assert.ok(moved <= res.changed && res.changed <= 2, `moved ${moved}, changed ${res.changed}`);
+    assert.ok(!res.pairs.some(p => p.giver === p.receiver));
+    assert.equal(res.hadGiver, taken.has(out));
+    // and the rest can still finish
+    const d = new Set(res.pairs.map(p => p.giver)), t = new Set(res.pairs.map(p => p.receiver));
+    for (const me of shuffle(res.pool).filter(p => !d.has(p))) {
+      const c = candidates(res.pool, d, t, me);
+      assert.ok(c.length > 0, "stuck after withdraw");
+      const r = c[rnd(c.length)]; d.add(me); t.add(r);
+    }
+    assert.equal(t.size, res.pool.length);
+  }
+  assert.throws(() => withdraw(["a", "b", "c"], [], "a", "b", rnd), /ยังไม่ได้ร่วม/);
+});
