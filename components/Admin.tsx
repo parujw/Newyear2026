@@ -537,6 +537,7 @@ function Draw({ st, run }: { st: State; run: Run }) {
         {live
           ? <button type="button" className="abtn" onClick={() => confirm("พักการจับฉลาก? คนที่ยังไม่จับจะกดไม่ได้จนกว่าจะเปิดใหม่") && act("close", "พักการจับฉลากแล้ว")}>พักการจับฉลาก</button>
           : <button type="button" className="abtn abtn--pink" onClick={() => act("open", "เปิดให้จับฉลากแล้ว")}>เปิดให้จับฉลาก</button>}
+        <a className="abtn abtn--ghost" href="/pr/wish" target="_blank" rel="noreferrer">สลิป “ใครอยากได้อะไร” (PNG ส่งไลน์) ↗</a>
       </div>
       <h3>ยังไม่จับ</h3>
       <p>{waiting.map(m => m.nickname).join(", ") || "จับครบทุกคนแล้ว"}</p>

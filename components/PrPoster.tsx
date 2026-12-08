@@ -12,7 +12,7 @@ const FONTS = "https://fonts.googleapis.com/css2?family=Kanit:wght@500;700;800;9
 // The PNG needs the web fonts inside it. Google's stylesheet is cross-origin, so html-to-image can't read it:
 // fetch it here and inline the Thai + Latin font files as data URLs.
 let fontCss: Promise<string> | null = null;
-const embedFonts = () => (fontCss ??= (async () => {
+export const embedFonts = () => (fontCss ??= (async () => {
   const css = await (await fetch(FONTS)).text();
   const blocks = css.split(/(?=\/\* )/).filter(b => /^\/\* (thai|latin) \*\//.test(b));
   const out = await Promise.all(blocks.map(async b => {
