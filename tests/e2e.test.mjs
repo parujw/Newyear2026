@@ -351,6 +351,35 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal((await admin("/api/admin/game", { json: { action: "reset", confirm: "RESET" } })).status, 400, "reset needs a reason");
   assert.equal((await admin("/api/admin/game", { json: { action: "reset", confirm: "RESET", reason: "ทดสอบ" } })).data.phase, "off");
 
+  // someone can't come (e.g. ฟิว): admin takes them out mid-game; a goat is replaced, the count stays
+  {
+    await admin("/api/admin/game", { json: { action: "start" } });
+    const vs = await Promise.all(people.map(p => p.c("/api/game")));
+    const goatsNow = vs.flatMap((v, k) => (v.data.role?.goat ? [ids[k]] : []));
+    const out = goatsNow[0];
+    assert.equal((await admin("/api/admin/game", { json: { action: "remove", id: out } })).status, 400, "needs a reason");
+    assert.equal((await people[1].c("/api/admin/game", { json: { action: "remove", id: out, reason: "x" } })).status, 401);
+    const rm = await admin("/api/admin/game", { json: { action: "remove", id: out, reason: "ไม่ไปงานแล้ว" } });
+    assert.equal(rm.status, 200, JSON.stringify(rm.data));
+    assert.ok(!rm.data.players.includes(out));
+    assert.ok(!("goats" in rm.data) && !JSON.stringify(rm.data).includes("mission\":"), "admin still can't see goats");
+    const after = await Promise.all(people.map(p => p.c("/api/game")));
+    const goatsAfter = after.flatMap((v, k) => (v.data.role?.goat ? [ids[k]] : []));
+    assert.equal(goatsAfter.length, 2, "same number of goats");
+    assert.ok(!goatsAfter.includes(out));
+    assert.equal(after[ids.indexOf(out)].data.inGame, false);
+    const sub = goatsAfter.find(x => x !== goatsNow[1]);
+    const subView = after[ids.indexOf(sub)].data;
+    assert.equal(subView.roleChanged, true);
+    assert.ok(subView.role.mission);
+    await people[ids.indexOf(sub)].c("/api/game", { json: { action: "seen" } });
+    assert.equal((await people[ids.indexOf(sub)].c("/api/game")).data.roleChanged, false);
+    const log = (await admin("/api/admin/state")).data.audit.find(x => x.action === "game_remove");
+    assert.ok(log && log.detail.reason === "ไม่ไปงานแล้ว" && !JSON.stringify(log).includes("goat\":"), "audit says nothing about goats");
+    assert.equal((await admin("/api/admin/game", { json: { action: "reset", confirm: "RESET", reason: "ทดสอบ" } })).data.phase, "off");
+    await admin("/api/admin/game", { method: "PUT", json: { players: ids } });
+  }
+
   // Chud Thai photos: hidden from members until published; only app image urls
   assert.equal((await people[1].c("/api/admin/chudthai", { method: "PUT", json: { published: true } })).status, 401);
   assert.equal((await admin("/api/admin/chudthai", { method: "PUT", json: { photos: { 1: "https://evil.example/x.jpg" } } })).status, 400);

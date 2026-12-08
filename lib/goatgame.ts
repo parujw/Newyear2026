@@ -14,6 +14,7 @@ export type Game = {
   missions: Record<string, string>; // goat id → mission
   seen: string[];                  // players who opened their role
   votes: Record<string, string[]>; // voter id → suspects
+  changed: string[];               // players whose role card changed (someone left): show a notice
 };
 export type Result = {
   tally: { id: string; votes: number }[]; // everyone, most votes first
@@ -42,7 +43,7 @@ export class GameError extends Error {
 }
 
 export function defaultGame(): Game {
-  return { phase: "off", goatCount: 2, missionList: DEFAULT_MISSIONS, players: [], goats: [], missions: {}, seen: [], votes: {} };
+  return { phase: "off", goatCount: 2, missionList: DEFAULT_MISSIONS, players: [], goats: [], missions: {}, seen: [], votes: {}, changed: [] };
 }
 
 const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -60,7 +61,7 @@ export function readGame(raw: unknown): Game {
     phase,
     goatCount: Number.isInteger(n) && n >= MIN_GOATS && n <= MAX_GOATS ? n : 2,
     missionList: list.length ? list : DEFAULT_MISSIONS,
-    players: strs(r.players), goats: strs(r.goats), missions, seen: strs(r.seen), votes,
+    players: strs(r.players), goats: strs(r.goats), missions, seen: strs(r.seen), votes, changed: strs(r.changed),
   };
 }
 
@@ -85,7 +86,33 @@ export function start(g: Game, rand: (n: number) => number): Game {
   const list = [...g.missionList];
   const missions: Record<string, string> = {};
   for (const id of goats) missions[id] = list.length ? list.splice(rand(list.length), 1)[0] : DEFAULT_MISSIONS[0];
-  return { ...g, phase: "playing", goats, missions, seen: [], votes: {} };
+  return { ...g, phase: "playing", goats, missions, seen: [], votes: {}, changed: [] };
+}
+
+// Someone can't come any more (e.g. ฟิว): take them out, even mid-game. If they were a goat, a random
+// non-goat player becomes a goat in their place with the same mission, so the number of goats stays and
+// the organizers can't tell from the outside whether they were one. Votes that named them are cleared
+// so those voters vote again. Everyone left is asked to look at their card again. Not after the reveal.
+export function removePlayer(g: Game, id: string, rand: (n: number) => number): Game {
+  if (!g.players.includes(id)) throw new GameError(404, "คนนี้ไม่ได้อยู่ในเกม");
+  if (g.phase === "revealed") throw new GameError(409, "เฉลยไปแล้ว เอาชื่อออกไม่ได้");
+  const players = g.players.filter(p => p !== id);
+  if (g.phase === "off") return { ...g, players };
+  if (players.length < g.goatCount * 2 + 1) throw new GameError(409, `ผู้เล่นจะเหลือน้อยเกินไป (ต้องมีอย่างน้อย ${g.goatCount * 2 + 1} คน)`);
+  let goats = g.goats;
+  const missions = { ...g.missions };
+  if (goats.includes(id)) {
+    const pool = players.filter(p => !goats.includes(p));
+    const sub = pool[rand(pool.length)];
+    goats = goats.map(x => (x === id ? sub : x));
+    missions[sub] = missions[id] ?? DEFAULT_MISSIONS[0];
+  }
+  delete missions[id];
+  const votes: Record<string, string[]> = {};
+  for (const [voter, ts] of Object.entries(g.votes)) if (voter !== id && !ts.includes(id)) votes[voter] = ts;
+  // Everyone left gets "look at your card again", goat replaced or not, so nobody can tell from who
+  // got the notice whether the person who left was a goat.
+  return { ...g, players, goats, missions, seen: g.seen.filter(p => p !== id), votes, changed: players };
 }
 
 export function advance(g: Game, to: "voting" | "revealed"): Game {

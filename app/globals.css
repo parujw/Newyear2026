@@ -1416,3 +1416,4 @@ body:has(.sp) { background: #ece6f5; }
 .sch__foot ul { flex: 1; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font: 500 27px/1.4 var(--display); }
 .sch__foot b { color: #e2458f; }
 .sch__qr { width: 150px; height: 150px; flex: none; }
+.gg__note--warn { color: var(--gold) !important; font-weight: 600; background: rgba(255,207,63,.12); border: 1px solid rgba(255,207,63,.45); border-radius: 12px; padding: 8px 12px; text-align: center; }

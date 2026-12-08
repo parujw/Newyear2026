@@ -17,6 +17,7 @@ type View = {
   inGame: boolean;
   role: { goat: true; mission: string; partners: string[] } | { goat: false } | null;
   seen: boolean;
+  roleChanged?: boolean;
   players: PublicMember[];
   myVote: string[] | null;
   voted: number;
@@ -65,7 +66,7 @@ export default function GoatGame({ mode = "game" }: { mode?: "game" | "vote" }) 
   const flip = () => {
     const next = !flipped;
     setFlipped(next);
-    if (next) { sfx.whoosh(); if (!v.seen) api<Partial<View>>("/api/game", { json: { action: "seen" } }).then(merge).catch(() => {}); }
+    if (next) { sfx.whoosh(); if (!v.seen || v.roleChanged) api<Partial<View>>("/api/game", { json: { action: "seen" } }).then(merge).catch(() => {}); }
   };
   const toggle = (id: string) => {
     sfx.tap();
@@ -105,6 +106,7 @@ export default function GoatGame({ mode = "game" }: { mode?: "game" | "vote" }) 
 
       {mode === "game" && v.inGame && (v.phase === "playing" || v.phase === "voting") && v.role ? (
         <section className="gg__rolewrap">
+          {v.roleChanged && !flipped ? <p className="gg__note gg__note--warn">มีเพื่อนออกจากเกม แตะการ์ดเพื่อเช็กบทบาทของคุณอีกครั้ง (อาจเปลี่ยนหรือไม่เปลี่ยนก็ได้)</p> : null}
           <p className="gg__hint">{flipped ? "ดูเสร็จแล้วแตะการ์ดเพื่อปิด" : "แตะการ์ดเพื่อดูบทบาทลับ · อย่าให้ใครเห็นจอ!"}</p>
           <button type="button" className={"gg__role" + (flipped ? " is-open" : "") + (flipped && v.role.goat ? " is-goat" : "")} onClick={flip} aria-label={flipped ? "ปิดบทบาท" : "เปิดดูบทบาท"}>
             <span className="gg__face gg__face--back">

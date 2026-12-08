@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { audit, db, listMembers, now, publicMember } from "@/lib/db";
 import { body, HttpError, json, route, str } from "@/lib/http";
 import { requireAdmin } from "@/lib/admin";
-import { advance, configure, defaultGame, GameError, readGame, results, start, type Game } from "@/lib/goatgame";
+import { advance, configure, defaultGame, GameError, readGame, removePlayer, results, start, type Game } from "@/lib/goatgame";
 
 export const dynamic = "force-dynamic";
 const REF = "meta/goatgame";
@@ -59,6 +59,9 @@ export const POST = route(async (req: Request) => {
     if (str(b.confirm, 20) !== "RESET") throw new HttpError(400, "พิมพ์คำว่า RESET เพื่อยืนยัน");
     reason = str(b.reason, 300);
     if (!reason) throw new HttpError(400, "ใส่เหตุผลการ Reset ก่อน (บันทึกลง Audit Log)");
+  } else if (action === "remove") {
+    reason = str(b.reason, 300);
+    if (!reason) throw new HttpError(400, "ใส่เหตุผลก่อน (บันทึกลง Audit Log)");
   } else if (action !== "start" && action !== "voting" && action !== "reveal") throw new HttpError(400, "ไม่รู้จักคำสั่งนี้");
   const fs = await db();
   const out = await wrap(() => fs.runTransaction(async tx => {
@@ -68,10 +71,13 @@ export const POST = route(async (req: Request) => {
     if (action === "start") g = start(g, n => randomInt(n));
     else if (action === "voting") g = advance(g, "voting");
     else if (action === "reveal") g = advance(g, "revealed");
-    else g = { ...g, phase: "off", goats: [], missions: {}, seen: [], votes: {} };
+    else if (action === "remove") g = removePlayer(g, str(b.id, 64), n => randomInt(n));
+    else g = { ...g, phase: "off", goats: [], missions: {}, seen: [], votes: {}, changed: [] };
     tx.set(ref, { ...g, updated_at: now() });
     const detail: Record<string, unknown> = { players: g.players.length, goats: g.goatCount };
     if (reason) detail.reason = reason;
+    // never whether they were a goat
+    if (action === "remove") detail.removed = members.find(m => m.id === str(b.id, 64))?.nickname ?? str(b.id, 64);
     if (action === "reveal") {
       const r = results(g);
       const nick = (id: string) => members.find(m => m.id === id)?.nickname ?? id;

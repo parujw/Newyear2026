@@ -1164,6 +1164,25 @@ type CTScore = { team: number; votes: number; votePoints: number; bonus: number;
 type CTState = { photos: Record<string, string>; winner: number | null; published: boolean; pollOpen: boolean; votePoints: number; bonuses: CTBonus[]; showScores: boolean; rules: string; rulesOpen: boolean; scores: CTScore[]; votes: { name: string; unit: string; team: number; at: string | null }[] };
 const GPHASE: Record<GView["phase"], string> = { off: "ยังไม่เริ่ม", playing: "กำลังเล่น (แพะได้รับภารกิจแล้ว)", voting: "เปิดโหวต", revealed: "เฉลยแล้ว" };
 
+// Take a player out after the game started (e.g. ฟิว can't come). If they were a goat, a random
+// player becomes a goat in their place: the organizers are never told which happened.
+function RemovePlayer({ players, nick, busy, act }: { players: string[]; nick: (id: string) => string; busy: boolean; act: (json: Record<string, unknown>, ok: string) => Promise<boolean> }) {
+  const [id, setId] = useState("");
+  const [reason, setReason] = useState("");
+  return (
+    <div className="acard">
+      <h3>เอาชื่อออกจากเกม (คนที่ไม่ไปแล้ว)</h3>
+      <p className="muted">ใช้ได้แม้เกมเริ่มแล้ว · ถ้าคนนี้เป็นแพะ ระบบจะสุ่มผู้เล่นอื่นมาเป็นแพะแทนพร้อมภารกิจเดิม (จำนวนแพะเท่าเดิม และระบบไม่บอกว่าเขาเป็นแพะหรือไม่) · ผู้เล่นทุกคนจะเห็นข้อความให้เปิดการ์ดเช็กใหม่ (ไม่มีใครเดาได้ว่าใครเปลี่ยน) · โหวตที่เลือกคนนี้ไว้จะถูกล้างให้โหวตใหม่</p>
+      <div className="arow">
+        <select value={id} onChange={e => setId(e.target.value)}><option value="">— เลือกคน —</option>{players.map(p => <option key={p} value={p}>{nick(p)}</option>)}</select>
+        <input value={reason} onChange={e => setReason(e.target.value)} placeholder="เหตุผล เช่น ไม่ไปงานแล้ว" />
+        <button type="button" className="abtn abtn--danger" disabled={busy || !id || !reason.trim()}
+          onClick={async () => { if (confirm(`เอา ${nick(id)} ออกจากเกมจับแพะ?`) && await act({ action: "remove", id, reason }, `เอา ${nick(id)} ออกจากเกมแล้ว`)) { setId(""); setReason(""); } }}>เอาออกจากเกม</button>
+      </div>
+    </div>
+  );
+}
+
 function GameEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) => void }) {
   const [g, setG] = useState<GView | null>(null);
   const [count, setCount] = useState(2);
@@ -1263,6 +1282,7 @@ function GameEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =>
             );
           })}
         </div>
+        {!off && g.phase !== "revealed" ? <RemovePlayer players={g.players} nick={nick} busy={busy} act={act} /> : null}
         <label className="afield"><span>ภารกิจลับ (บรรทัดละ 1 ข้อ · แพะแต่ละตัวได้คนละข้อแบบสุ่ม)</span>
           <textarea rows={8} value={missions} disabled={!off} onChange={e => { setMissions(e.target.value); setDirty(true); }} />
         </label>

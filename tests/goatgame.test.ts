@@ -47,3 +47,29 @@ test("results: all goats caught → everyone else wins; a goat that escapes wins
   const none = results({ ...base, votes: {} });
   assert.deepEqual(none.winners.sort(), ["a", "b"], "no votes: the goats escape");
 });
+
+test("removing a player mid-game keeps the goat count and hides whether they were a goat", async () => {
+  const { removePlayer } = await import("../lib/goatgame.ts");
+  const rnd = (n: number) => Math.floor(Math.random() * n);
+  for (let run = 0; run < 500; run++) {
+    const base = { ...defaultGame(), goatCount: 2, players: Array.from({ length: 9 }, (_, i) => "p" + i) };
+    let g = start(base, rnd);
+    const out = g.players[rnd(g.players.length)];
+    const wasGoat = g.goats.includes(out);
+    g = advance(g, "voting");
+    const voter = g.players.find(p => p !== out)!;
+    g = vote(g, voter, g.players.filter(p => p !== voter).slice(0, 2));
+    const before = g;
+    const r = removePlayer(g, out, rnd);
+    assert.ok(!r.players.includes(out));
+    assert.equal(r.goats.length, 2);
+    assert.ok(!r.goats.includes(out));
+    assert.ok(r.goats.every(x => r.players.includes(x) && r.missions[x]));
+    assert.equal(r.missions[out], undefined);
+    assert.deepEqual(r.changed, r.players, "everyone gets the notice");
+    if (!wasGoat) assert.deepEqual(r.goats, before.goats);
+    if (before.votes[voter].includes(out)) assert.equal(r.votes[voter], undefined); else assert.deepEqual(r.votes[voter], before.votes[voter]);
+  }
+  const g = start({ ...defaultGame(), goatCount: 1, players: ["a", "b", "c"] }, () => 0);
+  assert.throws(() => removePlayer(g, "a", () => 0), /น้อยเกินไป/);
+});

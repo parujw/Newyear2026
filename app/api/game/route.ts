@@ -27,6 +27,7 @@ function view(g: Game, me: string, members: Awaited<ReturnType<typeof listMember
     inGame,
     role: inGame && started ? (isGoat ? { goat: true, mission: g.missions[me] ?? "", partners: g.goats.filter(id => id !== me).map(name) } : { goat: false }) : null,
     seen: g.seen.includes(me),
+    roleChanged: g.changed.includes(me), // someone left and this card changed: look again
     players: members.filter(m => g.players.includes(m.id)).map(publicMember),
     myVote: g.votes[me] ?? null,
     voted: Object.keys(g.votes).filter(id => g.players.includes(id)).length,
@@ -56,9 +57,9 @@ export const POST = route(async (req: Request) => {
     const [snap, members] = [await tx.get(ref), await listMembers(fs, tx)];
     let g = readGame(snap.data());
     if (action === "seen") {
-      if (g.phase !== "off" && g.players.includes(m.id) && !g.seen.includes(m.id)) {
-        g = { ...g, seen: [...g.seen, m.id] };
-        tx.update(ref, { seen: g.seen, updated_at: now() });
+      if (g.phase !== "off" && g.players.includes(m.id) && (!g.seen.includes(m.id) || g.changed.includes(m.id))) {
+        g = { ...g, seen: [...new Set([...g.seen, m.id])], changed: g.changed.filter(x => x !== m.id) };
+        tx.update(ref, { seen: g.seen, changed: g.changed, updated_at: now() });
       }
     } else {
       g = vote(g, m.id, b.targets);
