@@ -6,7 +6,7 @@ import { LINE_CHAT_IDS, withLinePack } from "./wrappedLine";
 import { withSpark } from "./wrappedSpark";
 import { finalOrder } from "./wrappedFinal";
 import { meetingV2 } from "./meeting";
-import { readGame, setGoats } from "./goatgame";
+import { advance, readGame, setGoats } from "./goatgame";
 import { DEFAULT_RULES, OLD_RULES } from "./chudthai";
 import { defaultLucky, isOldUntouchedDefault, readLucky, RENAME_V2, renameV2, untouched } from "./luckydraw";
 
@@ -340,6 +340,28 @@ const presetGoats: Migration = {
   },
 };
 
+// 13 Dec, evening: the goats are เติ้ล + ทวน (organizers' card), both with the two Wat Arun missions; every
+// role has been handed out, so no one is asked to look again, and voting opens.
+export const GOAT_MISSION = "Mission 1 · Photobomb: ไป photobomb ทีมที่ทำภารกิจถ่ายรูปอยู่ · Mission 2 · ใส่ชุดไทยแล้ว ภาษาต้องย้อนยุค: พูดภาษาโบราณกับทีม Gen Z ลงในสตอรี่";
+const goatsVoting: Migration = {
+  id: "2026-12-13-goats-tle-tuan-voting",
+  run: async (fs, tx) => {
+    const ref = fs.doc("meta/goatgame");
+    const d = (await tx.get(ref)).data();
+    if (!d) return;
+    let g = readGame(d);
+    if (g.phase === "revealed") return;
+    const all = await listMembers(fs, tx);
+    const ids = ["เติ้ล", "ทวน"].map(n => all.find(m => m.nickname === n)?.id).filter((x): x is string => !!x && g.players.includes(x));
+    if (ids.length !== 2) return;
+    g = setGoats(g, ids, n => Math.floor(Math.random() * n));
+    g = { ...g, missions: Object.fromEntries(ids.map(id => [id, GOAT_MISSION])), changed: [] };
+    if (g.phase === "playing") g = advance(g, "voting");
+    tx.set(ref, { ...g, updated_at: FieldValue.serverTimestamp() });
+    logSystem(fs, tx, "game_goats", { migration: "2026-12-13-goats-tle-tuan-voting" });
+  },
+};
+
 // Wrapped: hottest meeting (Spark 2027), room-booking champion, LINE stickers, new Top songs (lib/wrappedSpark.ts).
 const wrappedSpark: Migration = {
   id: "2026-12-13-wrapped-spark",
@@ -433,6 +455,7 @@ const MIGRATIONS: Migration[] = [
   meetingAgenda,
   { ...wrappedOpener, id: "2026-12-13-wrapped-closing" }, // hide ln15, end on “ขอบคุณตัวปังทุกคน”
   { ...meetingAgenda, id: "2026-12-13-meeting-agenda-v3" }, // วาระ 3 = Special Activities 3.1–3.5
+  goatsVoting,
 ];
 
 async function migrate(fs: Firestore) {
