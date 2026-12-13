@@ -114,14 +114,24 @@ export default function LuckyDraw() {
     window.addEventListener("pointerdown", go); window.addEventListener("keydown", go);
     return () => { window.removeEventListener("pointerdown", go); window.removeEventListener("keydown", go); };
   }, []);
+  // Same background song as Wrapped (the file uploaded in Admin → Wrapped 2026, e.g. Skibidi), whole song looped.
+  const [bgm, setBgm] = useState<{ url: string | null; vol: number } | null>(null);
   useEffect(() => {
-    if (!sound || !music) return;
+    fetch("/api/wrapped", { cache: "no-store", credentials: "same-origin" })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => setBgm({ url: d?.sounds?.bgm ?? null, vol: d?.sounds?.vol ?? 35 }))
+      .catch(() => setBgm({ url: null, vol: 35 }));
+  }, []);
+  useEffect(() => {
+    if (!sound || !music || !bgm) return;
     let cancelled = false; let m: Music | null = null;
-    startMusic(DEFAULT_SOUND_FILES.bgm, 28, DEFAULT_BGM_LOOP_SEC)
+    const vol = Math.max(10, Math.round(bgm.vol * 0.8));
+    (bgm.url ? startMusic(bgm.url, vol) : Promise.reject(new Error("none")))
+      .catch(() => startMusic(DEFAULT_SOUND_FILES.bgm, 28, DEFAULT_BGM_LOOP_SEC))
       .then(x => { if (cancelled) x?.stop(); else { m = x; musicRef.current = x; } })
       .catch(() => {});
     return () => { cancelled = true; m?.stop(); musicRef.current = null; };
-  }, [sound, music]);
+  }, [sound, music, bgm]);
 
   const start = useCallback(async () => {
     if (!data || !prize || phase !== "idle" || busy.current) return;
