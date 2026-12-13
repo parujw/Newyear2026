@@ -3,6 +3,7 @@ import { FieldValue, getFirestore, Timestamp, type DocumentData, type Firestore,
 import { DEFAULT_EVENT, SEED_BUDGET, SEED_MEMBERS, type EventSettings } from "./seed";
 import { MAX_SLIDES, type Slide } from "./wrapped";
 import { LINE_CHAT_IDS, withLinePack } from "./wrappedLine";
+import { withSpark } from "./wrappedSpark";
 import { defaultLucky, isOldUntouchedDefault, readLucky, untouched } from "./luckydraw";
 
 // Firestore layout
@@ -13,7 +14,7 @@ import { defaultLucky, isOldUntouchedDefault, readLucky, untouched } from "./luc
 //   receivers/{receiverId} { giver_id }      — exists to make each receiver unique (create() fails on a duplicate)
 //   auditLog/{auto}        { at, actor, action, detail }
 //   budget/{auto}          { kind, label, amount, category, note, spent_on, sort }
-//   assets/{uuid}          { content_type, bytes, created_at }   — organizer uploads (< 1 MB each)
+//   assets/{uuid}          { content_type, bytes | parts, size, created_at } — organizer uploads (≤ 4 MB; over 900 KB split into assets/{uuid}/parts/{k})
 
 declare global {
   // eslint-disable-next-line no-var
@@ -285,6 +286,21 @@ const luckyPrizes2: Migration = {
   },
 };
 
+// Wrapped: hottest meeting (Spark 2027), room-booking champion, LINE stickers, new Top songs (lib/wrappedSpark.ts).
+const wrappedSpark: Migration = {
+  id: "2026-12-13-wrapped-spark",
+  run: async (fs, tx) => {
+    const ref = fs.doc("meta/wrapped");
+    const d = (await tx.get(ref)).data();
+    const all = await listMembers(fs, tx);
+    if (!d) return;
+    const slides = (d.slides ?? []) as Slide[];
+    const next = withSpark(slides, n => all.find(m => m.nickname === n)?.id);
+    tx.set(ref, { slides: next.slice(0, MAX_SLIDES), updated_at: FieldValue.serverTimestamp() }, { merge: true });
+    logSystem(fs, tx, "wrapped_save", { migration: "2026-12-13-wrapped-spark", added: next.length - slides.length });
+  },
+};
+
 // Mission 1 is now the goat game (its own card, links to /game); Chud Thai, Lucky Draw and Gift Exchange
 // move to Missions 2–4. Organizer-edited text is kept; only the "Mission N ·" prefix changes.
 const goatMission: Migration = {
@@ -315,6 +331,7 @@ const MIGRATIONS: Migration[] = [
   luckyTiers,
   goatMission,
   luckyPrizes2,
+  wrappedSpark,
 ];
 
 async function migrate(fs: Firestore) {

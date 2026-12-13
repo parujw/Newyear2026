@@ -14,6 +14,8 @@ export const TEMPLATES = {
   awards: { label: "รางวัลแห่งปี (หลายรางวัล)", hint: "รายชื่อรางวัลขำๆ เผยทีละบรรทัด เช่น MVP of the Year: คนที่รับจบทุกงาน" },
   chat: { label: "แชท LINE (ข้อความเด้งทีละอัน)", hint: "ข้อความเด้งขึ้นทีละบับเบิลแบบห้องแชท LINE · ใส่ชื่อคนส่ง · เวลา ในบรรทัดรอง" },
   song: { label: "เพลงที่ฟังมากที่สุด (ปกอัลบั้ม)", hint: "ปกอัลบั้ม + แผ่นเสียง เช่น #1 เสียงเรียกเข้า Teams" },
+  stickers: { label: "สติกเกอร์ / GIF (ภาพใหญ่เรียงกัน)", hint: "ภาพใหญ่ 1–4 ภาพ เด้งขึ้นทีละภาพ เช่น สติกเกอร์ไลน์ที่ทำงานหนักที่สุด (อัปโหลด GIF ได้)" },
+  bars: { label: "กราฟแท่ง (สถิติหลายหมวด)", hint: "แท่งยาวตามตัวเลขแรกในบรรทัดรอง เช่น “52.3 ชม. · 38 นัด” สูงสุด 10 แถว" },
   outro: { label: "ปิดท้าย", hint: "รวมทุกคนที่ได้รางวัล + คำขอบคุณ" },
 } as const;
 export type Template = keyof typeof TEMPLATES;
@@ -33,7 +35,9 @@ export const THEMES: Theme[] = [
   { name: "มะนาวฟ้า", base: "#121212", a: "#c4f25a", b: "#3fe0f0", c: "#121212", ink: "#d4f75c" },
 ];
 
-export type ListItem = { title: string; sub: string; image: string | null };
+// audio: a short sound for this row (Top songs): the rows are then revealed one per click, last rank first,
+// and each plays its sound.
+export type ListItem = { title: string; sub: string; image: string | null; audio?: string | null };
 export type Slide = {
   id: string;
   template: Template;
@@ -56,7 +60,12 @@ export const NO_SOUNDS: Sounds = { ring: null, ping: null, bgm: null, on: true, 
 export const DEFAULT_SOUND_FILES = { ring: "/sounds/ring-call.mp3", ping: "/sounds/ping-chat.mp3", pop: "/sounds/ping-pop.mp3", bgm: "/sounds/bgm-party.mp3" } as const;
 // The site's own party loop is exactly 16 bars at 124 BPM, so it can loop without a gap.
 export const DEFAULT_BGM_LOOP_SEC = (60 / 124) * 4 * 16;
-export const maxItems = (t: Template) => (t === "chat" ? 8 : 5);
+export const maxItems = (t: Template) => (t === "chat" ? 8 : t === "bars" ? 10 : t === "stickers" ? 4 : 5);
+// Rows revealed one per click (each with its sound): a Top 5 list where at least one row has a sound.
+export const playlistSteps = (s: Pick<Slide, "template" | "items">) =>
+  s.template === "toplist" && s.items.some(x => x.title && x.audio) ? s.items.filter(x => x.title).length : 0;
+// Bar length for the "bars" slide: the first number in the row's second line ("52.3 ชม. · 38 นัด" → 52.3).
+export const barValue = (sub: string) => { const m = sub.replace(/,/g, "").match(/\d+(\.\d+)?/); return m ? Number(m[0]) : 0; };
 export type Wrapped = { slides: Slide[]; open: boolean; sounds: Sounds };
 const AUDIO = /^\/api\/assets\/[0-9a-f-]{36}$/;
 export function cleanSounds(v: unknown): Sounds {
@@ -164,7 +173,8 @@ export function cleanSlides(input: unknown, memberIds: Set<string>): Slide[] {
       memberIds: (Array.isArray(r.memberIds) ? r.memberIds : []).filter((m): m is string => typeof m === "string" && memberIds.has(m)).slice(0, 12),
       items: (Array.isArray(r.items) ? r.items : []).slice(0, maxItems(isTemplate(r.template) ? r.template : "topword")).map(it => {
         const o = (it ?? {}) as Record<string, unknown>;
-        return { title: str(o.title, 80), sub: str(o.sub, 80), image: img(o.image) };
+        const audio = typeof o.audio === "string" && AUDIO.test(o.audio) ? o.audio : null;
+        return { title: str(o.title, 80), sub: str(o.sub, 80), image: img(o.image), ...(audio ? { audio } : {}) };
       }),
     };
   });

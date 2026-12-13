@@ -1,7 +1,7 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DEFAULT_BGM_LOOP_SEC, DEFAULT_SOUND_FILES, statNumber, THEMES, type Slide, type Sounds } from "@/lib/wrapped";
+import { barValue, DEFAULT_BGM_LOOP_SEC, DEFAULT_SOUND_FILES, playlistSteps, statNumber, THEMES, type Slide, type Sounds } from "@/lib/wrapped";
 import type { PublicMember } from "./api";
 import { ping, playFile, pop, ring, setSoundEnabled, startMusic, unlock, type Music } from "./wrapSound";
 
@@ -36,7 +36,15 @@ export default function Wrapped() {
   }, []);
 
   const n = data?.slides.length ?? 0;
-  const go = useCallback((d: number) => setI(x => Math.max(0, Math.min(n - 1, x + d))), [n]);
+  // A Top songs list with sounds is played row by row: each "next" reveals one more row (and plays it)
+  // before moving on to the next slide.
+  const [sub, setSub] = useState(0);
+  const steps = data?.slides[i] ? playlistSteps(data.slides[i]) : 0;
+  useEffect(() => { setSub(0); }, [i]);
+  const go = useCallback((d: number) => {
+    if (d > 0 && sub < steps) { setSub(sub + 1); return; }
+    setI(x => Math.max(0, Math.min(n - 1, x + d)));
+  }, [n, sub, steps]);
   useEffect(() => { if (n) history.replaceState(null, "", "#" + (i + 1)); }, [i, n]);
   useEffect(() => {
     const onHash = () => { const h = Number(location.hash.slice(1)); if (h >= 1 && h <= n) setI(h - 1); };
@@ -149,7 +157,8 @@ export default function Wrapped() {
             exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.25 } }}
             transition={{ duration: 0.45, ease: [0.2, 0.8, 0.2, 1] }}
           >
-            <SlideBody s={s} people={s.memberIds.map(id => byId.get(id)).filter(Boolean) as PublicMember[]} featured={featured} all={data.members} />
+            <SlideBody s={s} people={s.memberIds.map(id => byId.get(id)).filter(Boolean) as PublicMember[]} featured={featured} all={data.members}
+              sub={sub} duck={on => musicRef.current?.duck(on)} />
           </motion.section>
         </AnimatePresence>
       </div>
@@ -175,11 +184,13 @@ function toggleFull() {
 const uniq = <T,>(a: T[]) => [...new Set(a)];
 const face = (m: PublicMember) => m.art ?? m.photo;
 
-function SlideBody({ s, people, featured, all }: { s: Slide; people: PublicMember[]; featured: PublicMember[]; all: PublicMember[] }) {
+function SlideBody({ s, people, featured, all, sub, duck }: { s: Slide; people: PublicMember[]; featured: PublicMember[]; all: PublicMember[]; sub: number; duck: (on: boolean) => void }) {
   switch (s.template) {
     case "intro": return <Intro s={s} />;
     case "topword": return <TopWord s={s} />;
-    case "toplist": return <TopList s={s} />;
+    case "toplist": return playlistSteps(s) ? <Playlist s={s} sub={sub} duck={duck} /> : <TopList s={s} />;
+    case "stickers": return <Stickers s={s} />;
+    case "bars": return <Bars s={s} />;
     case "award": return <Award s={s} people={people} />;
     case "quote": return <Quote s={s} people={people} />;
     case "number": return <BigNumber s={s} />;
@@ -318,6 +329,101 @@ function TopList({ s }: { s: Slide }) {
           </motion.li>
         ))}
       </ol>
+    </>
+  );
+}
+
+// Top songs with real sounds, counted down: every "next" reveals the next row up (5 → 1) and plays its
+// sound while the background music goes quiet. Tap a shown row to play it again.
+function Playlist({ s, sub, duck }: { s: Slide; sub: number; duck: (on: boolean) => void }) {
+  const items = s.items.filter(x => x.title);
+  const [again, setAgain] = useState(0);
+  const playing = sub > 0 ? items.length - sub : -1;
+  useEffect(() => {
+    const row = playing >= 0 ? items[playing] : null;
+    if (!row?.audio) return;
+    duck(true);
+    const t = setTimeout(() => { stop = playFile(row.audio!, false, undefined, 1, () => duck(false)); }, 350);
+    let stop = () => {};
+    return () => { clearTimeout(t); stop(); duck(false); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, again]);
+  return (
+    <>
+      <motion.h1 className="wr__head wr__head--ink" {...rise(0.1)}>{s.title || "Top Songs"}</motion.h1>
+      {s.kicker ? <motion.p className="wr__sub" {...rise(0.3)}>{s.kicker}</motion.p> : null}
+      <ol className="wr__list">
+        {items.map((it, k) => {
+          const shown = k >= items.length - sub;
+          return (
+            <li key={k} className={"wr__row wr__prow" + (shown ? " is-shown" : "") + (k === playing ? " is-playing" : "")} style={{ ["--k" as string]: k }}>
+              <span className="wr__rank">{k + 1}</span>
+              <AnimatePresence mode="wait" initial={false}>
+                {shown ? (
+                  <motion.button key="on" type="button" className="wr__prowbtn" onClick={() => (k === playing ? setAgain(a => a + 1) : undefined)} title={k === playing ? "เล่นอีกครั้ง" : undefined}
+                    initial={{ opacity: 0, x: 120, scale: 0.9 }} animate={{ opacity: 1, x: 0, scale: 1 }} transition={{ type: "spring", stiffness: 220, damping: 18 }}>
+                    <span className="wr__tile">{it.image ? <Img src={it.image} /> : <i aria-hidden>♪</i>}{k === playing ? <span className="wr__eq" aria-hidden><i /><i /><i /><i /></span> : null}</span>
+                    <span className="wr__rowtext"><b>{it.title}</b>{it.sub ? <small>{it.sub}</small> : null}</span>
+                  </motion.button>
+                ) : (
+                  <motion.span key="off" className="wr__prowbtn wr__prow--hid" exit={{ opacity: 0 }}>
+                    <span className="wr__tile"><i aria-hidden>?</i></span>
+                    <span className="wr__rowtext"><b>• • •</b></span>
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
+}
+
+// Big pictures side by side (moving GIF stickers welcome), popping in one by one.
+function Stickers({ s }: { s: Slide }) {
+  const items = s.items.filter(x => x.title || x.image);
+  usePops(items.map((_, k) => 1 + k * 0.8));
+  return (
+    <>
+      {s.kicker ? <motion.p className="wr__kicker" {...rise(0.05)}>{s.kicker}</motion.p> : null}
+      <motion.h1 className="wr__head wr__head--ink" {...rise(0.25)}>{s.title}</motion.h1>
+      <div className="wr__stickers" style={{ ["--n" as string]: Math.max(1, items.length) }}>
+        {items.map((it, k) => (
+          <motion.figure key={k} className="wr__sticker" initial={{ opacity: 0, scale: 0.3, rotate: k % 2 ? 14 : -14, y: 60 }} animate={{ opacity: 1, scale: 1, rotate: k % 2 ? 2 : -2, y: 0 }}
+            transition={{ delay: 0.9 + k * 0.8, type: "spring", stiffness: 200, damping: 11 }}>
+            <span className="wr__stkno">#{k + 1}</span>
+            <span className="wr__stkpic">{it.image ? <Img src={it.image} /> : <i aria-hidden>?</i>}</span>
+            {it.title ? <figcaption><b>{it.title}</b>{it.sub ? <small>{it.sub}</small> : null}</figcaption> : null}
+          </motion.figure>
+        ))}
+      </div>
+      {s.caption ? <motion.p className="wr__cap" {...rise(1.2 + items.length * 0.8)}>{s.caption}</motion.p> : null}
+    </>
+  );
+}
+
+// Horizontal bars, longest = the biggest first number in the rows' second lines.
+function Bars({ s }: { s: Slide }) {
+  const items = s.items.filter(x => x.title);
+  const max = Math.max(1, ...items.map(x => barValue(x.sub)));
+  const top = items.reduce((b, x, k) => (barValue(x.sub) > barValue(items[b]?.sub ?? "") ? k : b), 0);
+  return (
+    <>
+      <motion.h1 className="wr__head wr__head--ink" {...rise(0.1)}>{s.title}</motion.h1>
+      {s.kicker ? <motion.p className="wr__sub" {...rise(0.3)}>{s.kicker}</motion.p> : null}
+      <div className="wr__bars2" style={{ ["--rows" as string]: items.length }}>
+        {items.map((it, k) => (
+          <motion.div key={k} className={"wr__brow" + (k === top ? " is-top" : "")} {...rise(0.5 + k * 0.12)}>
+            <span className="wr__blabel">{it.title}</span>
+            <span className="wr__btrack">
+              <motion.span className="wr__bfill" initial={{ width: 0 }} animate={{ width: `${(barValue(it.sub) / max) * 100}%` }} transition={{ delay: 0.8 + k * 0.12, duration: 1.1, ease: [0.2, 0.8, 0.2, 1] }} />
+              <motion.span className="wr__bval" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.6 + k * 0.12 }}>{it.sub}</motion.span>
+            </span>
+          </motion.div>
+        ))}
+      </div>
+      {s.caption ? <motion.p className="wr__cap" {...rise(1.8 + items.length * 0.12)}>{s.caption}</motion.p> : null}
     </>
   );
 }

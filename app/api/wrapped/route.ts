@@ -3,6 +3,7 @@ import { HttpError, json, route } from "@/lib/http";
 import { isAdmin, memberId } from "@/lib/auth";
 import { cleanSounds, starterSlides, type Wrapped } from "@/lib/wrapped";
 import { withLinePack } from "@/lib/wrappedLine";
+import { withSpark } from "@/lib/wrappedSpark";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,7 @@ async function loadWrapped(fs: Awaited<ReturnType<typeof db>>, idOf: (nickname: 
   const d = (await fs.doc("meta/wrapped").get()).data();
   return d
     ? { slides: d.slides ?? [], open: d.open === true, sounds: cleanSounds(d.sounds) }
-    : { slides: withLinePack(starterSlides(), idOf), open: false, sounds: cleanSounds(null) };
+    : { slides: withSpark(withLinePack(starterSlides(), idOf), idOf), open: false, sounds: cleanSounds(null) };
 }
 
 // The Wrapped deck for /presentation. Organizers always see it (hidden slides included);

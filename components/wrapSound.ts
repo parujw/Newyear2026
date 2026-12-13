@@ -75,10 +75,11 @@ export function ring(times = 3): () => void {
 
 // A sound file (the site's own in /sounds, or one the organizers uploaded). If the file cannot be
 // played (missing, unsupported), `fallback` (a built-in synth sound) runs instead.
-export function playFile(url: string, loop = false, fallback?: () => (() => void) | void, volume = 0.9): () => void {
+export function playFile(url: string, loop = false, fallback?: () => (() => void) | void, volume = 0.9, onEnd?: () => void): () => void {
   if (!enabled) return () => {};
   const a = new Audio(url);
   a.loop = loop; a.volume = volume;
+  if (onEnd) { a.onended = onEnd; a.onerror = onEnd; }
   let stopFb: (() => void) | void;
   let stopped = false;
   void a.play().catch(e => { if (!stopped && fallback && (e as DOMException)?.name !== "NotAllowedError") stopFb = fallback(); });

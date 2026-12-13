@@ -49,7 +49,9 @@ async function shrink(file: File): Promise<Blob> {
 }
 async function upload(file: File): Promise<string> {
   const fd = new FormData();
-  fd.append("file", await shrink(file), "upload.jpg");
+  // photos are shrunk; GIFs (moving stickers) and sounds go up as they are
+  const keep = file.type === "image/gif" || !file.type.startsWith("image/");
+  fd.append("file", keep ? file : await shrink(file), keep ? file.name || "upload" : "upload.jpg");
   const r = await fetch("/api/admin/upload", { method: "POST", body: fd, credentials: "same-origin" });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || "อัปโหลดไม่สำเร็จ");
@@ -217,7 +219,7 @@ function ImagePick({ label, value, st, onPick, say }: {
           </select>
           <label className="abtn abtn--ghost abtn--sm">
             {busy ? "กำลังอัปโหลด…" : "อัปโหลดภาพใหม่"}
-            <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={async e => {
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={async e => {
               const f = e.target.files?.[0]; e.target.value = "";
               if (!f) return;
               setBusy(true);
@@ -227,6 +229,31 @@ function ImagePick({ label, value, st, onPick, say }: {
           </label>
         </div>
       </div>
+    </div>
+  );
+}
+
+// A short sound for one row of a Top songs list: upload, pick one already uploaded, listen, or remove.
+function AudioPick({ value, st, onPick, say }: { value: string | null; st: State; onPick: (url: string | null) => void; say: (t: string, bad?: boolean) => void }) {
+  const [busy, setBusy] = useState(false);
+  const sounds = st.uploads.filter(u => String(u.type).startsWith("audio/"));
+  return (
+    <div className="apick">
+      <select aria-label="เสียงของแถวนี้" value={sounds.some(u => u.url === value) ? value ?? "" : ""} onChange={e => onPick(e.target.value || null)}>
+        <option value="">{value ? "เสียงที่ตั้งไว้" : "— ไม่มีเสียง —"}</option>
+        {sounds.map((u, i) => <option key={u.url} value={u.url}>เสียงอัปโหลด #{sounds.length - i} ({when(u.at)})</option>)}
+      </select>
+      {value ? <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => { void new Audio(value).play().catch(() => say("เล่นไม่ได้", true)); }}>▶ ฟัง</button> : null}
+      <label className="abtn abtn--ghost abtn--sm">{busy ? "กำลังอัปโหลด…" : "อัปโหลดเสียง"}
+        <input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/wav,audio/ogg,audio/webm,.m4a,.mp3" hidden onChange={async e => {
+          const f = e.target.files?.[0]; e.target.value = "";
+          if (!f) return;
+          setBusy(true);
+          try { onPick(await upload(f)); say("อัปโหลดเสียงแล้ว กด “บันทึกสไลด์” เพื่อเก็บ"); } catch (x) { say(x instanceof Error ? x.message : "อัปโหลดไม่สำเร็จ", true); }
+          finally { setBusy(false); }
+        }} />
+      </label>
+      {value ? <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => onPick(null)}>เอาเสียงออก</button> : null}
     </div>
   );
 }
@@ -735,12 +762,16 @@ const FIELDS: Record<Template, Field[]> = {
   awards: ["title", "kicker", "items"],
   chat: ["title", "kicker", "members", "items", "caption"],
   song: ["kicker", "title", "image", "stat", "statLabel", "caption"],
+  stickers: ["title", "kicker", "items", "caption"],
+  bars: ["title", "kicker", "items", "caption"],
   outro: ["kicker", "title", "caption"],
 };
 function fieldLabel(t: Template, f: Field): string {
   const L: Partial<Record<Template, Partial<Record<Field, string>>>> = {
     topword: { kicker: "หัวข้อ (เช่น Top Word)", title: "คำติดปาก (โชว์ตัวใหญ่)", statLabel: "ข้อความต่อท้ายตัวเลข (เช่น ครั้งในปีนี้)" },
-    toplist: { title: "หัวข้อลิสต์ (เช่น My Top Songs)", kicker: "บรรทัดรองใต้หัวข้อ" },
+    toplist: { title: "หัวข้อลิสต์ (เช่น My Top Songs)", kicker: "บรรทัดรองใต้หัวข้อ", items: "รายการ (สูงสุด 5) · ใส่เสียงให้แถวไหนก็ได้ แล้วบนจอจะเปิดทีละแถวทุกครั้งที่กด → จากอันดับสุดท้ายไปอันดับ 1 พร้อมเล่นเสียง" },
+    stickers: { title: "หัวข้อ (เช่น สติกเกอร์ไลน์ที่ทำงานหนักที่สุด)", kicker: "บรรทัดรองใต้หัวข้อ", items: "ภาพ (สูงสุด 4) · อัปโหลด GIF ได้ (ไม่เกิน 4 MB) ภาพจะขยับบนจอ", caption: "คำบรรยายปิดท้าย" },
+    bars: { title: "หัวข้อ", kicker: "บรรทัดรองใต้หัวข้อ", items: "แถว (สูงสุด 10) · บรรทัดรองขึ้นต้นด้วยตัวเลขที่ใช้วัดความยาวแท่ง เช่น 52.3 ชม. · 38 นัด", caption: "สรุปใต้กราฟ" },
     award: { kicker: "ชื่อรางวัล (เช่น ส่งนัดประชุมมากที่สุด)", image: "รูป (ไม่ใส่ก็ได้ จะใช้รูปตัวละครของคนที่เลือก)", members: "ผู้ชนะ (เลือกได้หลายคน)" },
     quote: { title: "คำพูดโก๊ะ (พิมพ์ทีละตัวบนจอ)", members: "คนพูด", kicker: "หัวข้อเล็ก (ไม่ใส่ = คำพูดแห่งปี)", image: "รูป (ไม่ใส่ก็ได้ จะใช้รูปตัวละครของคนพูด)" },
     number: { kicker: "ข้อความบนตัวเลข (เช่น ทั้งปีพวกเราประชุมกันไป)", statLabel: "หน่วย (เช่น ชั่วโมง)" },
@@ -848,7 +879,7 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
         <p className="muted">ทุกสไลด์มีเสียงแจ้งเตือนแชท สไลด์ “เพลงที่ฟังมากที่สุด” มีเสียงเรียกเข้าแบบ Teams และลิสต์มีเสียงป๊อปทีละบรรทัด
           สไลด์แชท LINE มีเสียงป๊อปทุกครั้งที่ข้อความเด้ง · ระบบมีไฟล์เสียงของงานติดมาแล้ว (แต่งขึ้นใหม่ ไม่ใช่ไฟล์ของ Microsoft หรือ LINE)
           · มีเพลงประกอบแนวปาร์ตี้ (แต่งขึ้นใหม่ วนได้ไม่สะดุด) เปิดคลอตลอดโชว์ และเบาลงเองตอนเสียงเรียกเข้า
-          ถ้ามีไฟล์เสียงที่ชอบกว่า อัปโหลดแทนได้ (MP3/M4A/WAV ไม่เกิน 900 KB · เพลงยาวให้ตัดเป็นท่อนสั้นๆ หรือบีบเป็น MP3 96 kbps)
+          ถ้ามีไฟล์เสียงที่ชอบกว่า อัปโหลดแทนได้ (MP3/M4A/WAV ไม่เกิน 4 MB · เพลงยาวเกินให้ตัดเป็นท่อนสั้นลง หรือบีบเป็น MP3 128 kbps)
           · บนจอกด M เพื่อเปิด/ปิดเสียง · เบราว์เซอร์จะเริ่มมีเสียงหลังกดปุ่มหรือคีย์ครั้งแรก</p>
         <label className="acheck"><input type="checkbox" checked={sounds.on} onChange={e => setSnd({ on: e.target.checked })} /> เปิดเสียงเป็นค่าเริ่มต้น</label>
         <label className="acheck"><input type="checkbox" checked={sounds.music} onChange={e => setSnd({ music: e.target.checked })} /> เปิดเพลงประกอบตลอดการนำเสนอ (บนจอกด B เพื่อเปิด/ปิดเพลง)</label>
@@ -872,7 +903,7 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
             }}>{k === "bgm" ? "▶ ทดลองฟัง 10 วิ" : "▶ ทดลองฟัง"}</button>
             <label className="abtn abtn--ghost abtn--sm">
               {upBusy === k ? "กำลังอัปโหลด…" : "อัปโหลดไฟล์เสียง"}
-              <input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg,audio/webm" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadSound(k, f); }} />
+              <input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/wav,audio/ogg,audio/webm,.m4a,.mp3" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadSound(k, f); }} />
             </label>
             {sounds[k] ? <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => setSnd({ [k]: null })}>กลับไปใช้ไฟล์เสียงของงาน</button> : null}
           </div>
@@ -934,7 +965,8 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
                         <b>{j + 1}</b>
                         <input placeholder={s.template === "awards" ? "ชื่อรางวัล" : s.template === "phrases" ? "วลี" : s.template === "chat" ? "ข้อความ" : "ชื่อรายการ"} value={it.title} maxLength={80} onChange={e => setIt({ title: e.target.value })} />
                         <input placeholder={s.template === "awards" ? "ได้แก่ / คำอธิบาย" : s.template === "chat" ? "ชื่อเล่น · 09:12" : "บรรทัดรอง"} value={it.sub} maxLength={80} onChange={e => setIt({ sub: e.target.value })} />
-                        {s.template === "toplist" ? <ImagePick label="" value={it.image} st={st} say={say} onPick={url => setIt({ image: url })} /> : null}
+                        {s.template === "toplist" || s.template === "stickers" ? <ImagePick label="" value={it.image} st={st} say={say} onPick={url => setIt({ image: url })} /> : null}
+                        {s.template === "toplist" ? <AudioPick value={it.audio ?? null} st={st} say={say} onPick={url => setIt({ audio: url })} /> : null}
                       </div>
                     );
                   })}

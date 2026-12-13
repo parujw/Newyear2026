@@ -17,11 +17,11 @@ async function adminKey() {
 
 function client() {
   let cookie = "";
-  return async function call(path, { json, method, raw } = {}) {
+  return async function call(path, { json, form, method, raw, headers = {} } = {}) {
     const res = await fetch(BASE + path, {
-      method: method ?? (json !== undefined ? "POST" : "GET"),
-      headers: { ...(json !== undefined ? { "content-type": "application/json" } : {}), ...(cookie ? { cookie } : {}) },
-      body: json !== undefined ? JSON.stringify(json) : undefined,
+      method: method ?? (json !== undefined || form ? "POST" : "GET"),
+      headers: { ...(json !== undefined ? { "content-type": "application/json" } : {}), ...(cookie ? { cookie } : {}), ...headers },
+      body: json !== undefined ? JSON.stringify(json) : form,
       redirect: "manual",
     });
     const set = res.headers.getSetCookie?.() ?? [];
@@ -279,6 +279,39 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal((await admin("/api/admin/wrapped", { method: "PUT", json: { slides: Array(61).fill(slides[0]), open: false } })).status, 400);
   const snd = await admin("/api/admin/wrapped", { method: "PUT", json: { slides, open: true, sounds: { ring: "https://evil.example/a.mp3", ping: null, on: false } } });
   assert.deepEqual(snd.data.sounds, { ring: null, ping: null, bgm: null, on: false, music: true, vol: 35 }, "outside sound files are dropped");
+
+  // Wrapped additions: Spark 2027 meetings, room-booking champion, stickers in place of the old Top Word, new Top songs
+  const deckIds = w0.slides.map(s => s.id);
+  for (const id of ["sp01", "sp02", "sp03", "sp04"]) assert.ok(deckIds.includes(id), "deck has " + id);
+  assert.ok(deckIds.indexOf("sp01") === deckIds.indexOf("c02") + 1, "Spark slides follow the meetings slide");
+  assert.ok(w0.slides.find(s => s.id === "w04").hidden && deckIds.indexOf("sp04") === deckIds.indexOf("w04") + 1, "stickers replace the old Top Word slide");
+  assert.equal(w0.slides.find(s => s.id === "sp01").stat, "129");
+  assert.equal(w0.slides.find(s => s.id === "sp02").items.length, 9);
+  assert.deepEqual(w0.slides.find(s => s.id === "sp03").memberIds, [w0.members.find(m => m.nickname === "ฟ้า").id]);
+  assert.deepEqual(w0.slides.find(s => s.id === "w05").items.map(x => x.title), ["Alarm 1 (6:00 AM)", "Alarm 2 (6:03 AM)", "Microsoft Teams", "PTT Plc. Head Office", "LINE โทรเข้า"]);
+
+  // uploads: big sounds are split into parts and served whole or by range; GIFs keep their type
+  const up = (who, bytes, type, name) => { const f = new FormData(); f.append("file", new Blob([bytes], { type }), name); return who("/api/admin/upload", { form: f }); };
+  const big = new Uint8Array(2_100_000).map((_, k) => (k * 7 + (k >> 9)) & 255);
+  assert.equal((await up(people[1].c, big, "audio/mpeg", "a.mp3")).status, 401);
+  assert.equal((await up(admin, new Uint8Array(4_300_000), "audio/mpeg", "a.mp3")).status, 413);
+  const song = await up(admin, big, "audio/mpeg", "song.mp3");
+  assert.equal(song.status, 200);
+  const whole = await admin(song.data.url, { raw: true });
+  assert.equal(whole.headers.get("content-type"), "audio/mpeg");
+  assert.deepEqual(new Uint8Array(await whole.arrayBuffer()), big, "parts are joined back in order");
+  const part = await admin(song.data.url, { raw: true, headers: { range: "bytes=921590-921609" } });
+  assert.equal(part.status, 206);
+  assert.equal(part.headers.get("content-range"), `bytes 921590-921609/${big.length}`);
+  assert.deepEqual(new Uint8Array(await part.arrayBuffer()), big.subarray(921590, 921610));
+  const gif = await up(admin, new Uint8Array([71, 73, 70, 56, 57, 97, 1, 0, 1, 0, 0, 0, 0, 59]), "image/gif", "s.gif");
+  assert.equal((await admin(gif.data.url, { raw: true })).headers.get("content-type"), "image/gif");
+  const withSound = slides.map(s => (s.id === "w05" ? { ...s, items: s.items.map((x, k) => ({ ...x, audio: k === 0 ? song.data.url : k === 1 ? "https://evil.example/a.mp3" : null })) } : s.id === "sp04" ? { ...s, items: [{ ...s.items[0], image: gif.data.url }] } : s));
+  const ws = (await admin("/api/admin/wrapped", { method: "PUT", json: { slides: withSound, open: true } })).data;
+  const w5 = ws.slides.find(s => s.id === "w05");
+  assert.equal(w5.items[0].audio, song.data.url);
+  assert.ok(!w5.items[1].audio, "outside sound files are dropped");
+  assert.equal(ws.slides.find(s => s.id === "sp04").items[0].image, gif.data.url);
 
   // lucky draw: organizers only; 18 prizes to start; nobody wins twice; give-ups are redrawn
   assert.equal((await people[1].c("/api/admin/luckydraw")).status, 401);
