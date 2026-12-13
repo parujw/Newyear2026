@@ -1571,3 +1571,5 @@ body:has(.sp) { background: #ece6f5; }
 .wr__notice.is-solo .wr__nhead .wr__avatar { width: calc(var(--u) * 28); height: calc(var(--u) * 28); }
 .wr__notice.is-solo .wr__title { font-size: min(calc(var(--u) * 13), 9cqw); white-space: normal; }
 .wr__notice.is-solo { width: 100%; }
+/* the closing slide: “ขอบคุณตัวปังทุกคน”, as big as it fits */
+.wr__slide--outro .wr__mega { font-size: min(calc(var(--u) * 16), 8cqw); line-height: 1.05; }

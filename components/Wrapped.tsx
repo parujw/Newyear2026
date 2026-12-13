@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { barValue, DEFAULT_BGM_LOOP_SEC, DEFAULT_SOUND_FILES, playlistSteps, slideSteps, statNumber, THEMES, titleIsQuestion, type Slide, type Sounds } from "@/lib/wrapped";
 import type { PublicMember } from "./api";
-import { alarm, ping, playFile, pop, preload, reveal, ring, setSoundEnabled, startMusic, unlock, type Music } from "./wrapSound";
+import { alarm, ping, playFile, pop, preload, ring, setSoundEnabled, soft, startMusic, unlock, type Music } from "./wrapSound";
 
 type Data = { slides: Slide[]; members: PublicMember[]; admin: boolean; open: boolean; sounds?: Sounds };
 const AUTO_MS = 9000;
@@ -41,11 +41,7 @@ export default function Wrapped({ src = "/api/wrapped", brand = "บขย. Wrap
   const [sub, setSub] = useState(0);
   const steps = data?.slides[i] ? slideSteps(data.slides[i]) : 0;
   useEffect(() => { setSub(0); }, [i]);
-  // "ta-da" on every reveal (Top songs rows play their own sound instead)
-  useEffect(() => {
-    if (sub > 0 && sound && data?.slides[i]?.template !== "toplist") reveal();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sub]);
+  // Reveals are silent (organizers, 13 Dec): only the Top songs rows play a sound, and only they dip the music.
   const go = useCallback((d: number) => {
     if (d > 0 && sub < steps) { setSub(sub + 1); return; }
     setI(x => Math.max(0, Math.min(n - 1, x + d)));
@@ -111,9 +107,7 @@ export default function Wrapped({ src = "/api/wrapped", brand = "บขย. Wrap
       let stop = () => {};
       return () => { clearTimeout(t); stop(); };
     }
-    if (cur.template === "chat") return; // the chat bubbles make their own sounds
-    const t = setTimeout(() => { playFile(files?.ping ?? DEFAULT_SOUND_FILES.ping, false, ping); }, 250);
-    return () => clearTimeout(t);
+    // no "ping" on other slides: the music keeps going (it only dips for Top songs)
   }, [cur, sound, data?.sounds]);
 
   const wake = () => { setIdle(false); clearTimeout(idleT.current); idleT.current = setTimeout(() => setIdle(true), 2500); };
@@ -331,7 +325,7 @@ function Mystery({ delay = 0.6, big = false }: { delay?: number; big?: boolean }
   return (
     <motion.div className={"wr__qmark" + (big ? " wr__qmark--big" : "")} aria-label="ยังไม่เฉลย" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }}
       transition={{ delay, type: "spring", stiffness: 180, damping: 12 }}>
-      <span>???</span><small>กด → เพื่อเฉลย</small>
+      <span>???</span>
     </motion.div>
   );
 }
@@ -511,7 +505,7 @@ function Award({ s, people, open }: { s: Slide; people: PublicMember[]; open: bo
           </motion.div>
         ))}
       </div>
-      {!open ? <motion.p className="wr__qhint" {...rise(1)}>กด → เพื่อเฉลย</motion.p> : (
+      {!open ? null : (
         <>
           {names ? <h1 className="wr__name"><Letters text={names} delay={0.4} step={0.05} /></h1> : null}
           {s.stat ? <motion.p className="wr__line" {...rise(0.9)}><b className="wr__big"><CountUp value={s.stat} delay={1} /></b> {s.statLabel}</motion.p> : null}
@@ -532,7 +526,7 @@ function Quote({ s, people, open }: { s: Slide; people: PublicMember[]; open: bo
       <motion.span className="wr__mark" aria-hidden initial={{ opacity: 0, scale: 0.2, rotate: -30 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 160, damping: 10 }}>“</motion.span>
       <motion.p className="wr__kicker" {...rise(0.2)}>{s.kicker || "คำพูดแห่งปี"}</motion.p>
       <blockquote className="wr__quote"><Typed text={s.title} delay={0.8} /></blockquote>
-      {!open ? (who || src ? <motion.p className="wr__qhint" {...rise(typed)}>ใครพูด? · กด → เพื่อเฉลย</motion.p> : null) : (
+      {!open ? (who || src ? <motion.p className="wr__qhint" {...rise(typed)}>ใครพูด?</motion.p> : null) : (
         <>
           {who || src ? (
             <motion.div className="wr__by" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1, type: "spring", stiffness: 200, damping: 12 }}>
@@ -823,7 +817,7 @@ function Chat({ s, me, all }: { s: Slide; me?: PublicMember; all: PublicMember[]
     setShown(0);
     const ts = msgs.map((_, k) => setTimeout(() => {
       setShown(k + 1);
-      playFile(DEFAULT_SOUND_FILES.pop, false, pop, 0.7);
+      soft(() => playFile(DEFAULT_SOUND_FILES.pop, false, pop, 0.7));
     }, (CHAT_START + k * CHAT_STEP) * 1000));
     return () => ts.forEach(clearTimeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps

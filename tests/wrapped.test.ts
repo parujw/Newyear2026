@@ -44,15 +44,16 @@ test("meeting team slides keep a second list (next year's plan) with longer deta
 });
 
 test("final running order: “รอด 100%” opens, Spark + ฟ้า next, hidden slides kept, LINE just before the close", async () => {
-  const { finalOrder, OPENER_CAPTION } = await import("../lib/wrappedFinal.ts");
-  const ids = ["w01", "w02", "w03", "w04", "sp04", "w05", "w06", "w07", "ln01", "ln02", "ln14", "ln16", "sp01", "sp02", "sp03", "w08"];
+  const { finalOrder, OPENER_CAPTION, CLOSING_TITLE } = await import("../lib/wrappedFinal.ts");
+  const ids = ["w01", "w02", "w03", "w04", "sp04", "w05", "w06", "w07", "ln01", "ln02", "ln14", "ln15", "ln16", "sp01", "sp02", "sp03", "w08"];
   const deck = ids.map(id => blankSlide(id === "w01" ? "intro" : id === "w08" ? "outro" : "sentence", id));
   const out = finalOrder(deck);
-  assert.deepEqual(out.map(s => s.id), ["c01", "sp01", "sp02", "sp03", "w01", "w02", "w03", "w04", "sp04", "w05", "w06", "w07", "ln01", "ln02", "ln14", "ln16", "w08"]);
+  assert.deepEqual(out.map(s => s.id), ["c01", "sp01", "sp02", "sp03", "w01", "w02", "w03", "w04", "sp04", "w05", "w06", "w07", "ln01", "ln02", "ln14", "ln15", "ln16", "w08"]);
   assert.equal(out[0].caption, OPENER_CAPTION);
-  assert.deepEqual(out.filter(s => s.hidden).map(s => s.id).sort(), ["ln01", "ln14", "ln16", "w01", "w02", "w03", "w04", "w07"]);
+  assert.equal(out.at(-1)!.title, CLOSING_TITLE);
+  assert.deepEqual(out.filter(s => s.hidden).map(s => s.id).sort(), ["ln01", "ln14", "ln15", "ln16", "w01", "w02", "w03", "w04", "w07"]);
   // run twice = same result
-  assert.deepEqual(finalOrder(out).map(s => s.id + s.hidden), out.map(s => s.id + s.hidden));
+  assert.deepEqual(finalOrder(out).map(s => s.id + s.hidden + s.title + s.caption), out.map(s => s.id + s.hidden + s.title + s.caption));
   assert.equal(playlistSteps({ template: "toplist", items: [{ title: "a", sub: "", image: null }, { title: "b", sub: "", image: null }] }), 2, "Top songs always count down");
 });
 

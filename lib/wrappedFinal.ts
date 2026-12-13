@@ -10,9 +10,12 @@ import type { Slide } from "./wrapped"; // type only: this file is loaded by the
 export const OPENER_CAPTION = "แต่วันนี้มาเติมพลังกัน ย้อนไปดูวันวานในปีนี้พร้อมกันเลยยยยยยยยยยย";
 const isOpener = (s: Slide) => /รอด 100%/.test(s.title);
 
-const HIDE_IDS = new Set(["w02", "w03", "w04", "w07", "ln01", "ln14", "ln16"]); // ln16: LINE Awards // w04: old Top Word, replaced by the stickers slide
+const HIDE_IDS = new Set(["w02", "w03", "w04", "w07", "ln01", "ln14", "ln15", "ln16"]); // ln15: Top 5 คำตอบยอดฮิต, ln16: LINE Awards // w04: old Top Word, replaced by the stickers slide
 const HIDE_TEXT = [/ทั้งปีพวกเราประชุมกันไป/, /ส่งนัดประชุมมากที่สุด/, /โมเมนต์ที่ไม่มีใครลืม/, /^SM & PMO Department$/, /นักเขียนนิยายประจำกรุ๊ป/];
 const EARLY = ["sp01", "sp02", "sp03"];
+// The show ends on a big “ขอบคุณตัวปังทุกคน” over everyone's faces (the old title moves to the caption).
+export const CLOSING_TITLE = "ขอบคุณตัวปังทุกคน";
+const closing = (s: Slide): Slide => (s.title === CLOSING_TITLE ? s : { ...s, kicker: "", title: CLOSING_TITLE, caption: s.title.replace(/\n/g, " ") || s.caption });
 
 export function finalOrder(input: Slide[]): Slide[] {
   let slides = input;
@@ -20,8 +23,8 @@ export function finalOrder(input: Slide[]): Slide[] {
   const hide = (s: Slide) => HIDE_IDS.has(s.id) || HIDE_TEXT.some(r => r.test(s.kicker) || r.test(s.title));
   const all = slides.map(s => (isOpener(s) ? { ...s, hidden: false, caption: OPENER_CAPTION } : hide(s) ? { ...s, hidden: true } : s));
   const isLine = (s: Slide) => s.id.startsWith("ln");
-  const outro = all.filter(s => s.template === "outro" && !isLine(s));
-  const rest = all.filter(s => !outro.includes(s));
+  const outro = all.filter(s => s.template === "outro" && !isLine(s)).map(closing);
+  const rest = all.filter(s => !(s.template === "outro" && !isLine(s)));
   const early = EARLY.map(id => rest.find(s => s.id === id)).filter((s): s is Slide => !!s);
   const line = rest.filter(s => isLine(s) && !early.includes(s));
   const middle = rest.filter(s => !isLine(s) && !early.includes(s));

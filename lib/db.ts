@@ -431,6 +431,7 @@ const MIGRATIONS: Migration[] = [
   wrappedFinal,
   wrappedOpener,
   meetingAgenda,
+  { ...wrappedOpener, id: "2026-12-13-wrapped-closing" }, // hide ln15, end on “ขอบคุณตัวปังทุกคน”
 ];
 
 async function migrate(fs: Firestore) {

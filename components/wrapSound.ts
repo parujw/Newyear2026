@@ -26,8 +26,12 @@ export function unlock() { ac(); }
 // smoothly once every effect has finished.
 let musicDuck: ((on: boolean) => void) | null = null;
 let holds = 0;
+// Small effects (chat pops) play under the music without dipping it: wrap them in soft().
+let noDuck = false;
+export function soft<T>(fn: () => T): T { noDuck = true; try { return fn(); } finally { noDuck = false; } }
 let releaseT: ReturnType<typeof setTimeout> | undefined;
 function hold(maxMs = 60000): () => void {
+  if (noDuck) return () => {};
   holds++; clearTimeout(releaseT); musicDuck?.(true);
   let done = false;
   const safety = setTimeout(() => release(), maxMs);
