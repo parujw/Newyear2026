@@ -1522,3 +1522,10 @@ body:has(.sp) { background: #ece6f5; }
 .wr__tcol b { font-size: calc(var(--u) * 3.2); font-weight: 800; line-height: 1.25; }
 .wr__tcol small { font-size: calc(var(--u) * 2.3); opacity: .8; line-height: 1.35; }
 @container (max-aspect-ratio: 1/1) { .wr__tcols { grid-template-columns: 1fr; } }
+
+/* Top songs countdown: all five rows fit above the controls */
+.wr__slide--toplist .wr__list { gap: calc(var(--u) * 1); margin-top: calc(var(--u) * 1); }
+.wr__slide--toplist .wr__prow { --s: calc(.86 - var(--k) * .05); }
+/* closing slide: everyone's photo */
+.wr__slide--outro .wr__collage { max-width: 92cqw; gap: calc(var(--u) * 1); }
+.wr__slide--outro .wr__mini { width: calc(var(--u) * 9.5); }

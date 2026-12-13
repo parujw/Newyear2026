@@ -4,10 +4,10 @@ import { barValue, blankSlide, cleanSlides, maxItems, playlistSteps } from "../l
 
 const A = "/api/assets/00000000-0000-4000-8000-000000000001";
 
-test("Top songs with sounds are played row by row; without sounds they are a plain list", () => {
+test("Top songs are counted down row by row, with or without sounds", () => {
   const s = { ...blankSlide("toplist", "t"), items: [{ title: "a", sub: "", image: null }, { title: "b", sub: "", image: null, audio: A }, { title: "", sub: "", image: null }] };
   assert.equal(playlistSteps(s), 2);
-  assert.equal(playlistSteps({ ...s, items: s.items.map(x => ({ ...x, audio: null })) }), 0);
+  assert.equal(playlistSteps({ ...s, items: s.items.map(x => ({ ...x, audio: null })) }), 2);
   assert.equal(playlistSteps({ ...s, template: "awards" }), 0);
 });
 
@@ -41,4 +41,15 @@ test("meeting team slides keep a second list (next year's plan) with longer deta
   assert.equal(t.items2?.length, maxItems("team"));
   assert.equal(t.items2?.[0].image, null);
   assert.ok(!("items2" in a), "only team slides keep a second list");
+});
+
+test("final running order: five slides hidden, Spark + ฟ้า right after the opening, LINE just before the close", async () => {
+  const { finalOrder } = await import("../lib/wrappedFinal.ts");
+  const ids = ["w01", "w02", "w03", "w04", "sp04", "w05", "w06", "w07", "ln01", "ln02", "ln14", "ln16", "sp01", "sp02", "sp03", "w08"];
+  const deck = ids.map(id => blankSlide(id === "w01" ? "intro" : id === "w08" ? "outro" : "sentence", id));
+  const out = finalOrder(deck);
+  assert.deepEqual(out.map(s => s.id), ["w01", "sp01", "sp02", "sp03", "w02", "w03", "w04", "sp04", "w05", "w06", "w07", "ln01", "ln02", "ln14", "ln16", "w08"]);
+  assert.deepEqual(out.filter(s => s.hidden).map(s => s.id).sort(), ["ln01", "ln14", "w02", "w03", "w04", "w07"]);
+  assert.equal(out.length, deck.length);
+  assert.equal(playlistSteps({ template: "toplist", items: [{ title: "a", sub: "", image: null }, { title: "b", sub: "", image: null }] }), 2, "Top songs always count down");
 });

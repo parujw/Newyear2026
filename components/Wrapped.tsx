@@ -199,7 +199,7 @@ function SlideBody({ s, people, featured, all, sub }: { s: Slide; people: Public
     case "awards": return <Awards s={s} />;
     case "chat": return <Chat s={s} me={people[0]} all={all} />;
     case "song": return <Song s={s} />;
-    case "outro": return <Outro s={s} people={featured} />;
+    case "outro": return <Outro s={s} people={all.length ? all : featured} />;
     case "cover": return <Cover s={s} people={people} />;
     case "notice": return <Notice s={s} people={people} />;
     case "team": return <Team s={s} people={people} />;
@@ -335,8 +335,8 @@ function TopList({ s }: { s: Slide }) {
   );
 }
 
-// Top songs with real sounds, counted down: every "next" reveals the next row up (5 → 1) and plays its
-// sound while the background music goes quiet. Tap a shown row to play it again.
+// Top songs counted down: every "next" reveals the next row up (5 → 1) and plays its sound (if it has one)
+// while the background music goes quiet. Tap a shown row to play it again.
 function Playlist({ s, sub }: { s: Slide; sub: number }) {
   const items = s.items.filter(x => x.title);
   const [again, setAgain] = useState(0);
@@ -506,7 +506,7 @@ function Outro({ s, people }: { s: Slide; people: PublicMember[] }) {
     <>
       {people.length ? (
         <div className="wr__collage" aria-hidden>
-          {people.slice(0, 16).map((p, k) => (
+          {people.slice(0, 24).map((p, k) => (
             <motion.span key={p.id} className="wr__mini" initial={{ opacity: 0, scale: 0, y: 30 }} animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ delay: 0.2 + k * 0.08, type: "spring", stiffness: 260, damping: 14 }}>
               <Img src={face(p)} /><small>{p.nickname}</small>

@@ -302,7 +302,9 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   // Wrapped additions: Spark 2027 meetings, room-booking champion, stickers in place of the old Top Word, new Top songs
   const deckIds = w0.slides.map(s => s.id);
   for (const id of ["sp01", "sp02", "sp03", "sp04"]) assert.ok(deckIds.includes(id), "deck has " + id);
-  assert.ok(deckIds.indexOf("sp01") === deckIds.indexOf("c02") + 1, "Spark slides follow the meetings slide");
+  assert.deepEqual(deckIds.slice(1, 4), ["sp01", "sp02", "sp03"], "Spark + ฟ้า right after the opening slide");
+  assert.ok(deckIds.findIndex(id => id.startsWith("ln")) > deckIds.indexOf("w07") && w0.slides[w0.slides.length - 1].template === "outro", "LINE slides at the end, before the close");
+  for (const id of ["ln01", "ln14", "w03", "w07"]) assert.ok(w0.slides.find(s => s.id === id).hidden, id + " hidden");
   assert.ok(w0.slides.find(s => s.id === "w04").hidden && deckIds.indexOf("sp04") === deckIds.indexOf("w04") + 1, "stickers replace the old Top Word slide");
   assert.equal(w0.slides.find(s => s.id === "sp01").stat, "129");
   assert.equal(w0.slides.find(s => s.id === "sp02").items.length, 9);

@@ -4,6 +4,7 @@ import { DEFAULT_EVENT, SEED_BUDGET, SEED_MEMBERS, type EventSettings } from "./
 import { MAX_SLIDES, type Slide } from "./wrapped";
 import { LINE_CHAT_IDS, withLinePack } from "./wrappedLine";
 import { withSpark } from "./wrappedSpark";
+import { finalOrder } from "./wrappedFinal";
 import { readGame, setGoats } from "./goatgame";
 import { DEFAULT_RULES, OLD_RULES } from "./chudthai";
 import { defaultLucky, isOldUntouchedDefault, readLucky, RENAME_V2, renameV2, untouched } from "./luckydraw";
@@ -353,6 +354,19 @@ const wrappedSpark: Migration = {
   },
 };
 
+// Wrapped final running order (lib/wrappedFinal.ts): hide five slides, Spark + น้องฟ้า first, LINE last.
+const wrappedFinal: Migration = {
+  id: "2026-12-13-wrapped-final-order",
+  run: async (fs, tx) => {
+    const ref = fs.doc("meta/wrapped");
+    const d = (await tx.get(ref)).data();
+    if (!d) return;
+    const slides = finalOrder((d.slides ?? []) as Slide[]);
+    tx.set(ref, { slides, updated_at: FieldValue.serverTimestamp() }, { merge: true });
+    logSystem(fs, tx, "wrapped_save", { migration: "2026-12-13-wrapped-final-order" });
+  },
+};
+
 // Mission 1 is now the goat game (its own card, links to /game); Chud Thai, Lucky Draw and Gift Exchange
 // move to Missions 2–4. Organizer-edited text is kept; only the "Mission N ·" prefix changes.
 const goatMission: Migration = {
@@ -387,6 +401,7 @@ const MIGRATIONS: Migration[] = [
   luckyNames,
   chudThaiTheme,
   presetGoats,
+  wrappedFinal,
 ];
 
 async function migrate(fs: Firestore) {
