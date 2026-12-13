@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { audit, db, listMembers, now, publicMember } from "@/lib/db";
 import { body, HttpError, json, route, str } from "@/lib/http";
 import { requireAdmin } from "@/lib/admin";
-import { advance, configure, defaultGame, GameError, readGame, removePlayer, results, start, type Game } from "@/lib/goatgame";
+import { advance, configure, defaultGame, GameError, readGame, removePlayer, results, setGoats, start, type Game } from "@/lib/goatgame";
 
 export const dynamic = "force-dynamic";
 const REF = "meta/goatgame";
@@ -49,7 +49,7 @@ export const PUT = route(async (req: Request) => {
   return json(out);
 });
 
-// start (draw the goats) · voting · reveal · reset
+// start (draw the goats) · goats (the organizers choose them) · voting · reveal · remove · reset
 export const POST = route(async (req: Request) => {
   await requireAdmin();
   const b = await body(req);
@@ -62,6 +62,8 @@ export const POST = route(async (req: Request) => {
   } else if (action === "remove") {
     reason = str(b.reason, 300);
     if (!reason) throw new HttpError(400, "ใส่เหตุผลก่อน (บันทึกลง Audit Log)");
+  } else if (action === "goats") {
+    reason = str(b.reason, 300);
   } else if (action !== "start" && action !== "voting" && action !== "reveal") throw new HttpError(400, "ไม่รู้จักคำสั่งนี้");
   const fs = await db();
   const out = await wrap(() => fs.runTransaction(async tx => {
@@ -72,6 +74,7 @@ export const POST = route(async (req: Request) => {
     else if (action === "voting") g = advance(g, "voting");
     else if (action === "reveal") g = advance(g, "revealed");
     else if (action === "remove") g = removePlayer(g, str(b.id, 64), n => randomInt(n));
+    else if (action === "goats") g = setGoats(g, (Array.isArray(b.ids) ? b.ids : []).filter((x): x is string => typeof x === "string"), n => randomInt(n));
     else g = { ...g, phase: "off", goats: [], missions: {}, seen: [], votes: {}, changed: [] };
     tx.set(ref, { ...g, updated_at: now() });
     const detail: Record<string, unknown> = { players: g.players.length, goats: g.goatCount };

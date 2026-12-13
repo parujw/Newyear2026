@@ -10,7 +10,7 @@ const AUTO_MS = 9000;
 
 // บขย. Wrapped 2026, the year-in-review show for the big screen.
 // → / Space / click: next · ← : back · F: full screen · P: auto-play · M: all sound · B: music · Home: start
-export default function Wrapped() {
+export default function Wrapped({ src = "/api/wrapped", brand = "บขย. Wrapped 2026" }: { src?: string; brand?: string } = {}) {
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [i, setI] = useState(0);
@@ -22,7 +22,7 @@ export default function Wrapped() {
   const idleT = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
-    fetch("/api/wrapped", { cache: "no-store", credentials: "same-origin" })
+    fetch(src, { cache: "no-store", credentials: "same-origin" })
       .then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "โหลดไม่สำเร็จ"); return d as Data; })
       .then(d => {
         const slides = d.slides.filter(s => !s.hidden);
@@ -33,7 +33,7 @@ export default function Wrapped() {
         if (h >= 1 && h <= slides.length) setI(h - 1);
       })
       .catch(e => setErr(e.message));
-  }, []);
+  }, [src]);
 
   const n = data?.slides.length ?? 0;
   // A Top songs list with sounds is played row by row: each "next" reveals one more row (and plays it)
@@ -116,13 +116,13 @@ export default function Wrapped() {
 
   const byId = useMemo(() => new Map((data?.members ?? []).map(m => [m.id, m])), [data]);
 
-  if (err) return <div className="wr wr--msg"><div><b>บขย. Wrapped 2026</b><p>{err}</p><a href="/admin">ไปหน้า Admin</a></div></div>;
+  if (err) return <div className="wr wr--msg"><div><b>{brand}</b><p>{err}</p><a href="/admin">ไปหน้า Admin</a></div></div>;
   if (!data) return <div className="wr wr--msg"><span className="spinner" aria-hidden /></div>;
-  if (!n) return <div className="wr wr--msg"><div><b>ยังไม่มีสไลด์</b><p>เพิ่มสไลด์ได้ที่ Admin → Wrapped 2026</p><a href="/admin">ไปหน้า Admin</a></div></div>;
+  if (!n) return <div className="wr wr--msg"><div><b>ยังไม่มีสไลด์</b><p>เพิ่มสไลด์ได้ที่หน้า Admin</p><a href="/admin">ไปหน้า Admin</a></div></div>;
 
   const s = data.slides[i];
   const th = THEMES[s.theme] ?? THEMES[0];
-  const featured = uniq(data.slides.flatMap(x => (x.template === "award" || x.template === "quote" ? x.memberIds : []))).map(id => byId.get(id)).filter(Boolean) as PublicMember[];
+  const featured = uniq(data.slides.flatMap(x => (["award", "quote", "team", "cover"].includes(x.template) ? x.memberIds : []))).map(id => byId.get(id)).filter(Boolean) as PublicMember[];
 
   return (
     <div
@@ -144,7 +144,7 @@ export default function Wrapped() {
           </span>
         ))}
       </div>
-      <div className="wr__brand" aria-hidden>บขย. Wrapped 2026</div>
+      <div className="wr__brand" aria-hidden>{brand}</div>
 
       <div className="wr__stage">
         <AnimatePresence mode="wait">
@@ -200,6 +200,9 @@ function SlideBody({ s, people, featured, all, sub }: { s: Slide; people: Public
     case "chat": return <Chat s={s} me={people[0]} all={all} />;
     case "song": return <Song s={s} />;
     case "outro": return <Outro s={s} people={featured} />;
+    case "cover": return <Cover s={s} people={people} />;
+    case "notice": return <Notice s={s} people={people} />;
+    case "team": return <Team s={s} people={people} />;
   }
 }
 
@@ -515,6 +518,94 @@ function Outro({ s, people }: { s: Slide; people: PublicMember[] }) {
       <h1 className="wr__mega"><Letters text={s.title} delay={0.7 + people.length * 0.08} /></h1>
       {s.caption ? <motion.p className="wr__cap" {...rise(1.6 + people.length * 0.08)}>{s.caption}</motion.p> : null}
     </>
+  );
+}
+
+// ประชุมฝ่าย: the cover, with the chair.
+function Cover({ s, people }: { s: Slide; people: PublicMember[] }) {
+  const chair = people[0];
+  return (
+    <div className="wr__mcover">
+      {s.kicker ? <motion.p className="wr__kicker" {...rise(0.2)}>{s.kicker}</motion.p> : null}
+      <h1 className="wr__mega wr__mega--cover">{s.title.split("\n").map((l, k) => <span key={k} className="wr__cline"><Letters text={l} delay={0.5 + k * 0.6} /></span>)}</h1>
+      {chair || s.statLabel ? (
+        <motion.div className="wr__chair" {...rise(1.6)}>
+          {chair && face(chair) ? <span className="wr__avatar"><Img src={face(chair)} /></span> : null}
+          <span>{s.statLabel ? <small>{s.statLabel}</small> : null}{chair ? <b>{chairName(chair)}</b> : null}</span>
+        </motion.div>
+      ) : null}
+      {s.caption ? <motion.p className="wr__cap" {...rise(2.2)}>{s.caption}</motion.p> : null}
+    </div>
+  );
+}
+const chairName = (m: PublicMember) => "พี่" + m.nickname;
+
+// ประธานแจ้งเพื่อทราบ: the chair's notices, one card each.
+function Notice({ s, people }: { s: Slide; people: PublicMember[] }) {
+  const items = s.items.filter(x => x.title || x.sub);
+  const chair = people[0];
+  usePops(items.map((_, k) => 0.9 + k * 0.4));
+  return (
+    <div className="wr__notice">
+      <div className="wr__nhead">
+        {chair && face(chair) ? <motion.span className="wr__avatar" {...rise(0.1)}><Img src={face(chair)} /></motion.span> : null}
+        <div>
+          {s.kicker ? <motion.p className="wr__kicker" {...rise(0.15)}>{s.kicker}</motion.p> : null}
+          <h1 className="wr__title"><Letters text={s.title} delay={0.3} /></h1>
+          {chair ? <motion.p className="wr__sub" {...rise(0.6)}>โดย {chairName(chair)} · ประธาน</motion.p> : null}
+        </div>
+      </div>
+      <ol className="wr__nlist">
+        {items.length ? items.map((it, k) => (
+          <motion.li key={k} initial={{ opacity: 0, x: 80 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.8 + k * 0.4, type: "spring", stiffness: 200, damping: 20 }}>
+            <span className="wr__boxn">{k + 1}</span>
+            <span className="wr__boxt">{it.title}{it.sub ? <small>{it.sub}</small> : null}</span>
+          </motion.li>
+        )) : <motion.li className="is-empty" {...rise(0.8)}><span className="wr__boxt">ประธานแจ้งในที่ประชุม</span></motion.li>}
+      </ol>
+      {s.caption ? <motion.p className="wr__cap" {...rise(1 + items.length * 0.4)}>{s.caption}</motion.p> : null}
+    </div>
+  );
+}
+
+// One team: members, this year's progress and next year's plan side by side.
+function Team({ s, people }: { s: Slide; people: PublicMember[] }) {
+  const a = s.items.filter(x => x.title || x.sub);
+  const b = (s.items2 ?? []).filter(x => x.title || x.sub);
+  const col = (label: string, list: typeof a, delay: number, alt: boolean) => (
+    <motion.div className={"wr__tcol" + (alt ? " is-alt" : "")} {...rise(delay)}>
+      <h3>{label}</h3>
+      <ul>
+        {list.length ? list.map((it, k) => (
+          <motion.li key={k} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: delay + 0.3 + k * 0.25 }}>
+            <b>{it.title}</b>{it.sub ? <small>{it.sub}</small> : null}
+          </motion.li>
+        )) : <li className="is-empty">ทีมนำเสนอในที่ประชุม</li>}
+      </ul>
+    </motion.div>
+  );
+  return (
+    <div className="wr__team">
+      <div className="wr__thead">
+        <div>
+          {s.kicker ? <motion.p className="wr__kicker" {...rise(0.1)}>{s.kicker}</motion.p> : null}
+          <h1 className="wr__title"><Letters text={s.title} delay={0.25} /></h1>
+        </div>
+        <div className="wr__tpeople">
+          {people.map((p, k) => (
+            <motion.span key={p.id} className="wr__mini" initial={{ opacity: 0, scale: 0, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ delay: 0.5 + k * 0.12, type: "spring", stiffness: 260, damping: 14 }}>
+              <Img src={face(p)} /><small>{p.nickname}</small>
+            </motion.span>
+          ))}
+        </div>
+      </div>
+      <div className="wr__tcols">
+        {col("Progress 2026", a, 0.9, false)}
+        {col("แผนปี 2027", b, 1.3, true)}
+      </div>
+      {s.caption ? <motion.p className="wr__cap" {...rise(2)}>{s.caption}</motion.p> : null}
+    </div>
   );
 }
 

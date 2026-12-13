@@ -26,7 +26,8 @@ export type Score = { team: number; votes: number; votePoints: number; bonus: nu
 
 // The real mission is typed in Admin (this repo is public, so the secret stays out of the code).
 export const DEFAULT_BONUSES: Bonus[] = [{ id: "b1", label: "ภารกิจพิเศษ", points: 50, teams: [] }];
-export const DEFAULT_RULES = "ถ่ายรูปทีมในธีม Chud Thai ระหว่างเดินชมวัดอรุณ ทีมละ 1 รูป\nหน่วยงานอื่นร่วมโหวตรูปที่ชอบ คนละ 1 โหวต\nทำภารกิจพิเศษสำเร็จ ได้คะแนนเพิ่ม";
+export const OLD_RULES = "ถ่ายรูปทีมในธีม Chud Thai ระหว่างเดินชมวัดอรุณ ทีมละ 1 รูป\nหน่วยงานอื่นร่วมโหวตรูปที่ชอบ คนละ 1 โหวต\nทำภารกิจพิเศษสำเร็จ ได้คะแนนเพิ่ม";
+export const DEFAULT_RULES = "ถ่ายรูปทีมแพะในชุดไทย ระหว่างเดินชมวัดอรุณ ทีมละ 1 รูป\nธีม “ความงามที่จับต้องไม่ได้” และรูปต้องสื่อถึงชื่อทีมของตัวเอง\nหน่วยงานอื่นร่วมโหวตรูปที่ชอบ คนละ 1 โหวต\nทำภารกิจพิเศษสำเร็จ ได้คะแนนเพิ่ม";
 
 const num = (v: unknown, d: number) => { const n = Number(v); return v !== "" && v !== null && Number.isFinite(n) && n >= 0 && n <= 100000 ? Math.round(n) : d; };
 

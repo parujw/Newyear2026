@@ -115,6 +115,31 @@ export function removePlayer(g: Game, id: string, rand: (n: number) => number): 
   return { ...g, players, goats, missions, seen: g.seen.filter(p => p !== id), votes, changed: players };
 }
 
+// The organizers choose the goats themselves (e.g. เติ้ล and ไต้ฝุ่น). Before the game it starts the game
+// with these goats; mid-game it swaps them in, keeping the missions already handed out (a goat who stays
+// keeps theirs), and everyone is asked to look at their card again. Not after the reveal.
+export function setGoats(g: Game, ids: string[], rand: (n: number) => number): Game {
+  if (g.phase === "revealed") throw new GameError(409, "เฉลยไปแล้ว เปลี่ยนแพะไม่ได้");
+  const want = [...new Set(ids)];
+  if (!want.length || want.length > 3) throw new GameError(400, "เลือกแพะ 1–3 คน");
+  if (want.some(id => !g.players.includes(id))) throw new GameError(400, "แพะต้องเป็นผู้เล่นในเกม");
+  if (g.players.length < want.length * 2 + 1) throw new GameError(400, `ผู้เล่นน้อยเกินไป ต้องมีอย่างน้อย ${want.length * 2 + 1} คน`);
+  if (g.phase === "off") {
+    const list = [...g.missionList];
+    const missions: Record<string, string> = {};
+    for (const id of want) missions[id] = list.length ? list.splice(rand(list.length), 1)[0] : DEFAULT_MISSIONS[0];
+    return { ...g, phase: "playing", goatCount: want.length, goats: want, missions, seen: [], votes: {}, changed: [] };
+  }
+  const same = want.length === g.goats.length && want.every(id => g.goats.includes(id));
+  if (same) return g;
+  const spare = g.goats.filter(id => !want.includes(id)).map(id => g.missions[id]).filter(Boolean);
+  const used = new Set(Object.values(g.missions));
+  const fresh = g.missionList.filter(m => !used.has(m));
+  const missions: Record<string, string> = {};
+  for (const id of want) missions[id] = g.missions[id] ?? spare.shift() ?? (fresh.length ? fresh.splice(rand(fresh.length), 1)[0] : DEFAULT_MISSIONS[0]);
+  return { ...g, goatCount: want.length, goats: want, missions, changed: [...g.players] };
+}
+
 export function advance(g: Game, to: "voting" | "revealed"): Game {
   if (to === "voting" && g.phase !== "playing") throw new GameError(409, "ต้องเริ่มเกมก่อนจึงจะเปิดโหวตได้");
   if (to === "revealed" && g.phase !== "voting") throw new GameError(409, "ต้องเปิดโหวตก่อนจึงจะเฉลยได้");

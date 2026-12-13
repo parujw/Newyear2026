@@ -4,6 +4,8 @@ import { DEFAULT_EVENT, SEED_BUDGET, SEED_MEMBERS, type EventSettings } from "./
 import { MAX_SLIDES, type Slide } from "./wrapped";
 import { LINE_CHAT_IDS, withLinePack } from "./wrappedLine";
 import { withSpark } from "./wrappedSpark";
+import { readGame, setGoats } from "./goatgame";
+import { DEFAULT_RULES, OLD_RULES } from "./chudthai";
 import { defaultLucky, isOldUntouchedDefault, readLucky, RENAME_V2, renameV2, untouched } from "./luckydraw";
 
 // Firestore layout
@@ -300,6 +302,42 @@ const luckyNames: Migration = {
   },
 };
 
+// Mission 2 (Chud Thai): team photo, theme “ความงามที่จับต้องไม่ได้”, and it must show the team's name.
+// Text the organizers wrote themselves is kept; only the old default wording is replaced.
+const chudThaiTheme: Migration = {
+  id: "2026-12-13-chudthai-theme",
+  run: async (fs, tx) => {
+    const ev = await getEvent(fs, tx);
+    const ref = fs.doc("meta/chudthai");
+    const ct = (await tx.get(ref)).data();
+    const body = DEFAULT_EVENT.activities.find(a => a.key === "costume")!.body;
+    const activities = ev.activities.map(a => (a.key === "costume" && /ความงามที่จับต้องไม่ได้/.test(a.body) && !/ชื่อทีม/.test(a.body) ? { ...a, body } : a));
+    tx.set(fs.doc("meta/event"), { value: { ...ev, activities }, updated_at: FieldValue.serverTimestamp() }, { merge: true });
+    if (ct && (typeof ct.rules !== "string" || ct.rules === OLD_RULES)) tx.set(ref, { rules: DEFAULT_RULES, updated_at: FieldValue.serverTimestamp() }, { merge: true });
+    logSystem(fs, tx, "event_edit", { fields: ["activities", "chudthai.rules"], migration: "2026-12-13-chudthai-theme" });
+  },
+};
+
+// เกมจับแพะ: the goats are เติ้ล and ไต้ฝุ่น (the organizers' choice). Only if the game is running;
+// before it starts the Admin "กำหนดแพะเอง" card has them preselected.
+const presetGoats: Migration = {
+  id: "2026-12-13-goats-tle-typhoon",
+  run: async (fs, tx) => {
+    const ref = fs.doc("meta/goatgame");
+    const d = (await tx.get(ref)).data();
+    if (!d) return;
+    const g = readGame(d);
+    if (g.phase !== "playing" && g.phase !== "voting") return;
+    const all = await listMembers(fs, tx);
+    const ids = ["เติ้ล", "ไต้ฝุ่น"].map(n => all.find(m => m.nickname === n)?.id).filter((x): x is string => !!x && g.players.includes(x));
+    if (ids.length !== 2) return;
+    const next = setGoats(g, ids, n => Math.floor(Math.random() * n));
+    if (next === g) return;
+    tx.set(ref, { ...next, updated_at: FieldValue.serverTimestamp() });
+    logSystem(fs, tx, "game_goats", { migration: "2026-12-13-goats-tle-typhoon" });
+  },
+};
+
 // Wrapped: hottest meeting (Spark 2027), room-booking champion, LINE stickers, new Top songs (lib/wrappedSpark.ts).
 const wrappedSpark: Migration = {
   id: "2026-12-13-wrapped-spark",
@@ -347,6 +385,8 @@ const MIGRATIONS: Migration[] = [
   luckyPrizes2,
   wrappedSpark,
   luckyNames,
+  chudThaiTheme,
+  presetGoats,
 ];
 
 async function migrate(fs: Firestore) {

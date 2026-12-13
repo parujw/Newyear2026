@@ -30,7 +30,7 @@ type State = {
   event: EventSettings; library: LibraryItem[]; uploads: { url: string; type: string; at: string }[];
   audit: AuditRow[]; budget: BudgetRow[];
 };
-type Tab = "overview" | "members" | "teams" | "event" | "draw" | "lucky" | "game" | "wrapped" | "budget" | "log";
+type Tab = "overview" | "members" | "teams" | "event" | "draw" | "lucky" | "game" | "wrapped" | "meeting" | "budget" | "log";
 
 const PHASE_TH: Record<Phase, string> = {
   open: "เปิดให้จับอยู่", closed: "พักการจับฉลาก", matched: "พักการจับฉลาก", revealing: "พักการจับฉลาก", ended: "พักการจับฉลาก",
@@ -104,7 +104,7 @@ export default function Admin() {
   if (authed === false) return <Login onIn={() => void load()} />;
   if (!st) return <div className="adm adm--boot">กำลังโหลด…</div>;
 
-  const tabs: [Tab, string][] = [["overview", "ภาพรวม"], ["members", "สมาชิก"], ["teams", "ทีมแพะ"], ["event", "ข้อมูลงาน"], ["draw", "จับฉลาก"], ["lucky", "Lucky Draw"], ["game", "เกมจับแพะ · Chud Thai"], ["wrapped", "Wrapped 2026"], ["budget", "งบประมาณ"], ["log", "Audit Log"]];
+  const tabs: [Tab, string][] = [["overview", "ภาพรวม"], ["members", "สมาชิก"], ["teams", "ทีมแพะ"], ["event", "ข้อมูลงาน"], ["draw", "จับฉลาก"], ["lucky", "Lucky Draw"], ["game", "เกมจับแพะ · Chud Thai"], ["wrapped", "Wrapped 2026"], ["meeting", "ประชุมฝ่าย"], ["budget", "งบประมาณ"], ["log", "Audit Log"]];
   return (
     <div className="adm">
       <header className="adm__bar">
@@ -122,7 +122,8 @@ export default function Admin() {
           tab === "draw" ? <Draw st={st} run={run} /> :
           tab === "lucky" ? <LuckyEditor st={st} say={say} /> :
           tab === "game" ? <GameEditor st={st} say={say} /> :
-          tab === "wrapped" ? <WrappedEditor st={st} say={say} /> :
+          tab === "wrapped" ? <WrappedEditor key="wrapped" st={st} say={say} /> :
+          tab === "meeting" ? <WrappedEditor key="meeting" kind="meeting" st={st} say={say} /> :
           tab === "budget" ? <Budget st={st} run={run} /> :
           <Log rows={st.audit} />}
       </main>
@@ -772,7 +773,7 @@ function Log({ rows }: { rows: AuditRow[] }) {
 }
 
 // ───────── Wrapped 2026 (slides for /presentation) ─────────
-type Field = "kicker" | "title" | "stat" | "statLabel" | "caption" | "image" | "members" | "items";
+type Field = "kicker" | "title" | "stat" | "statLabel" | "caption" | "image" | "members" | "items" | "items2";
 const FIELDS: Record<Template, Field[]> = {
   intro: ["kicker", "title", "caption"],
   topword: ["kicker", "title", "stat", "statLabel", "caption", "image"],
@@ -789,6 +790,9 @@ const FIELDS: Record<Template, Field[]> = {
   stickers: ["title", "kicker", "items", "caption"],
   bars: ["title", "kicker", "items", "caption"],
   outro: ["kicker", "title", "caption"],
+  cover: ["kicker", "title", "members", "statLabel", "caption"],
+  notice: ["kicker", "title", "members", "items", "caption"],
+  team: ["kicker", "title", "members", "items", "items2", "caption"],
 };
 function fieldLabel(t: Template, f: Field): string {
   const L: Partial<Record<Template, Partial<Record<Field, string>>>> = {
@@ -804,27 +808,37 @@ function fieldLabel(t: Template, f: Field): string {
     phrases: { title: "หัวข้อ (เช่น Top 5 คำฮิตแห่งปี)", kicker: "บรรทัดรองใต้หัวข้อ", items: "5 วลี (บรรทัดรองใส่หรือไม่ใส่ก็ได้)" },
     awards: { title: "หัวข้อ (เช่น Corporate Awards)", kicker: "บรรทัดรองใต้หัวข้อ", items: "รางวัล (ชื่อรางวัล : ได้แก่ / คำอธิบาย) สูงสุด 5" },
     chat: { title: "ชื่อห้องแชท (แถบบนสุด เช่น ทริปเชียงใหม่)", kicker: "หัวข้อเล็กเหนือห้องแชท", members: "คนที่อยู่ฝั่งขวา (บับเบิลสีเขียว) เลือก 1 คน", items: "ข้อความ (สูงสุด 8) · บรรทัดรองใส่ “ชื่อเล่น · เวลา” เช่น เติ้ล · 09:12", caption: "คำบรรยายหลังข้อความครบ" },
+    cover: { kicker: "บรรทัดบน (ชื่อการประชุม · วันที่)", title: "ชื่อเรื่องบนปก · Enter ขึ้นบรรทัดใหม่ (บรรทัดสุดท้ายเป็นสีเด่น)", members: "ประธานการประชุม (เลือก 1 คน)", statLabel: "ตำแหน่งเหนือชื่อ (เช่น ประธานการประชุม)", caption: "สถานที่ / เวลา" },
+    notice: { kicker: "วาระ (เช่น วาระที่ 1)", title: "หัวข้อวาระ", members: "ประธาน (เลือก 1 คน)", items: "เรื่องแจ้งเพื่อทราบ (สูงสุด 6) · บรรทัดรองใส่รายละเอียด", caption: "หมายเหตุท้ายสไลด์" },
+    team: { kicker: "วาระ (เช่น วาระที่ 2.1 · Progress และแผนปีหน้า)", title: "ชื่อทีม", members: "สมาชิกทีม", items: "Progress 2026 (สูงสุด 6) · บรรทัดรองใส่ตัวเลข/รายละเอียด", items2: "แผนปี 2027 (สูงสุด 6)", caption: "หมายเหตุท้ายสไลด์" },
     song: { kicker: "หัวข้อเล็ก (เช่น #1 เพลงที่ฟังมากที่สุด)", title: "ชื่อเพลง (ขึ้นบนปกด้วยถ้าไม่ใส่รูป)", image: "รูปปก (ไม่ใส่ก็ได้ จะทำปกสีให้)", stat: "เปิดฟังไปกี่…", statLabel: "หน่วย (เช่น วันในปี 2026)" },
   };
   const D: Record<Field, string> = {
     kicker: "หัวข้อเล็ก", title: "ข้อความหลัก (ตัวใหญ่)", stat: "ตัวเลข (นับขึ้นอัตโนมัติ เช่น 1,420)", statLabel: "หน่วย / ข้อความต่อท้ายตัวเลข",
-    caption: "คำบรรยายขำๆ", image: "รูป", members: "เลือกคน", items: "รายการ (สูงสุด 5)",
+    caption: "คำบรรยายขำๆ", image: "รูป", members: "เลือกคน", items: "รายการ (สูงสุด 5)", items2: "รายการชุดที่ 2",
   };
   return L[t]?.[f] ?? D[f];
 }
 
-function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) => void }) {
+// The same editor serves two decks: Wrapped 2026 (/presentation) and ประชุมฝ่าย (/meeting).
+const DECKS = {
+  wrapped: { get: "/api/wrapped", put: "/api/admin/wrapped", view: "/presentation", name: "Wrapped", title: "บขย. Wrapped 2026", file: "wrapped-2026", add: "award" as Template },
+  meeting: { get: "/api/meeting", put: "/api/admin/meeting", view: "/meeting", name: "สไลด์ประชุม", title: "ประชุมฝ่าย บขย. · Wrap up 2026", file: "meeting-2026", add: "team" as Template },
+};
+function WrappedEditor({ st, say, kind = "wrapped" }: { st: State; say: (t: string, bad?: boolean) => void; kind?: keyof typeof DECKS }) {
+  const deck = DECKS[kind];
+  const [pptBusy, setPptBusy] = useState(false);
   const [slides, setSlides] = useState<Slide[] | null>(null);
   const [open, setOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [add, setAdd] = useState<Template>("award");
+  const [add, setAdd] = useState<Template>(deck.add);
   const [sounds, setSounds] = useState<Sounds>(NO_SOUNDS);
   const [upBusy, setUpBusy] = useState<"ring" | "ping" | "bgm" | null>(null);
   const [upPct, setUpPct] = useState(0);
   useEffect(() => {
-    api<{ slides: Slide[]; open: boolean; sounds: Sounds }>("/api/wrapped").then(d => { setSlides(d.slides); setOpen(d.open); setSounds(d.sounds ?? NO_SOUNDS); }).catch(e => say(e.message, true));
-  }, [say]);
+    api<{ slides: Slide[]; open: boolean; sounds: Sounds }>(deck.get).then(d => { setSlides(d.slides); setOpen(d.open); setSounds(d.sounds ?? NO_SOUNDS); }).catch(e => say(e.message, true));
+  }, [say, deck.get]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -856,6 +870,7 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
           kicker: txt(r.kicker), title: txt(r.title), stat: txt(r.stat), statLabel: txt(r.statLabel), caption: txt(r.caption),
           memberIds,
           items: (Array.isArray(r.items) ? r.items : []).slice(0, maxItems(t)).map((it: { title?: unknown; sub?: unknown }) => ({ title: txt(it?.title), sub: txt(it?.sub), image: null })),
+          ...(t === "team" ? { items2: (Array.isArray(r.items2) ? r.items2 : []).slice(0, maxItems(t)).map((it: { title?: unknown; sub?: unknown }) => ({ title: txt(it?.title), sub: txt(it?.sub), image: null })) } : {}),
         } as Slide;
       });
       if (slides.length + made.length > MAX_SLIDES) throw new Error(`รวมแล้วเกิน ${MAX_SLIDES} สไลด์ ลบสไลด์ที่ไม่ใช้ก่อน`);
@@ -868,7 +883,7 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
     const out = { slides: slides.map(({ id: _id, memberIds, ...rest }) => ({ ...rest, people: memberIds.map(i => nick.get(i)).filter(Boolean) })) };
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
-    a.download = "wrapped-2026.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    a.download = deck.file + ".json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   const uploadSound = async (k: "ring" | "ping" | "bgm", f: File) => {
     setUpBusy(k); setUpPct(0);
@@ -876,11 +891,21 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
     catch (e) { say(e instanceof Error ? e.message : "อัปโหลดไม่สำเร็จ", true); }
     finally { setUpBusy(null); }
   };
+  const exportPptx = async () => {
+    if (dirty && !confirm("ยังไม่ได้บันทึก ส่งออกฉบับที่แก้อยู่บนหน้านี้เลยไหม?")) return;
+    setPptBusy(true);
+    try {
+      const { exportPptx: run } = await import("./pptx");
+      await run(slides.filter(s => !s.hidden), st.members, deck.title, deck.file);
+      say("ดาวน์โหลด PowerPoint แล้ว");
+    } catch (e) { say(e instanceof Error ? "ส่งออก PowerPoint ไม่ได้: " + e.message : "ส่งออก PowerPoint ไม่ได้", true); }
+    finally { setPptBusy(false); }
+  };
   const upd = (k: number, p: Partial<Slide>) => change(slides.map((s, j) => (j === k ? { ...s, ...p } : s)));
   const move = (k: number, d: number) => { const a = [...slides]; const [x] = a.splice(k, 1); a.splice(k + d, 0, x); change(a); };
   const save = async (o = open) => {
     setBusy(true);
-    try { const d = await api<{ slides: Slide[]; open: boolean; sounds: Sounds }>("/api/admin/wrapped", { method: "PUT", json: { slides, open: o, sounds } }); setSlides(d.slides); setOpen(d.open); setSounds(d.sounds); setDirty(false); say("บันทึก Wrapped แล้ว"); return true; }
+    try { const d = await api<{ slides: Slide[]; open: boolean; sounds: Sounds }>(deck.put, { method: "PUT", json: { slides, open: o, sounds } }); setSlides(d.slides); setOpen(d.open); setSounds(d.sounds); setDirty(false); say("บันทึก" + deck.name + "แล้ว"); return true; }
     catch (e) { say(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ", true); return false; }
     finally { setBusy(false); }
   };
@@ -889,12 +914,17 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
   return (
     <>
       <section className="acard">
-        <h2>บขย. Wrapped 2026</h2>
-        <p className="muted">สไลด์สรุปปีสไตล์ Wrapped สำหรับเปิดบนจอในวันงาน ที่ <b>/presentation</b> (กด → หรือ Space เพื่อไปต่อ, F เต็มจอ, P เล่นอัตโนมัติ)
-          ตัวเลข “???” คือที่ยังต้องเติม ใช้ Prompt Copilot ด้านล่างช่วยหาข้อมูล</p>
+        <h2>{deck.title}</h2>
+        {kind === "meeting"
+          ? <p className="muted">สไลด์ประชุมฝ่ายสไตล์ Wrap up เปิดบนจอที่ <b>/meeting</b> (กด → หรือ Space เพื่อไปต่อ, F เต็มจอ) เรียงตามวาระ:
+            หน้าปก (ประธาน พี่เก๋) → ประธานแจ้งเพื่อทราบ → Progress และแผนปีหน้าของแต่ละทีม → ปิดท้าย
+            เติมหัวข้อของแต่ละทีมในช่อง Progress / แผนปีหน้า (ช่องที่ว่างจะขึ้นว่า “ทีมนำเสนอในที่ประชุม”) · กด “ดาวน์โหลด PowerPoint” เพื่อได้ไฟล์ .pptx ที่แก้ต่อได้</p>
+          : <p className="muted">สไลด์สรุปปีสไตล์ Wrapped สำหรับเปิดบนจอในวันงาน ที่ <b>/presentation</b> (กด → หรือ Space เพื่อไปต่อ, F เต็มจอ, P เล่นอัตโนมัติ)
+            ตัวเลข “???” คือที่ยังต้องเติม ใช้ Prompt Copilot ด้านล่างช่วยหาข้อมูล</p>}
         <div className="arow">
           <button type="button" className="abtn" disabled={busy || !dirty} onClick={() => void save()}>{busy ? "กำลังบันทึก…" : dirty ? "บันทึกสไลด์" : "บันทึกแล้ว"}</button>
-          <a className="abtn abtn--pink" href="/presentation" target="_blank" rel="noreferrer" onClick={e => { if (dirty && !confirm("ยังไม่ได้บันทึก เปิดดูฉบับที่บันทึกล่าสุดไหม?")) e.preventDefault(); }}>เปิด Presentation ↗</a>
+          <a className="abtn abtn--pink" href={deck.view} target="_blank" rel="noreferrer" onClick={e => { if (dirty && !confirm("ยังไม่ได้บันทึก เปิดดูฉบับที่บันทึกล่าสุดไหม?")) e.preventDefault(); }}>เปิด Presentation ↗</a>
+          <button type="button" className="abtn abtn--ghost" disabled={pptBusy} onClick={() => void exportPptx()}>{pptBusy ? "กำลังทำไฟล์…" : "ดาวน์โหลด PowerPoint (.pptx)"}</button>
           <label className="acheck"><input type="checkbox" checked={open} disabled={busy} onChange={async e => { const v = e.target.checked; setOpen(v); if (!(await save(v))) setOpen(!v); }} /> เปิดให้สมาชิกที่เข้าระบบแล้วดูย้อนหลังได้ (ปิดไว้ก่อนวันงาน)</label>
         </div>
       </section>
@@ -961,7 +991,7 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
             <button type="button" className="abtn abtn--ghost abtn--sm" disabled={k === 0} onClick={() => move(k, -1)} aria-label="เลื่อนขึ้น">↑</button>
             <button type="button" className="abtn abtn--ghost abtn--sm" disabled={k === slides.length - 1} onClick={() => move(k, 1)} aria-label="เลื่อนลง">↓</button>
             <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => upd(k, { hidden: !s.hidden })}>{s.hidden ? "แสดง" : "ซ่อน"}</button>
-            {!s.hidden && !dirty ? <a className="abtn abtn--ghost abtn--sm" href={"/presentation#" + visibleNo(k)} target="_blank" rel="noreferrer">ดู ↗</a> : null}
+            {!s.hidden && !dirty ? <a className="abtn abtn--ghost abtn--sm" href={deck.view + "#" + visibleNo(k)} target="_blank" rel="noreferrer">ดู ↗</a> : null}
             <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => confirm("ลบสไลด์นี้?") && change(slides.filter((_, j) => j !== k))}>ลบ</button>
           </div>
           <p className="muted wslide__hint">{TEMPLATES[s.template].hint}{s.hidden ? " · ซ่อนอยู่ ไม่ขึ้นจอ" : ""}</p>
@@ -980,16 +1010,17 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
                   </div>
                 </div>
               );
-              if (f === "items") return (
+              if (f === "items" || f === "items2") return (
                 <div key={f} className="afield wslide__wide"><span>{label}</span>
                   {Array.from({ length: maxItems(s.template) }, (_, j) => j).map(j => {
-                    const it = s.items[j] ?? { title: "", sub: "", image: null };
-                    const setIt = (p: Partial<typeof it>) => { const items = [...s.items]; while (items.length <= j) items.push({ title: "", sub: "", image: null }); items[j] = { ...it, ...p }; upd(k, { items }); };
+                    const list = (f === "items2" ? s.items2 : s.items) ?? [];
+                    const it = list[j] ?? { title: "", sub: "", image: null };
+                    const setIt = (p: Partial<typeof it>) => { const items = [...list]; while (items.length <= j) items.push({ title: "", sub: "", image: null }); items[j] = { ...it, ...p }; upd(k, { [f]: items }); };
                     return (
                       <div key={j} className="witem">
                         <b>{j + 1}</b>
-                        <input placeholder={s.template === "awards" ? "ชื่อรางวัล" : s.template === "phrases" ? "วลี" : s.template === "chat" ? "ข้อความ" : "ชื่อรายการ"} value={it.title} maxLength={80} onChange={e => setIt({ title: e.target.value })} />
-                        <input placeholder={s.template === "awards" ? "ได้แก่ / คำอธิบาย" : s.template === "chat" ? "ชื่อเล่น · 09:12" : "บรรทัดรอง"} value={it.sub} maxLength={80} onChange={e => setIt({ sub: e.target.value })} />
+                        <input placeholder={s.template === "awards" ? "ชื่อรางวัล" : s.template === "phrases" ? "วลี" : s.template === "chat" ? "ข้อความ" : s.template === "notice" ? "เรื่องที่แจ้ง" : s.template === "team" ? (f === "items2" ? "แผนงาน" : "ผลงาน") : "ชื่อรายการ"} value={it.title} maxLength={80} onChange={e => setIt({ title: e.target.value })} />
+                        <input placeholder={s.template === "awards" ? "ได้แก่ / คำอธิบาย" : s.template === "chat" ? "ชื่อเล่น · 09:12" : s.template === "team" || s.template === "notice" ? "รายละเอียด / ตัวเลข" : "บรรทัดรอง"} value={it.sub} maxLength={s.template === "team" || s.template === "notice" ? 160 : 80} onChange={e => setIt({ sub: e.target.value })} />
                         {s.template === "toplist" || s.template === "stickers" ? <ImagePick label="" value={it.image} st={st} say={say} onPick={url => setIt({ image: url })} /> : null}
                         {s.template === "toplist" ? <AudioPick value={it.audio ?? null} st={st} say={say} onPick={url => setIt({ audio: url })} /> : null}
                       </div>
@@ -1228,6 +1259,32 @@ type CTScore = { team: number; votes: number; votePoints: number; bonus: number;
 type CTState = { photos: Record<string, string>; winner: number | null; published: boolean; pollOpen: boolean; votePoints: number; bonuses: CTBonus[]; showScores: boolean; rules: string; rulesOpen: boolean; scores: CTScore[]; votes: { name: string; unit: string; team: number; at: string | null }[] };
 const GPHASE: Record<GView["phase"], string> = { off: "ยังไม่เริ่ม", playing: "กำลังเล่น (แพะได้รับภารกิจแล้ว)", voting: "เปิดโหวต", revealed: "เฉลยแล้ว" };
 
+// The organizers pick the goats themselves (default: เติ้ล and ไต้ฝุ่น). Before the game this starts it;
+// mid-game the goats are swapped and everyone is asked to look at their card again.
+function ChooseGoats({ players, st, nick, off, dirty, busy, act }: { players: string[]; st: State; nick: (id: string) => string; off: boolean; dirty: boolean; busy: boolean; act: (json: Record<string, unknown>, ok: string) => Promise<boolean> }) {
+  const preset = ["เติ้ล", "ไต้ฝุ่น"].map(n => st.members.find(m => m.nickname === n)?.id).filter((x): x is string => !!x && players.includes(x));
+  const [ids, setIds] = useState<string[]>(preset);
+  return (
+    <div className="acard">
+      <h3>กำหนดแพะเอง</h3>
+      <p className="muted">{off ? "เลือกแพะ แล้วกดเริ่มเกม (แทนการสุ่ม) · แพะแต่ละตัวได้ภารกิจลับแบบสุ่มจากรายการ" : "เปลี่ยนแพะระหว่างเกม แพะที่ยังเป็นแพะเก็บภารกิจเดิม แพะใหม่รับภารกิจของคนที่ไม่ได้เป็นแพะแล้ว · ผู้เล่นทุกคนจะเห็นข้อความให้เปิดการ์ดเช็กบทบาทใหม่"}
+        · ทีมงานจะรู้ว่าใครเป็นแพะ</p>
+      <div className="wchips">
+        {players.map(id => {
+          const on = ids.includes(id);
+          return <button key={id} type="button" className={"wchip" + (on ? " is-on" : "")} aria-pressed={on} onClick={() => setIds(x => (on ? x.filter(i => i !== id) : [...x, id]))}>{nick(id)}</button>;
+        })}
+      </div>
+      <div className="arow">
+        <button type="button" className="abtn abtn--pink" disabled={busy || !ids.length || ids.length > 3 || (off && dirty)} title={off && dirty ? "บันทึกการตั้งค่าก่อน" : undefined}
+          onClick={async () => { if (confirm(`ให้ ${ids.map(nick).join(" และ ")} เป็นแพะ${off ? " แล้วเริ่มเกม" : ""}?`)) await act({ action: "goats", ids }, off ? "เริ่มเกมแล้ว แพะคือคนที่เลือก" : "เปลี่ยนแพะแล้ว"); }}>
+          {off ? `เริ่มเกม · แพะ = ${ids.map(nick).join(", ") || "—"}` : `ตั้งแพะเป็น ${ids.map(nick).join(", ") || "—"}`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // Take a player out after the game started (e.g. ฟิว can't come). If they were a goat, a random
 // player becomes a goat in their place: the organizers are never told which happened.
 function RemovePlayer({ players, nick, busy, act }: { players: string[]; nick: (id: string) => string; busy: boolean; act: (json: Record<string, unknown>, ok: string) => Promise<boolean> }) {
@@ -1346,6 +1403,7 @@ function GameEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =>
             );
           })}
         </div>
+        {g.phase !== "revealed" ? <ChooseGoats players={off ? players : g.players} st={st} nick={nick} off={off} dirty={dirty} busy={busy} act={act} /> : null}
         {!off && g.phase !== "revealed" ? <RemovePlayer players={g.players} nick={nick} busy={busy} act={act} /> : null}
         <label className="afield"><span>ภารกิจลับ (บรรทัดละ 1 ข้อ · แพะแต่ละตัวได้คนละข้อแบบสุ่ม)</span>
           <textarea rows={8} value={missions} disabled={!off} onChange={e => { setMissions(e.target.value); setDirty(true); }} />

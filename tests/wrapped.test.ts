@@ -30,3 +30,15 @@ test("item sounds: only uploaded files are kept; stickers and bars keep their ow
   assert.equal(b.items.length, maxItems("bars"));
   assert.equal(st.items.length, maxItems("stickers"));
 });
+
+test("meeting team slides keep a second list (next year's plan) with longer detail lines", () => {
+  const long = "x".repeat(200);
+  const [t, a] = cleanSlides([
+    { ...blankSlide("team", "t"), memberIds: ["m1"], items: [{ title: "ผลงาน", sub: long, image: null }], items2: Array(9).fill({ title: "แผน", sub: "", image: "https://evil.example/a.png" }) },
+    { ...blankSlide("award", "a"), items2: [{ title: "x", sub: "", image: null }] },
+  ], new Set(["m1"]));
+  assert.equal(t.items[0].sub.length, 160);
+  assert.equal(t.items2?.length, maxItems("team"));
+  assert.equal(t.items2?.[0].image, null);
+  assert.ok(!("items2" in a), "only team slides keep a second list");
+});

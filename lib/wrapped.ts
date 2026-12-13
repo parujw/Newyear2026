@@ -16,6 +16,9 @@ export const TEMPLATES = {
   song: { label: "เพลงที่ฟังมากที่สุด (ปกอัลบั้ม)", hint: "ปกอัลบั้ม + แผ่นเสียง เช่น #1 เสียงเรียกเข้า Teams" },
   stickers: { label: "สติกเกอร์ / GIF (ภาพใหญ่เรียงกัน)", hint: "ภาพใหญ่ 1–4 ภาพ เด้งขึ้นทีละภาพ เช่น สติกเกอร์ไลน์ที่ทำงานหนักที่สุด (อัปโหลด GIF ได้)" },
   bars: { label: "กราฟแท่ง (สถิติหลายหมวด)", hint: "แท่งยาวตามตัวเลขแรกในบรรทัดรอง เช่น “52.3 ชม. · 38 นัด” สูงสุด 10 แถว" },
+  cover: { label: "หน้าปก (ประชุม)", hint: "ชื่อการประชุมตัวใหญ่ + รูปประธาน เช่น ประชุมฝ่าย บขย. · ประธาน พี่เก๋" },
+  notice: { label: "เรื่องแจ้งเพื่อทราบ", hint: "หัวข้อ + รูปผู้แจ้ง + หัวข้อย่อยเผยทีละข้อ เช่น ประธานแจ้งเพื่อทราบ" },
+  team: { label: "ทีม: Progress + แผนปีหน้า", hint: "ชื่อทีม + รูปสมาชิก · ซ้าย Progress ปีนี้ · ขวา แผนปีหน้า (อย่างละ 6 ข้อ)" },
   outro: { label: "ปิดท้าย", hint: "รวมทุกคนที่ได้รางวัล + คำขอบคุณ" },
 } as const;
 export type Template = keyof typeof TEMPLATES;
@@ -51,6 +54,7 @@ export type Slide = {
   image: string | null;
   memberIds: string[];
   items: ListItem[];
+  items2?: ListItem[]; // second list: "team" = next year's plan
 };
 // Sounds for the show. null = the sound files that ship with the site (public/sounds).
 // bgm = background music for the whole show; music = it starts on its own; vol = music volume 0–100.
@@ -60,7 +64,7 @@ export const NO_SOUNDS: Sounds = { ring: null, ping: null, bgm: null, on: true, 
 export const DEFAULT_SOUND_FILES = { ring: "/sounds/ring-call.mp3", ping: "/sounds/ping-chat.mp3", pop: "/sounds/ping-pop.mp3", bgm: "/sounds/bgm-party.mp3" } as const;
 // The site's own party loop is exactly 16 bars at 124 BPM, so it can loop without a gap.
 export const DEFAULT_BGM_LOOP_SEC = (60 / 124) * 4 * 16;
-export const maxItems = (t: Template) => (t === "chat" ? 8 : t === "bars" ? 10 : t === "stickers" ? 4 : 5);
+export const maxItems = (t: Template) => (t === "chat" ? 8 : t === "bars" ? 10 : t === "stickers" ? 4 : t === "team" || t === "notice" ? 6 : 5);
 // Rows revealed one per click (each with its sound): a Top 5 list where at least one row has a sound.
 export const playlistSteps = (s: Pick<Slide, "template" | "items">) =>
   s.template === "toplist" && s.items.some(x => x.title && x.audio) ? s.items.filter(x => x.title).length : 0;
@@ -159,6 +163,7 @@ export function cleanSlides(input: unknown, memberIds: Set<string>): Slide[] {
     while (seen.has(id)) id += "x";
     seen.add(id);
     const theme = Number(r.theme);
+    const long = r.template === "team" || r.template === "notice";
     return {
       id,
       template: isTemplate(r.template) ? r.template : "topword",
@@ -171,11 +176,16 @@ export function cleanSlides(input: unknown, memberIds: Set<string>): Slide[] {
       caption: str(r.caption, 240),
       image: img(r.image),
       memberIds: (Array.isArray(r.memberIds) ? r.memberIds : []).filter((m): m is string => typeof m === "string" && memberIds.has(m)).slice(0, 12),
+      // meeting slides carry longer detail lines
       items: (Array.isArray(r.items) ? r.items : []).slice(0, maxItems(isTemplate(r.template) ? r.template : "topword")).map(it => {
         const o = (it ?? {}) as Record<string, unknown>;
         const audio = typeof o.audio === "string" && AUDIO.test(o.audio) ? o.audio : null;
-        return { title: str(o.title, 80), sub: str(o.sub, 80), image: img(o.image), ...(audio ? { audio } : {}) };
+        return { title: str(o.title, 80), sub: str(o.sub, long ? 160 : 80), image: img(o.image), ...(audio ? { audio } : {}) };
       }),
+      ...(r.template === "team" ? { items2: (Array.isArray(r.items2) ? r.items2 : []).slice(0, maxItems("team")).map(it => {
+        const o = (it ?? {}) as Record<string, unknown>;
+        return { title: str(o.title, 80), sub: str(o.sub, 160), image: null };
+      }) } : {}),
     };
   });
 }

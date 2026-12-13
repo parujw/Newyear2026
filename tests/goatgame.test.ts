@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advance, configure, defaultGame, readGame, results, start, vote } from "../lib/goatgame.ts";
+import { advance, configure, defaultGame, readGame, results, setGoats, start, vote } from "../lib/goatgame.ts";
 
 const ids = Array.from({ length: 18 }, (_, i) => "m" + i);
 const rnd = (n: number) => Math.floor(Math.random() * n);
@@ -72,4 +72,27 @@ test("removing a player mid-game keeps the goat count and hides whether they wer
   }
   const g = start({ ...defaultGame(), goatCount: 1, players: ["a", "b", "c"] }, () => 0);
   assert.throws(() => removePlayer(g, "a", () => 0), /น้อยเกินไป/);
+});
+
+test("setGoats: the organizers choose the goats, before or during the game", () => {
+  const players = Array.from({ length: 10 }, (_, i) => "p" + i);
+  const base = { ...defaultGame(), players, missionList: ["m1", "m2", "m3"] };
+  const r0 = () => 0;
+  const g1 = setGoats(base, ["p3", "p7"], r0);
+  assert.equal(g1.phase, "playing");
+  assert.deepEqual(g1.goats, ["p3", "p7"]);
+  assert.equal(g1.goatCount, 2);
+  assert.ok(g1.missions.p3 && g1.missions.p7 && g1.missions.p3 !== g1.missions.p7);
+  // mid-game: p3 stays (keeps their mission), p1 takes p7's mission; everyone is told to look again
+  const g2 = setGoats({ ...g1, seen: ["p3"], votes: { p0: ["p5"] } }, ["p3", "p1"], r0);
+  assert.deepEqual(g2.goats, ["p3", "p1"]);
+  assert.equal(g2.missions.p3, g1.missions.p3);
+  assert.equal(g2.missions.p1, g1.missions.p7);
+  assert.ok(!("p7" in g2.missions));
+  assert.deepEqual(g2.changed, players);
+  assert.deepEqual(g2.votes, { p0: ["p5"] });
+  assert.equal(setGoats(g2, ["p1", "p3"], r0), g2, "same goats: nothing changes");
+  assert.throws(() => setGoats(g2, ["nobody"], r0));
+  assert.throws(() => setGoats(g2, [], r0));
+  assert.throws(() => setGoats({ ...g2, phase: "revealed" }, ["p2"], r0));
 });
