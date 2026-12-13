@@ -18,6 +18,7 @@ export const TEMPLATES = {
   bars: { label: "กราฟแท่ง (สถิติหลายหมวด)", hint: "แท่งยาวตามตัวเลขแรกในบรรทัดรอง เช่น “52.3 ชม. · 38 นัด” สูงสุด 10 แถว" },
   cover: { label: "หน้าปก (ประชุม)", hint: "ชื่อการประชุมตัวใหญ่ + รูปประธาน เช่น ประชุมฝ่าย บขย. · ประธาน พี่เก๋" },
   notice: { label: "เรื่องแจ้งเพื่อทราบ", hint: "หัวข้อ + รูปผู้แจ้ง + หัวข้อย่อยเผยทีละข้อ เช่น ประธานแจ้งเพื่อทราบ" },
+  section: { label: "หน้าคั่นวาระ + ลิงก์เว็บ", hint: "หน้าคั่น เช่น วาระที่ 3.1 ประกาศรางวัลชุดไทย · ใส่ลิงก์หน้าเว็บที่จะเปิดต่อ (กดได้ทั้งบนจอและใน PowerPoint)" },
   team: { label: "ทีม: Progress + แผนปีหน้า", hint: "ชื่อทีม + รูปสมาชิก · ซ้าย Progress ปีนี้ · ขวา แผนปีหน้า (อย่างละ 6 ข้อ)" },
   outro: { label: "ปิดท้าย", hint: "รวมทุกคนที่ได้รางวัล + คำขอบคุณ" },
 } as const;
@@ -64,7 +65,7 @@ export const NO_SOUNDS: Sounds = { ring: null, ping: null, bgm: null, on: true, 
 export const DEFAULT_SOUND_FILES = { ring: "/sounds/ring-call.mp3", ping: "/sounds/ping-chat.mp3", pop: "/sounds/ping-pop.mp3", bgm: "/sounds/bgm-party.mp3" } as const;
 // The site's own party loop is exactly 16 bars at 124 BPM, so it can loop without a gap.
 export const DEFAULT_BGM_LOOP_SEC = (60 / 124) * 4 * 16;
-export const maxItems = (t: Template) => (t === "chat" ? 8 : t === "bars" ? 10 : t === "stickers" ? 4 : t === "team" || t === "notice" ? 6 : 5);
+export const maxItems = (t: Template) => (t === "chat" ? 8 : t === "bars" ? 10 : t === "stickers" ? 4 : t === "team" || t === "notice" ? 7 : t === "section" ? 3 : 5);
 // Rows revealed one per click (each with its sound): a Top 5 list where at least one row has a sound.
 export const playlistSteps = (s: Pick<Slide, "template" | "items">) =>
   s.template === "toplist" && s.items.filter(x => x.title).length > 1 ? s.items.filter(x => x.title).length : 0;
@@ -176,7 +177,7 @@ export function cleanSlides(input: unknown, memberIds: Set<string>): Slide[] {
     while (seen.has(id)) id += "x";
     seen.add(id);
     const theme = Number(r.theme);
-    const long = r.template === "team" || r.template === "notice";
+    const long = r.template === "team" || r.template === "notice" || r.template === "section";
     return {
       id,
       template: isTemplate(r.template) ? r.template : "topword",

@@ -1,8 +1,8 @@
 // ประชุมฝ่าย (/meeting): the department meeting deck shown before the party, in the same animated
-// "wrap up" style as Wrapped. Cover (chair: พี่เก๋) → the chair's notices → each team's progress and next
-// year's plan → closing. The organizers fill it in Admin → ประชุมฝ่าย and can download it as PowerPoint.
+// "wrap up" style as Wrapped. Cover → วาระ 1 ประธานแจ้งเพื่อทราบ (ผจ. บขย.) → วาระ 2 Wrap up 2026 (opens
+// /presentation) → วาระ 3 รางวัล, one divider per item with a link to its page → closing. The organizers fill it in Admin → ประชุมฝ่าย and can download it as PowerPoint.
 // Stored in meta/meeting with the same shape as meta/wrapped.
-import { blankSlide, NO_SOUNDS, type Slide, type Sounds, type Template } from "./wrapped";
+import { blankSlide, NO_SOUNDS, type ListItem, type Slide, type Sounds, type Template } from "./wrapped";
 
 export const MEETING_TEAMS: { name: string; full: string; people: string[] }[] = [
   { name: "DX", full: "ทีม DX", people: ["ทวน", "พฤกษ์", "อลัน"] },
@@ -15,15 +15,46 @@ export const CHAIR = "เก๋";
 // A meeting is not a party: no background music unless the organizers turn it on.
 export const MEETING_SOUNDS: Sounds = { ...NO_SOUNDS, music: false };
 
+const link = (title: string, url: string): ListItem => ({ title, sub: url, image: null });
+
+// วาระ 3: one divider per item, each with the page to open on the big screen.
+export const AGENDA_3: { title: string; caption: string; links: ListItem[] }[] = [
+  { title: "ประกาศรางวัลชุดไทย", caption: "Mission 2 · Chud Thai · ผลโหวตจากหน่วยงานอื่น", links: [link("เปิดจอประกาศผลชุดไทย", "/chudthai/screen")] },
+  { title: "โหวตรางวัลแพะ", caption: "ทุกคนสแกน QR แล้วโหวตว่าใครคือแพะ", links: [link("QR โหวตแพะ", "/qr/vote"), link("จอใหญ่เกมจับแพะ", "/game/screen")] },
+  { title: "ประกาศรางวัลแพะ", caption: "เฉลยตัวแพะ และภารกิจลับ", links: [link("จอใหญ่เกมจับแพะ", "/game/screen")] },
+  { title: "รางวัลพิเศษ", caption: "", links: [] },
+  { title: "รับประทานอาหาร", caption: "กินข้าวแป๊บนึง แล้วมาต่อกัน", links: [] },
+  { title: "แลกรางวัล", caption: "Mission 4 · Gift Exchange · แลกของขวัญตามชื่อที่จับได้", links: [] },
+  { title: "Lucky Draw", caption: "Mission 3 · ลุ้นรางวัลสุดพิเศษ", links: [link("เปิด Lucky Draw", "/luckydraw")] },
+];
+export const VENUE = "ณ ร้าน Singkaln Isan Izakaya อารีย์";
+
 export function meetingDeck(idOf: (nickname: string) => string | undefined): Slide[] {
   const ids = (names: string[]) => names.map(idOf).filter((x): x is string => !!x);
   const s = (id: string, template: Template, theme: number, f: Partial<Slide>): Slide => ({ ...blankSlide(template, id, theme), ...f });
   return [
-    s("mt01", "cover", 4, { kicker: "ประชุมฝ่าย บขย. · 14 ธันวาคม 2569", title: "Wrap up 2026\nก้าวต่อไป 2027", statLabel: "ประธานการประชุม", caption: "Singkaln Isan Izakaya อารีย์ · 17.00 น.", memberIds: ids([CHAIR]) }),
-    s("mt02", "notice", 3, { kicker: "วาระที่ 1", title: "ประธานแจ้งเพื่อทราบ", memberIds: ids([CHAIR]), caption: "" }),
+    s("mt01", "cover", 4, { kicker: "", title: "ประชุมฝ่าย\nประจำเดือนธันวาคม", statLabel: "", caption: VENUE, memberIds: [] }),
+    s("mt02", "notice", 3, { kicker: "วาระที่ 1", title: "ประธานแจ้งเพื่อทราบ", statLabel: "โดย ผจ. บขย.", memberIds: ids([CHAIR]), caption: "" }),
+    s("mt10", "section", 2, { kicker: "วาระที่ 2", title: "Wrap up 2026", caption: "ย้อนดูปีที่ผ่านมาของ บขย. ไปพร้อมกัน", items: [link("เปิด บขย. Wrapped 2026", "/presentation")] }),
+    s("mt11", "notice", 6, { kicker: "วาระที่ 3", title: "รางวัล", statLabel: "", memberIds: [], items: AGENDA_3.map((a, k) => ({ title: `3.${k + 1} ${a.title}`, sub: "", image: null })) }),
+    ...AGENDA_3.map((a, k) => s("mt" + (12 + k), "section", [5, 1, 0, 7, 3, 2, 4][k], { kicker: `วาระที่ 3.${k + 1}`, title: a.title, caption: a.caption, items: a.links.map(x => ({ ...x })) })),
+    // team progress slides (kept, hidden): show them in Admin if there is time
     ...MEETING_TEAMS.map((t, k) => s("mt" + String(k + 3).padStart(2, "0"), "team", [2, 5, 1, 7][k], {
-      kicker: `วาระที่ 2.${k + 1} · Progress และแผนปีหน้า`, title: t.full, memberIds: ids(t.people), items: [], items2: [],
+      hidden: true, kicker: "Progress และแผนปีหน้า", title: t.full, memberIds: ids(t.people), items: [], items2: [],
     })),
-    s("mt07", "outro", 6, { kicker: "ขอบคุณทุกทีม", title: "2027 ไปต่อด้วยกัน!", caption: "จบการประชุม · ต่อด้วยปาร์ตี้ ปีใหม่ พ. แพะ แบ๊ะๆ" }),
+    s("mt07", "outro", 6, { kicker: "ขอบคุณทุกคน", title: "สวัสดีปีใหม่ 2027!", caption: "ปีใหม่ พ. แพะ แบ๊ะๆ" }),
   ];
+}
+
+// Moves a saved meeting deck to the new agenda; text the organizers typed (notices, team progress) is kept.
+export function meetingV2(old: Slide[], idOf: (nickname: string) => string | undefined): Slide[] {
+  const fresh = meetingDeck(idOf);
+  const byId = new Map(old.map(x => [x.id, x]));
+  return fresh.map(x => {
+    const o = byId.get(x.id);
+    if (!o) return x;
+    if (x.id === "mt02") return { ...x, items: o.items };
+    if (x.template === "team") return { ...x, items: o.items, items2: o.items2 ?? [] };
+    return x;
+  });
 }

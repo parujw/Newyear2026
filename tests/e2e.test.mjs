@@ -280,24 +280,41 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   const snd = await admin("/api/admin/wrapped", { method: "PUT", json: { slides, open: true, sounds: { ring: "https://evil.example/a.mp3", ping: null, on: false } } });
   assert.deepEqual(snd.data.sounds, { ring: null, ping: null, bgm: null, on: false, music: true, vol: 35 }, "outside sound files are dropped");
 
-  // ประชุมฝ่าย: same privacy as Wrapped; default deck = cover (พี่เก๋) → notices → 4 teams in order → close
+  // ประชุมฝ่าย: same privacy as Wrapped; default deck = cover → วาระ 1 (ผจ.) → วาระ 2 Wrap up → วาระ 3 list → 7 dividers → (hidden teams) → close
   assert.equal((await client()("/api/meeting")).status, 401);
   assert.equal((await people[1].c("/api/meeting")).status, 403);
   assert.equal((await people[1].c("/api/admin/meeting", { method: "PUT", json: { slides: [], open: true } })).status, 401);
   const m0 = (await admin("/api/meeting")).data;
-  assert.deepEqual(m0.slides.map(s => s.template), ["cover", "notice", "team", "team", "team", "team", "outro"]);
-  assert.deepEqual(m0.slides.slice(2, 6).map(s => s.title), ["ทีม DX", "ทีม Carbon Credit", "ทีม Advocacy", "ทีม LO/KM"]);
+  assert.deepEqual(m0.slides.map(s => s.template), ["cover", "notice", "section", "notice", ...Array(7).fill("section"), "team", "team", "team", "team", "outro"]);
+  assert.equal(m0.slides[0].memberIds.length, 0, "cover: just the title and venue");
+  assert.match(m0.slides[0].title, /ประชุมฝ่าย/);
+  assert.equal(m0.slides[1].statLabel, "โดย ผจ. บขย.");
+  assert.ok(m0.slides[2].items.some(i => i.sub === "/presentation"), "วาระ 2 links to Wrapped");
+  assert.deepEqual(m0.slides.slice(4, 11).map(s => s.title), ["ประกาศรางวัลชุดไทย", "โหวตรางวัลแพะ", "ประกาศรางวัลแพะ", "รางวัลพิเศษ", "รับประทานอาหาร", "แลกรางวัล", "Lucky Draw"]);
+  assert.ok(m0.slides[10].items.some(i => i.sub === "/luckydraw"));
+  const teams = m0.slides.filter(s => s.template === "team");
+  assert.ok(teams.every(s => s.hidden), "team slides kept but hidden");
+  assert.deepEqual(teams.map(s => s.title), ["ทีม DX", "ทีม Carbon Credit", "ทีม Advocacy", "ทีม LO/KM"]);
   const nick = id => m0.members.find(m => m.id === id)?.nickname;
-  assert.deepEqual(m0.slides[0].memberIds.map(nick), ["เก๋"]);
-  assert.deepEqual(m0.slides[5].memberIds.map(nick), ["เติ้ล", "วัลย์", "ปั้น", "พัตเตอร์"]);
+  assert.deepEqual(m0.slides[1].memberIds.map(nick), ["เก๋"]);
+  assert.deepEqual(teams[3].memberIds.map(nick), ["เติ้ล", "วัลย์", "ปั้น", "พัตเตอร์"]);
   assert.equal(m0.sounds.music, false, "no party music in the meeting by default");
-  const mslides = m0.slides.map((s, k) => (k === 2 ? { ...s, items: [{ title: "Dashboard ใหม่", sub: "ใช้งานจริงแล้ว", image: null }], items2: [{ title: "ขยายผลปี 2027", sub: "", image: null }] } : k === 1 ? { ...s, hidden: true } : s));
+  const ti = m0.slides.indexOf(teams[0]);
+  const mslides = m0.slides.map((s, k) => (k === ti ? { ...s, items: [{ title: "Dashboard ใหม่", sub: "ใช้งานจริงแล้ว", image: null }], items2: [{ title: "ขยายผลปี 2027", sub: "", image: null }] } : k === 3 ? { ...s, hidden: true } : s));
   const msaved = await admin("/api/admin/meeting", { method: "PUT", json: { slides: mslides, open: true } });
   assert.equal(msaved.status, 200);
-  assert.equal(msaved.data.slides[2].items2[0].title, "ขยายผลปี 2027");
+  assert.equal(msaved.data.slides[ti].items2[0].title, "ขยายผลปี 2027");
   const mseen = (await people[1].c("/api/meeting")).data;
-  assert.equal(mseen.slides.length, mslides.length - 1);
+  assert.equal(mseen.slides.length, mslides.filter(s => !s.hidden).length);
   assert.ok((await admin("/api/admin/state")).data.audit.some(a => a.action === "meeting_save"));
+  // สคริปพิธีกร: organizers only
+  assert.equal((await people[1].c("/api/admin/mcscript")).status, 401);
+  const mc0 = (await admin("/api/admin/mcscript")).data;
+  assert.match(mc0.text, /วาระที่ 3/);
+  assert.ok(!/ไต้ฝุ่น|เติ้ล/.test(mc0.text), "no goat names in the MC script");
+  const mc1 = await admin("/api/admin/mcscript", { method: "PUT", json: { text: mc0.text + "\nช: ทดสอบ" } });
+  assert.equal(mc1.status, 200);
+  assert.match((await admin("/api/admin/mcscript")).data.text, /ช: ทดสอบ$/);
 
   // Wrapped additions: Spark 2027 meetings, room-booking champion, stickers in place of the old Top Word, new Top songs
   const deckIds = w0.slides.map(s => s.id);

@@ -236,6 +236,7 @@ function SlideBody({ s, people, featured, all, sub }: { s: Slide; people: Public
     case "cover": return <Cover s={s} people={people} />;
     case "notice": return <Notice s={s} people={people} />;
     case "team": return <Team s={s} people={people} />;
+    case "section": return <Section s={s} />;
   }
 }
 
@@ -617,30 +618,50 @@ function Cover({ s, people }: { s: Slide; people: PublicMember[] }) {
 }
 const chairName = (m: PublicMember) => "พี่" + m.nickname;
 
-// ประธานแจ้งเพื่อทราบ: the chair's notices, one card each.
+// ประธานแจ้งเพื่อทราบ: the chair's notices, one card each (nothing below the title when there are none).
 function Notice({ s, people }: { s: Slide; people: PublicMember[] }) {
   const items = s.items.filter(x => x.title || x.sub);
   const chair = people[0];
-  usePops(items.map((_, k) => 0.9 + k * 0.4));
+  const by = s.statLabel.trim() || (chair ? `โดย ${chairName(chair)}` : "");
+  usePops(items.map((_, k) => 0.9 + k * 0.3));
   return (
-    <div className="wr__notice">
+    <div className={"wr__notice" + (items.length ? "" : " is-solo")}>
       <div className="wr__nhead">
         {chair && face(chair) ? <motion.span className="wr__avatar" {...rise(0.1)}><Img src={face(chair)} /></motion.span> : null}
         <div>
           {s.kicker ? <motion.p className="wr__kicker" {...rise(0.15)}>{s.kicker}</motion.p> : null}
           <h1 className="wr__title"><Letters text={s.title} delay={0.3} /></h1>
-          {chair ? <motion.p className="wr__sub" {...rise(0.6)}>โดย {chairName(chair)} · ประธาน</motion.p> : null}
+          {by ? <motion.p className="wr__sub" {...rise(0.6)}>{by}</motion.p> : null}
         </div>
       </div>
-      <ol className="wr__nlist">
-        {items.length ? items.map((it, k) => (
-          <motion.li key={k} initial={{ opacity: 0, x: 80 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.8 + k * 0.4, type: "spring", stiffness: 200, damping: 20 }}>
-            <span className="wr__boxn">{k + 1}</span>
-            <span className="wr__boxt">{it.title}{it.sub ? <small>{it.sub}</small> : null}</span>
-          </motion.li>
-        )) : <motion.li className="is-empty" {...rise(0.8)}><span className="wr__boxt">ประธานแจ้งในที่ประชุม</span></motion.li>}
-      </ol>
-      {s.caption ? <motion.p className="wr__cap" {...rise(1 + items.length * 0.4)}>{s.caption}</motion.p> : null}
+      {items.length ? (
+        <ol className="wr__nlist">
+          {items.map((it, k) => (
+            <motion.li key={k} initial={{ opacity: 0, x: 80 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.8 + k * 0.3, type: "spring", stiffness: 200, damping: 20 }}>
+              <span className="wr__boxt">{it.title}{it.sub ? <small>{it.sub}</small> : null}</span>
+            </motion.li>
+          ))}
+        </ol>
+      ) : null}
+      {s.caption ? <motion.p className="wr__cap" {...rise(1 + items.length * 0.3)}>{s.caption}</motion.p> : null}
+    </div>
+  );
+}
+
+// หน้าคั่นวาระ: agenda number, big title, and buttons that open the page for this part of the evening.
+export const safeLink = (u: string) => (/^\/[a-z0-9/_#?=&.-]*$/i.test(u) || /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : null);
+function Section({ s }: { s: Slide }) {
+  const links = s.items.filter(x => x.title && safeLink(x.sub));
+  return (
+    <div className="wr__section">
+      {s.kicker ? <motion.p className="wr__snum" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 180, damping: 12 }}>{s.kicker}</motion.p> : null}
+      <h1 className="wr__mega"><Letters text={s.title} delay={0.3} /></h1>
+      {s.caption ? <motion.p className="wr__cap" {...rise(0.9)}>{s.caption}</motion.p> : null}
+      {links.length ? (
+        <motion.div className="wr__slinks" {...rise(1.2)}>
+          {links.map((l, k) => <a key={k} className="wr__slink" href={safeLink(l.sub)!} target="_blank" rel="noreferrer">{l.title} ↗</a>)}
+        </motion.div>
+      ) : null}
     </div>
   );
 }

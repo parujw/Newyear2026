@@ -5,6 +5,7 @@ import { MAX_SLIDES, type Slide } from "./wrapped";
 import { LINE_CHAT_IDS, withLinePack } from "./wrappedLine";
 import { withSpark } from "./wrappedSpark";
 import { finalOrder } from "./wrappedFinal";
+import { meetingV2 } from "./meeting";
 import { readGame, setGoats } from "./goatgame";
 import { DEFAULT_RULES, OLD_RULES } from "./chudthai";
 import { defaultLucky, isOldUntouchedDefault, readLucky, RENAME_V2, renameV2, untouched } from "./luckydraw";
@@ -367,6 +368,32 @@ const wrappedFinal: Migration = {
   },
 };
 
+// Wrapped: “รอด 100%” opens the show with the new line, LINE Awards hidden (finalOrder, run again).
+const wrappedOpener: Migration = {
+  id: "2026-12-13-wrapped-opener",
+  run: async (fs, tx) => {
+    const ref = fs.doc("meta/wrapped");
+    const d = (await tx.get(ref)).data();
+    if (!d) return;
+    tx.set(ref, { slides: finalOrder((d.slides ?? []) as Slide[]).slice(0, MAX_SLIDES), updated_at: FieldValue.serverTimestamp() }, { merge: true });
+    logSystem(fs, tx, "wrapped_save", { migration: "2026-12-13-wrapped-opener" });
+  },
+};
+
+// ประชุมฝ่าย: new agenda (cover → วาระ 1 → วาระ 2 Wrap up → วาระ 3 รางวัล with links); typed notices kept.
+const meetingAgenda: Migration = {
+  id: "2026-12-13-meeting-agenda-v2",
+  run: async (fs, tx) => {
+    const ref = fs.doc("meta/meeting");
+    const d = (await tx.get(ref)).data();
+    const all = await listMembers(fs, tx);
+    if (!d) return;
+    const slides = meetingV2((d.slides ?? []) as Slide[], n => all.find(m => m.nickname === n)?.id);
+    tx.set(ref, { slides, updated_at: FieldValue.serverTimestamp() }, { merge: true });
+    logSystem(fs, tx, "meeting_save", { migration: "2026-12-13-meeting-agenda-v2" });
+  },
+};
+
 // Mission 1 is now the goat game (its own card, links to /game); Chud Thai, Lucky Draw and Gift Exchange
 // move to Missions 2–4. Organizer-edited text is kept; only the "Mission N ·" prefix changes.
 const goatMission: Migration = {
@@ -402,6 +429,8 @@ const MIGRATIONS: Migration[] = [
   chudThaiTheme,
   presetGoats,
   wrappedFinal,
+  wrappedOpener,
+  meetingAgenda,
 ];
 
 async function migrate(fs: Firestore) {

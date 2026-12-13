@@ -1557,3 +1557,17 @@ body:has(.sp) { background: #ece6f5; }
   .wr__slide--outro .wr__mini { width: calc(var(--u) * 8); }
   .wr__slide--outro .wr__mini small { font-size: calc(var(--u) * 1.9); }
 }
+
+/* หน้าคั่นวาระ */
+.wr__section { display: grid; justify-items: center; gap: calc(var(--u) * 2.6); text-align: center; }
+.wr__snum { margin: 0; padding: calc(var(--u) * 1) calc(var(--u) * 3.4); border-radius: 999px; background: var(--ink); color: var(--base); font-size: calc(var(--u) * 4.2); font-weight: 900; }
+.wr__section .wr__mega { margin: 0; }
+.wr__slinks { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 2); margin-top: calc(var(--u) * 1); }
+.wr__slink { padding: calc(var(--u) * 1.4) calc(var(--u) * 3.6); border-radius: 999px; background: rgba(255,255,255,.14); border: calc(var(--u) * .3) solid var(--a); color: #fff; font-size: calc(var(--u) * 3.2); font-weight: 800; text-decoration: none; }
+.wr__slink:hover { background: var(--a); color: var(--base); }
+.wr__notice.is-solo { justify-items: center; }
+.mcscript { width: 100%; min-height: 70vh; margin-top: 12px; padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(0,0,0,.15); font: 15px/1.7 var(--body, sans-serif); white-space: pre-wrap; resize: vertical; }
+.wr__notice.is-solo .wr__nhead { flex-direction: column; align-items: center; text-align: center; }
+.wr__notice.is-solo .wr__nhead .wr__avatar { width: calc(var(--u) * 28); height: calc(var(--u) * 28); }
+.wr__notice.is-solo .wr__title { font-size: min(calc(var(--u) * 13), 9cqw); white-space: normal; }
+.wr__notice.is-solo { width: 100%; }

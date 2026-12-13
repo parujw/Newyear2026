@@ -30,7 +30,7 @@ type State = {
   event: EventSettings; library: LibraryItem[]; uploads: { url: string; type: string; at: string }[];
   audit: AuditRow[]; budget: BudgetRow[];
 };
-type Tab = "overview" | "members" | "teams" | "event" | "draw" | "lucky" | "game" | "wrapped" | "meeting" | "budget" | "log";
+type Tab = "overview" | "members" | "teams" | "event" | "draw" | "lucky" | "game" | "wrapped" | "meeting" | "mc" | "budget" | "log";
 
 const PHASE_TH: Record<Phase, string> = {
   open: "เปิดให้จับอยู่", closed: "พักการจับฉลาก", matched: "พักการจับฉลาก", revealing: "พักการจับฉลาก", ended: "พักการจับฉลาก",
@@ -104,7 +104,7 @@ export default function Admin() {
   if (authed === false) return <Login onIn={() => void load()} />;
   if (!st) return <div className="adm adm--boot">กำลังโหลด…</div>;
 
-  const tabs: [Tab, string][] = [["overview", "ภาพรวม"], ["members", "สมาชิก"], ["teams", "ทีมแพะ"], ["event", "ข้อมูลงาน"], ["draw", "จับฉลาก"], ["lucky", "Lucky Draw"], ["game", "เกมจับแพะ · Chud Thai"], ["wrapped", "Wrapped 2026"], ["meeting", "ประชุมฝ่าย"], ["budget", "งบประมาณ"], ["log", "Audit Log"]];
+  const tabs: [Tab, string][] = [["overview", "ภาพรวม"], ["members", "สมาชิก"], ["teams", "ทีมแพะ"], ["event", "ข้อมูลงาน"], ["draw", "จับฉลาก"], ["lucky", "Lucky Draw"], ["game", "เกมจับแพะ · Chud Thai"], ["wrapped", "Wrapped 2026"], ["meeting", "ประชุมฝ่าย"], ["mc", "สคริปพิธีกร"], ["budget", "งบประมาณ"], ["log", "Audit Log"]];
   return (
     <div className="adm">
       <header className="adm__bar">
@@ -124,6 +124,7 @@ export default function Admin() {
           tab === "game" ? <GameEditor st={st} say={say} /> :
           tab === "wrapped" ? <WrappedEditor key="wrapped" st={st} say={say} /> :
           tab === "meeting" ? <WrappedEditor key="meeting" kind="meeting" st={st} say={say} /> :
+          tab === "mc" ? <McScript say={say} /> :
           tab === "budget" ? <Budget st={st} run={run} /> :
           <Log rows={st.audit} />}
       </main>
@@ -791,7 +792,8 @@ const FIELDS: Record<Template, Field[]> = {
   bars: ["title", "kicker", "items", "caption"],
   outro: ["kicker", "title", "caption"],
   cover: ["kicker", "title", "members", "statLabel", "caption"],
-  notice: ["kicker", "title", "members", "items", "caption"],
+  notice: ["kicker", "title", "statLabel", "members", "items", "caption"],
+  section: ["kicker", "title", "caption", "items"],
   team: ["kicker", "title", "members", "items", "items2", "caption"],
 };
 function fieldLabel(t: Template, f: Field): string {
@@ -809,7 +811,8 @@ function fieldLabel(t: Template, f: Field): string {
     awards: { title: "หัวข้อ (เช่น Corporate Awards)", kicker: "บรรทัดรองใต้หัวข้อ", items: "รางวัล (ชื่อรางวัล : ได้แก่ / คำอธิบาย) สูงสุด 5" },
     chat: { title: "ชื่อห้องแชท (แถบบนสุด เช่น ทริปเชียงใหม่)", kicker: "หัวข้อเล็กเหนือห้องแชท", members: "คนที่อยู่ฝั่งขวา (บับเบิลสีเขียว) เลือก 1 คน", items: "ข้อความ (สูงสุด 8) · บรรทัดรองใส่ “ชื่อเล่น · เวลา” เช่น เติ้ล · 09:12", caption: "คำบรรยายหลังข้อความครบ" },
     cover: { kicker: "บรรทัดบน (ชื่อการประชุม · วันที่)", title: "ชื่อเรื่องบนปก · Enter ขึ้นบรรทัดใหม่ (บรรทัดสุดท้ายเป็นสีเด่น)", members: "ประธานการประชุม (เลือก 1 คน)", statLabel: "ตำแหน่งเหนือชื่อ (เช่น ประธานการประชุม)", caption: "สถานที่ / เวลา" },
-    notice: { kicker: "วาระ (เช่น วาระที่ 1)", title: "หัวข้อวาระ", members: "ประธาน (เลือก 1 คน)", items: "เรื่องแจ้งเพื่อทราบ (สูงสุด 6) · บรรทัดรองใส่รายละเอียด", caption: "หมายเหตุท้ายสไลด์" },
+    section: { kicker: "เลขวาระ (เช่น วาระที่ 3.1)", title: "ชื่อวาระ (ตัวใหญ่)", caption: "บรรทัดรอง", items: "ลิงก์หน้าเว็บ (สูงสุด 3) · ช่องแรกชื่อปุ่ม ช่องสองลิงก์ เช่น /luckydraw, /chudthai/screen, /game/screen, /qr/vote, /presentation · ในไฟล์ PowerPoint กดลิงก์ได้" },
+    notice: { kicker: "วาระ (เช่น วาระที่ 1)", title: "หัวข้อวาระ", statLabel: "บรรทัดใต้หัวข้อ (เช่น โดย ผจ. บขย.)", members: "รูปผู้แจ้ง (เลือก 1 คน หรือไม่เลือก)", items: "เรื่องแจ้งเพื่อทราบ (สูงสุด 6) · บรรทัดรองใส่รายละเอียด", caption: "หมายเหตุท้ายสไลด์" },
     team: { kicker: "วาระ (เช่น วาระที่ 2.1 · Progress และแผนปีหน้า)", title: "ชื่อทีม", members: "สมาชิกทีม", items: "Progress 2026 (สูงสุด 6) · บรรทัดรองใส่ตัวเลข/รายละเอียด", items2: "แผนปี 2027 (สูงสุด 6)", caption: "หมายเหตุท้ายสไลด์" },
     song: { kicker: "หัวข้อเล็ก (เช่น #1 เพลงที่ฟังมากที่สุด)", title: "ชื่อเพลง (ขึ้นบนปกด้วยถ้าไม่ใส่รูป)", image: "รูปปก (ไม่ใส่ก็ได้ จะทำปกสีให้)", stat: "เปิดฟังไปกี่…", statLabel: "หน่วย (เช่น วันในปี 2026)" },
   };
@@ -1019,8 +1022,8 @@ function WrappedEditor({ st, say, kind = "wrapped" }: { st: State; say: (t: stri
                     return (
                       <div key={j} className="witem">
                         <b>{j + 1}</b>
-                        <input placeholder={s.template === "awards" ? "ชื่อรางวัล" : s.template === "phrases" ? "วลี" : s.template === "chat" ? "ข้อความ" : s.template === "notice" ? "เรื่องที่แจ้ง" : s.template === "team" ? (f === "items2" ? "แผนงาน" : "ผลงาน") : "ชื่อรายการ"} value={it.title} maxLength={80} onChange={e => setIt({ title: e.target.value })} />
-                        <input placeholder={s.template === "awards" ? "ได้แก่ / คำอธิบาย" : s.template === "chat" ? "ชื่อเล่น · 09:12" : s.template === "team" || s.template === "notice" ? "รายละเอียด / ตัวเลข" : "บรรทัดรอง"} value={it.sub} maxLength={s.template === "team" || s.template === "notice" ? 160 : 80} onChange={e => setIt({ sub: e.target.value })} />
+                        <input placeholder={s.template === "awards" ? "ชื่อรางวัล" : s.template === "phrases" ? "วลี" : s.template === "chat" ? "ข้อความ" : s.template === "notice" ? "เรื่องที่แจ้ง" : s.template === "section" ? "ชื่อปุ่ม เช่น เปิด Lucky Draw" : s.template === "team" ? (f === "items2" ? "แผนงาน" : "ผลงาน") : "ชื่อรายการ"} value={it.title} maxLength={80} onChange={e => setIt({ title: e.target.value })} />
+                        <input placeholder={s.template === "awards" ? "ได้แก่ / คำอธิบาย" : s.template === "chat" ? "ชื่อเล่น · 09:12" : s.template === "team" || s.template === "notice" ? "รายละเอียด / ตัวเลข" : s.template === "section" ? "ลิงก์ เช่น /luckydraw" : "บรรทัดรอง"} value={it.sub} maxLength={s.template === "team" || s.template === "notice" || s.template === "section" ? 160 : 80} onChange={e => setIt({ sub: e.target.value })} />
                         {s.template === "toplist" || s.template === "stickers" ? <ImagePick label="" value={it.image} st={st} say={say} onPick={url => setIt({ image: url })} /> : null}
                         {s.template === "toplist" ? <AudioPick value={it.audio ?? null} st={st} say={say} onPick={url => setIt({ audio: url })} /> : null}
                       </div>
@@ -1078,6 +1081,43 @@ function WrappedEditor({ st, say, kind = "wrapped" }: { st: State; say: (t: stri
         ))}
       </section>
     </>
+  );
+}
+
+// ───────── สคริปพิธีกร (male + female hosts) ─────────
+function McScript({ say }: { say: (t: string, bad?: boolean) => void }) {
+  const [v, setV] = useState<{ text: string; default: string } | null>(null);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api<{ text: string; default: string }>("/api/admin/mcscript").then(d => { setV(d); setText(d.text); }).catch(e => say(e.message, true)); }, [say]);
+  if (!v) return <div className="acard">กำลังโหลด…</div>;
+  const dirty = text !== v.text;
+  const save = async (t = text) => {
+    setBusy(true);
+    try { const d = await api<{ text: string; default: string }>("/api/admin/mcscript", { method: "PUT", json: { text: t } }); setV(d); setText(d.text); say("บันทึกสคริปแล้ว"); }
+    catch (e) { say(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ", true); }
+    finally { setBusy(false); }
+  };
+  const print = () => {
+    const w = window.open("", "_blank"); if (!w) return;
+    const esc = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    w.document.write(`<!doctype html><meta charset="utf-8"><title>สคริปพิธีกร</title><style>body{font:16px/1.7 "Sarabun","Leelawadee UI",sans-serif;margin:24px;white-space:pre-wrap}b{color:#7c3aed}</style>` +
+      esc(text).replace(/^(ช\+ญ:|ช:|ญ:)/gm, "<b>$1</b>"));
+    w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
+  };
+  return (
+    <section className="acard">
+      <h2>สคริปพิธีกร (ชาย + หญิง)</h2>
+      <p className="muted">เรียงตามสไลด์ประชุมฝ่าย: เปิดงาน → วาระ 1 → วาระ 2 Wrap up → วาระ 3 รางวัล → ปิดงาน · <b>ช</b> = พิธีกรชาย, <b>ญ</b> = พิธีกรหญิง, [ ] = สิ่งที่ต้องทำ
+        · แก้ได้ตามใจแล้วกดบันทึก · สคริปไม่มีชื่อแพะหรือภารกิจลับ (ดูจากจอในวันงาน)</p>
+      <div className="arow">
+        <button type="button" className="abtn" disabled={busy || !dirty} onClick={() => void save()}>{busy ? "กำลังบันทึก…" : dirty ? "บันทึกสคริป" : "บันทึกแล้ว"}</button>
+        <button type="button" className="abtn abtn--ghost" onClick={print}>พิมพ์ / บันทึกเป็น PDF</button>
+        <button type="button" className="abtn abtn--ghost" onClick={async () => { try { await navigator.clipboard.writeText(text); say("คัดลอกสคริปแล้ว"); } catch { say("คัดลอกไม่ได้", true); } }}>คัดลอกทั้งหมด</button>
+        <button type="button" className="abtn abtn--ghost" disabled={text === v.default} onClick={() => confirm("กลับไปใช้สคริปต้นฉบับ? ข้อความที่แก้จะหาย") && setText(v.default)}>กลับไปใช้ต้นฉบับ</button>
+      </div>
+      <textarea className="mcscript" style={{ minHeight: "70vh", width: "100%" }} value={text} onChange={e => setText(e.target.value)} spellCheck={false} aria-label="สคริปพิธีกร" />
+    </section>
   );
 }
 

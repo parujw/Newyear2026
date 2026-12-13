@@ -58,6 +58,7 @@ export async function exportPptx(slides: Slide[], members: Person[], title: stri
       case "cover": cover(ctx); break;
       case "notice": notice(ctx); break;
       case "team": team(ctx); break;
+      case "section": section(ctx); break;
       default: generic(ctx);
     }
   });
@@ -110,20 +111,21 @@ function head(c: Ctx, withChair: boolean) {
 }
 
 function notice(c: Ctx) {
-  const { sl, s, ink } = c;
+  const { sl, s } = c;
   head(c, true);
-  const items = s.items.filter(x => x.title || x.sub);
-  const rows: ListItem[] = items.length ? items : [{ title: "ประธานแจ้งในที่ประชุม", sub: "", image: null }];
-  const top = 2.6, gap = 0.12, h = Math.min(0.95, (6.9 - top - gap * (rows.length - 1)) / rows.length);
+  const x0 = c.people[0] ? 2.3 : 0.7;
+  const by = s.statLabel.trim() || (c.people[0] ? "โดย พี่" + c.people[0].nickname : "");
+  if (by) sl.addText(by, { x: x0, y: 2.2, w: W - x0 - 0.6, h: 0.45, fontSize: 16, color: "FFFFFF", fontFace: FONT });
+  const rows = s.items.filter(x => x.title || x.sub);
+  const top = 2.85, gap = 0.1, h = Math.min(0.85, (7.0 - top - gap * (rows.length - 1)) / Math.max(1, rows.length));
   rows.forEach((it, k) => {
     const y = top + k * (h + gap);
     sl.addShape("roundRect", { x: 0.7, y, w: W - 1.4, h, rectRadius: 0.15, fill: { color: "000000", transparency: 62 }, line: { type: "none" } });
-    sl.addShape("rect", { x: 0.7, y, w: 0.1, h, fill: { color: ink }, line: { type: "none" } });
-    sl.addText(String(k + 1), { x: 0.9, y, w: 0.7, h, fontSize: 26, bold: true, color: c.a, align: "center", valign: "middle", fontFace: FONT });
+    sl.addShape("rect", { x: 0.7, y, w: 0.1, h, fill: { color: c.ink }, line: { type: "none" } });
     sl.addText([
       { text: it.title, options: { fontSize: 20, bold: true, color: "FFFFFF", breakLine: !!it.sub } },
       ...(it.sub ? [{ text: it.sub, options: { fontSize: 13, color: "FFFFFF", transparency: 20 } }] : []),
-    ], { x: 1.7, y, w: W - 2.6, h, valign: "middle", fontFace: FONT });
+    ], { x: 1.0, y, w: W - 2, h, valign: "middle", fontFace: FONT });
   });
 }
 
@@ -150,6 +152,29 @@ function team(c: Ctx) {
   col("Progress 2026", s.items, 0.7, c.a);
   col("แผนปี 2027", s.items2 ?? [], 0.7 + (W - 1.4 - 0.3) / 2 + 0.3, ink);
   if (s.caption) sl.addText(s.caption, { x: 0.7, y: 6.75, w: W - 1.4, h: 0.45, fontSize: 14, color: "FFFFFF", fontFace: FONT });
+}
+
+// หน้าคั่นวาระ: agenda number, big title, and clickable links (they open the website from PowerPoint).
+function section(c: Ctx) {
+  const { sl, s, ink } = c;
+  if (s.kicker) {
+    const w = Math.min(6, 0.8 + s.kicker.length * 0.2);
+    sl.addText(s.kicker, { x: (W - w) / 2, y: 1.2, w, h: 0.7, fontSize: 24, bold: true, color: hex(THEMES[s.theme]?.base ?? "#000000"), align: "center", valign: "middle", fontFace: FONT,
+      shape: "roundRect", rectRadius: 0.35, fill: { color: ink } });
+  }
+  sl.addText(s.title, { x: 0.8, y: 2.1, w: W - 1.6, h: 1.9, fontSize: 60, bold: true, color: "FFFFFF", align: "center", valign: "middle", fontFace: FONT });
+  if (s.caption) sl.addText(s.caption, { x: 1, y: 4.05, w: W - 2, h: 0.6, fontSize: 20, color: "FFFFFF", align: "center", fontFace: FONT });
+  const links = s.items.filter(x => x.title && /^(\/|https:\/\/)/.test(x.sub));
+  const bw = 3.9, gap = 0.35, total = links.length * bw + (links.length - 1) * gap;
+  links.forEach((l, k) => {
+    const url = l.sub.startsWith("/") ? location.origin + l.sub : l.sub;
+    const x = (W - total) / 2 + k * (bw + gap);
+    sl.addText([{ text: l.title + "  ↗", options: { hyperlink: { url, tooltip: url } } }], {
+      x, y: 5.0, w: bw, h: 0.8, fontSize: 20, bold: true, color: "FFFFFF", align: "center", valign: "middle", fontFace: FONT,
+      shape: "roundRect", rectRadius: 0.4, fill: { color: c.a, transparency: 15 },
+    });
+    sl.addText(url.replace(/^https?:\/\//, ""), { x, y: 5.85, w: bw, h: 0.35, fontSize: 11, color: "DDDDDD", align: "center", fontFace: FONT });
+  });
 }
 
 // Every Wrapped template: kicker, big title, the number, a list, the picture or faces, a caption.
