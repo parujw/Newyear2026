@@ -56,6 +56,10 @@ export const POST = route(async (req: Request) => {
     if (!reason) throw new HttpError(400, "ใส่เหตุผลการยกเลิกผลก่อน (บันทึกลง Audit Log)");
     act = { action, prizeId: str(b.prizeId, 60) };
   } else if (action === "restore") act = { action, memberId: str(b.memberId, 60) };
+  else if (action === "pool") {
+    const ids = (Array.isArray(b.ids) ? b.ids : [b.memberId]).filter((x): x is string => typeof x === "string").slice(0, 200);
+    act = { action, ids, in: b.in === true };
+  }
   else if (action === "reset") {
     if (str(b.confirm, 20) !== "RESET") throw new HttpError(400, "พิมพ์คำว่า RESET เพื่อยืนยัน");
     reason = str(b.reason, 300);
@@ -73,7 +77,8 @@ export const POST = route(async (req: Request) => {
       tx.set(ref, { ...r.next, updated_at: now() });
       const nick = (id?: string) => members.find(m => m.id === id)?.nickname ?? id;
       const prize = "prizeId" in act ? l.prizes.find(p => p.id === act.prizeId)?.name : undefined;
-      const detail = { prize, winner: nick(r.winner), member: "memberId" in act ? nick(act.memberId) : undefined, reason: reason || undefined };
+      const detail = { prize, winner: nick(r.winner), member: "memberId" in act ? nick(act.memberId) : act.action === "pool" ? act.ids.map(nick).join(", ") : undefined,
+        in: act.action === "pool" ? act.in : undefined, reason: reason || undefined };
       await audit(fs, "admin", "lucky_" + action, Object.fromEntries(Object.entries(detail).filter(([, v]) => v !== undefined)), tx);
     }
     return { ...view(r.next, members), winner: r.winner ?? null };

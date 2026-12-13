@@ -3,7 +3,7 @@ import { FieldValue, getFirestore, Timestamp, type DocumentData, type Firestore,
 import { DEFAULT_EVENT, SEED_BUDGET, SEED_MEMBERS, type EventSettings } from "./seed";
 import { MAX_SLIDES, type Slide } from "./wrapped";
 import { LINE_CHAT_IDS, withLinePack } from "./wrappedLine";
-import { defaultLucky, isOldUntouchedDefault, readLucky } from "./luckydraw";
+import { defaultLucky, isOldUntouchedDefault, readLucky, untouched } from "./luckydraw";
 
 // Firestore layout
 //   members/{m01..}        one member (PIN, token, answers)
@@ -270,6 +270,21 @@ const luckyTiers: Migration = {
   },
 };
 
+// New prize list (16 prizes, 14,000 บาท). Applied only if nothing has been drawn yet; who is left out
+// of the bowl and what the screen hides stay as they are.
+const luckyPrizes2: Migration = {
+  id: "2026-12-13-lucky-prizes-v2",
+  run: async (fs, tx) => {
+    const ref = fs.doc("meta/luckydraw");
+    const d = (await tx.get(ref)).data();
+    if (!d) return;
+    const l = readLucky(d);
+    if (!untouched(l)) return;
+    tx.set(ref, { ...l, prizes: defaultLucky().prizes, updated_at: FieldValue.serverTimestamp() });
+    logSystem(fs, tx, "lucky_edit", { migration: "2026-12-13-lucky-prizes-v2" });
+  },
+};
+
 // Mission 1 is now the goat game (its own card, links to /game); Chud Thai, Lucky Draw and Gift Exchange
 // move to Missions 2–4. Organizer-edited text is kept; only the "Mission N ·" prefix changes.
 const goatMission: Migration = {
@@ -299,6 +314,7 @@ const MIGRATIONS: Migration[] = [
   lineChat,
   luckyTiers,
   goatMission,
+  luckyPrizes2,
 ];
 
 async function migrate(fs: Firestore) {

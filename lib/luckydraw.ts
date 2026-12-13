@@ -21,10 +21,10 @@ export class LuckyError extends Error {
 
 const newId = (k: number) => "p" + Date.now().toString(36) + k.toString(36) + Math.random().toString(36).slice(2, 6);
 
-// Budget 20,000 บาท, 18 prizes, drawn from the last prize up to the first:
-//   รางวัลที่ 5: 425 × 4 · รางวัลที่ 4: 550 × 6 · รางวัลที่ 3: 1,200 × 5 · รางวัลที่ 2: 2,500 × 2 · รางวัลที่ 1: 4,000 × 1
+// 16 prizes, 14,000 บาท, drawn from the smallest up to the big one:
+//   🎁 500 × 11 · 🥉 1,000 × 2 · 🥈 1,500 × 1 · 🥇 2,000 × 1 · 🏆 3,000 × 1
 export const DEFAULT_TIERS: [name: string, amount: number, count: number][] = [
-  ["รางวัลที่ 5", 425, 4], ["รางวัลที่ 4", 550, 6], ["รางวัลที่ 3", 1200, 5], ["รางวัลที่ 2", 2500, 2], ["รางวัลที่ 1", 4000, 1],
+  ["🎁 รางวัลที่ 4", 500, 11], ["🥉 รางวัลที่ 3", 1000, 2], ["🥈 รางวัลที่ 2", 1500, 1], ["🥇 รางวัลที่ 1", 2000, 1], ["🏆 รางวัลใหญ่", 3000, 1],
 ];
 export function defaultLucky(): Lucky {
   const prizes: Prize[] = [];
@@ -40,6 +40,9 @@ export function isOldUntouchedDefault(l: Lucky): boolean {
   return l.prizes.length === DEFAULT_PRIZES && !l.forfeits.length
     && l.prizes.every((p, k) => p.name === `รางวัลที่ ${k + 1}` && p.amount === null && !p.note && !p.winner);
 }
+
+// Nothing drawn yet (no winner, nobody gave a prize up): the prize list can still be replaced wholesale.
+export const untouched = (l: Lucky) => !l.forfeits.length && l.prizes.every(p => !p.winner);
 
 // Reads whatever is stored, dropping anything malformed.
 export function readLucky(raw: unknown): Lucky {
@@ -82,6 +85,7 @@ export type Act =
   | { action: "forfeit"; prizeId: string }
   | { action: "undo"; prizeId: string }
   | { action: "restore"; memberId: string }
+  | { action: "pool"; ids: string[]; in: boolean }
   | { action: "reset" };
 
 // Applies one action. `rand(n)` returns a whole number 0..n-1. Repeating a spin or a decision
@@ -121,6 +125,18 @@ export function apply(l: Lucky, act: Act, memberIds: string[], rand: (n: number)
       if (!l.forfeits.some(f => f.memberId === act.memberId)) return { next: l, changed: false };
       return { next: { ...l, forfeits: l.forfeits.filter(f => f.memberId !== act.memberId) }, changed: true };
     }
+    // Put people in or take them out of the bowl, any time (also mid-draw). Winners keep their prize;
+    // taking a winner out only matters if their result is undone later.
+    case "pool": {
+      const known = new Set(memberIds);
+      const ids = act.ids.filter(id => known.has(id));
+      if (!ids.length) throw new LuckyError(404, "ไม่พบรายชื่อนี้");
+      const set = new Set(l.excluded);
+      for (const id of ids) { if (act.in) set.delete(id); else set.add(id); }
+      const excluded = [...set];
+      const changed = excluded.length !== l.excluded.length || excluded.some(id => !l.excluded.includes(id));
+      return { next: changed ? { ...l, excluded } : l, changed };
+    }
     case "reset":
       return { next: { ...l, prizes: l.prizes.map(p => ({ ...p, winner: null, status: "ready" as const, at: null })), forfeits: [] }, changed: true };
   }
@@ -150,6 +166,8 @@ export function editLucky(l: Lucky, input: { prizes?: unknown; excluded?: unknow
   const lost = l.prizes.find(p => p.winner && !kept.has(p.id));
   if (lost) throw new LuckyError(409, `“${lost.name}” มีผู้ได้รางวัลแล้ว ยกเลิกผลก่อนจึงจะลบได้`);
   const ids = new Set(memberIds);
-  const excluded = [...new Set((Array.isArray(input.excluded) ? input.excluded : []).filter((x): x is string => typeof x === "string" && ids.has(x)))];
+  // Who is in the bowl is changed live with the "pool" action; an edit without `excluded` keeps it as is.
+  const excluded = input.excluded === undefined ? l.excluded
+    : [...new Set((Array.isArray(input.excluded) ? input.excluded : []).filter((x): x is string => typeof x === "string" && ids.has(x)))];
   return { ...l, prizes, excluded, hide: isHide(input.hide) ? input.hide : l.hide };
 }

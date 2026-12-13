@@ -1001,7 +1001,6 @@ const toDraft = (p: LuckyPrize): Draft => ({ id: p.id, name: p.name, amount: p.a
 function LuckyEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) => void }) {
   const [v, setV] = useState<LuckyView | null>(null);
   const [rows, setRows] = useState<Draft[]>([]);
-  const [excluded, setExcluded] = useState<string[]>([]);
   const [hide, setHide] = useState<Hide>("amount");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1011,7 +1010,7 @@ function LuckyEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =
 
   const take = (d: LuckyView, keepEdits = false) => {
     setV(d);
-    if (!keepEdits) { setRows(d.prizes.map(toDraft)); setExcluded(d.excluded); setHide(d.hide); setDirty(false); }
+    if (!keepEdits) { setRows(d.prizes.map(toDraft)); setHide(d.hide); setDirty(false); }
   };
   const load = useCallback(async () => {
     try { take(await api<LuckyView>("/api/admin/luckydraw")); } catch (e) { say(e instanceof Error ? e.message : "โหลดไม่สำเร็จ", true); }
@@ -1032,7 +1031,7 @@ function LuckyEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =
   const save = async () => {
     setBusy(true);
     try {
-      const d = await api<LuckyView>("/api/admin/luckydraw", { method: "PUT", json: { prizes: rows.map(r => ({ id: r.id || undefined, name: r.name, amount: r.amount.trim() === "" ? null : r.amount, note: r.note })), excluded, hide } });
+      const d = await api<LuckyView>("/api/admin/luckydraw", { method: "PUT", json: { prizes: rows.map(r => ({ id: r.id || undefined, name: r.name, amount: r.amount.trim() === "" ? null : r.amount, note: r.note })), hide } });
       take(d); say("บันทึกรางวัลแล้ว");
     } catch (e) { say(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ", true); }
     finally { setBusy(false); }
@@ -1072,6 +1071,7 @@ function LuckyEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =
           <button type="button" className="abtn" disabled={busy || !dirty} onClick={() => void save()}>{busy ? "กำลังบันทึก…" : dirty ? "บันทึกรางวัล" : "บันทึกแล้ว"}</button>
           <a className="abtn abtn--pink" href="/luckydraw" target="_blank" rel="noreferrer" onClick={e => { if (dirty && !confirm("ยังไม่ได้บันทึก เปิดหน้าสุ่มด้วยข้อมูลล่าสุดที่บันทึกไว้ไหม?")) e.preventDefault(); }}>เปิดหน้าสุ่มรางวัล ↗</a>
           {dirty ? <button type="button" className="abtn abtn--ghost" onClick={() => take(v)}>ยกเลิกการแก้ไข</button> : null}
+          <a className="abtn abtn--ghost" href="/pr/prizes" target="_blank" rel="noreferrer">รูปประกาศรางวัล (PNG) ↗</a>
         </div>
       </section>
 
@@ -1112,15 +1112,22 @@ function LuckyEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =
       </section>
 
       <section className="acard">
-        <h3>รายชื่อในโถ</h3>
-        <p className="muted">กดที่ชื่อเพื่อเอาออก/ใส่กลับ (เช่น คนที่ไม่ได้มางาน) แล้วกดบันทึก · ✓ = ได้รางวัลแล้ว · ✕ = สละสิทธิ์</p>
+        <h3>รายชื่อในโถ ({v.pool.length} คน)</h3>
+        <p className="muted">แตะชื่อเพื่อเอาออก/ใส่กลับได้ทันที ทุกเวลา แม้ระหว่างสุ่ม (ไม่ต้องกดบันทึก · การหมุนครั้งถัดไปใช้รายชื่อล่าสุด) · ✓ = ได้รางวัลแล้ว · ✕ = สละสิทธิ์</p>
+        <div className="arow">
+          <button type="button" className="abtn abtn--ghost abtn--sm" disabled={busy || !v.excluded.length} onClick={() => void act({ action: "pool", ids: v.excluded, in: true }, "ใส่ทุกคนกลับเข้าโถแล้ว")}>ใส่ทุกคน</button>
+          {(() => {
+            const no = st.members.filter(m => m.rsvp === "no" && !v.excluded.includes(m.id)).map(m => m.id);
+            return <button type="button" className="abtn abtn--ghost abtn--sm" disabled={busy || !no.length} onClick={() => void act({ action: "pool", ids: no, in: false }, `เอาคนที่ตอบว่าไม่ไปออก ${no.length} คน`)}>เอาคนที่ตอบว่าไม่ไปออก{no.length ? ` (${no.length})` : ""}</button>;
+          })()}
+        </div>
         <div className="wchips">
           {st.members.map(m => {
-            const out = excluded.includes(m.id);
+            const out = v.excluded.includes(m.id);
             const tag = won.has(m.id) ? " ✓" : gaveUp.has(m.id) ? " ✕" : "";
             return (
-              <button key={m.id} type="button" className={"wchip" + (out ? "" : " is-on")} aria-pressed={!out} title={m.rsvp === "no" ? "ตอบว่าไม่ไปงาน" : undefined}
-                onClick={() => { setExcluded(x => (out ? x.filter(i => i !== m.id) : [...x, m.id])); setDirty(true); }}>
+              <button key={m.id} type="button" className={"wchip" + (out ? "" : " is-on")} aria-pressed={!out} disabled={busy} title={m.rsvp === "no" ? "ตอบว่าไม่ไปงาน" : undefined}
+                onClick={() => void act({ action: "pool", ids: [m.id], in: out }, out ? `ใส่ ${m.nickname} เข้าโถแล้ว` : `เอา ${m.nickname} ออกจากโถแล้ว`)}>
                 {m.nickname}{tag}{m.rsvp === "no" ? " (ไม่ไป)" : ""}
               </button>
             );

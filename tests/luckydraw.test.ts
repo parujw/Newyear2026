@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { apply, current, defaultLucky, editLucky, isOldUntouchedDefault, pool, readLucky, type Lucky } from "../lib/luckydraw.ts";
+import { apply, current, defaultLucky, editLucky, isOldUntouchedDefault, pool, readLucky, untouched, type Lucky } from "../lib/luckydraw.ts";
 
 const ids = Array.from({ length: 18 }, (_, i) => "m" + i);
 const rnd = (n: number) => Math.floor(Math.random() * n);
@@ -76,19 +76,39 @@ test("editing keeps drawn results, adds/removes prizes, and checks amounts", () 
   assert.deepEqual(readLucky(JSON.parse(JSON.stringify(e))), e);
 });
 
-test("default prizes: 18 prizes, 20,000 บาท, drawn from the last prize to the first", () => {
+test("default prizes: 16 prizes, 14,000 บาท, drawn from the smallest to the big one", () => {
   const l = defaultLucky();
-  assert.equal(l.prizes.length, 18);
-  assert.equal(l.prizes.reduce((s, p) => s + (p.amount ?? 0), 0), 20000);
-  assert.equal(l.prizes[0].name, "รางวัลที่ 5");
-  assert.equal(l.prizes[17].name, "รางวัลที่ 1");
-  assert.equal(l.prizes[17].amount, 4000);
-  assert.equal(l.prizes.filter(p => p.name === "รางวัลที่ 5" && p.amount === 425).length, 4);
+  assert.equal(l.prizes.length, 16);
+  assert.equal(l.prizes.reduce((s, p) => s + (p.amount ?? 0), 0), 14000);
+  const count = (a: number) => l.prizes.filter(p => p.amount === a).length;
+  assert.deepEqual([count(3000), count(2000), count(1500), count(1000), count(500)], [1, 1, 1, 2, 11]);
+  assert.equal(l.prizes[0].amount, 500);
+  assert.equal(l.prizes[15].amount, 3000);
+  assert.ok(untouched(l));
   assert.equal(l.hide, "amount");
   assert.ok(!isOldUntouchedDefault(l));
-  const old: Lucky = { ...l, prizes: l.prizes.map((p, k) => ({ ...p, name: `รางวัลที่ ${k + 1}`, amount: null })) };
+  const old: Lucky = { ...l, prizes: Array.from({ length: 18 }, (_, k) => ({ ...l.prizes[0], id: "o" + k, name: `รางวัลที่ ${k + 1}`, amount: null })) };
   assert.ok(isOldUntouchedDefault(old));
   assert.ok(!isOldUntouchedDefault({ ...old, prizes: old.prizes.map((p, k) => (k ? p : { ...p, amount: 100 })) }));
   assert.equal(editLucky(l, { prizes: l.prizes, hide: "all" }, ids).hide, "all");
   assert.equal(editLucky(l, { prizes: l.prizes, hide: "bogus" }, ids).hide, "amount");
+});
+
+test("pool: people go in and out of the bowl any time, also mid-draw", () => {
+  let l = defaultLucky();
+  const t = "2026-12-31T00:00:00Z";
+  const r0 = apply(l, { action: "pool", ids: ["m1", "m2", "ghost"], in: false }, ids, () => 0, t);
+  assert.ok(r0.changed);
+  l = r0.next;
+  assert.deepEqual(l.excluded.sort(), ["m1", "m2"]);
+  assert.ok(!apply(l, { action: "pool", ids: ["m1"], in: false }, ids, () => 0, t).changed, "already out");
+  assert.throws(() => apply(l, { action: "pool", ids: ["ghost"], in: true }, ids, () => 0, t));
+  // spin, then put m1 back in mid-draw: the next spin can pick m1
+  l = apply(l, { action: "spin", prizeId: l.prizes[0].id }, ids, () => 0, t).next;
+  assert.ok(!untouched(l));
+  l = apply(l, { action: "claim", prizeId: l.prizes[0].id }, ids, () => 0, t).next;
+  l = apply(l, { action: "pool", ids: ["m1"], in: true }, ids, () => 0, t).next;
+  assert.ok(pool(l, ids).includes("m1") && !pool(l, ids).includes("m2"));
+  // an edit without `excluded` keeps who is out
+  assert.deepEqual(editLucky(l, { prizes: l.prizes }, ids).excluded, ["m2"]);
 });
