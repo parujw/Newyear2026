@@ -1108,7 +1108,7 @@ function McScript({ say }: { say: (t: string, bad?: boolean) => void }) {
   return (
     <section className="acard">
       <h2>สคริปพิธีกร (ชาย + หญิง)</h2>
-      <p className="muted">เรียงตามสไลด์ประชุมฝ่าย: เปิดงาน → วาระ 1 → วาระ 2 Wrap up → วาระ 3 รางวัล → ปิดงาน · <b>ช</b> = พิธีกรชาย, <b>ญ</b> = พิธีกรหญิง, [ ] = สิ่งที่ต้องทำ
+      <p className="muted">เรียงตามสไลด์ประชุมฝ่าย: เปิดงาน → วาระ 1 → วาระ 2 Wrap up → วาระ 3 Special Activities → ปิดงาน · <b>ช</b> = พิธีกรชาย, <b>ญ</b> = พิธีกรหญิง, [ ] = สิ่งที่ต้องทำ
         · แก้ได้ตามใจแล้วกดบันทึก · สคริปไม่มีชื่อแพะหรือภารกิจลับ (ดูจากจอในวันงาน)</p>
       <div className="arow">
         <button type="button" className="abtn" disabled={busy || !dirty} onClick={() => void save()}>{busy ? "กำลังบันทึก…" : dirty ? "บันทึกสคริป" : "บันทึกแล้ว"}</button>

@@ -432,6 +432,7 @@ const MIGRATIONS: Migration[] = [
   wrappedOpener,
   meetingAgenda,
   { ...wrappedOpener, id: "2026-12-13-wrapped-closing" }, // hide ln15, end on “ขอบคุณตัวปังทุกคน”
+  { ...meetingAgenda, id: "2026-12-13-meeting-agenda-v3" }, // วาระ 3 = Special Activities 3.1–3.5
 ];
 
 async function migrate(fs: Firestore) {

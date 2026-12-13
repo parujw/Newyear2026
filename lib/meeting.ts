@@ -1,6 +1,6 @@
 // ประชุมฝ่าย (/meeting): the department meeting deck shown before the party, in the same animated
 // "wrap up" style as Wrapped. Cover → วาระ 1 ประธานแจ้งเพื่อทราบ (ผจ. บขย.) → วาระ 2 Wrap up 2026 (opens
-// /presentation) → วาระ 3 รางวัล, one divider per item with a link to its page → closing. The organizers fill it in Admin → ประชุมฝ่าย and can download it as PowerPoint.
+// /presentation) → วาระ 3 Special Activities, one divider per item with a link to its page → closing. The organizers fill it in Admin → ประชุมฝ่าย and can download it as PowerPoint.
 // Stored in meta/meeting with the same shape as meta/wrapped.
 import { blankSlide, NO_SOUNDS, type ListItem, type Slide, type Sounds, type Template } from "./wrapped";
 
@@ -18,13 +18,12 @@ export const MEETING_SOUNDS: Sounds = { ...NO_SOUNDS, music: false };
 const link = (title: string, url: string): ListItem => ({ title, sub: url, image: null });
 
 // วาระ 3: one divider per item, each with the page to open on the big screen.
+export const AGENDA_3_TITLE = "Special Activities";
 export const AGENDA_3: { title: string; caption: string; links: ListItem[] }[] = [
-  { title: "ประกาศรางวัลชุดไทย", caption: "Mission 2 · Chud Thai · ผลโหวตจากหน่วยงานอื่น", links: [link("เปิดจอประกาศผลชุดไทย", "/chudthai/screen")] },
-  { title: "โหวตรางวัลแพะ", caption: "ทุกคนสแกน QR แล้วโหวตว่าใครคือแพะ", links: [link("QR โหวตแพะ", "/qr/vote"), link("จอใหญ่เกมจับแพะ", "/game/screen")] },
-  { title: "ประกาศรางวัลแพะ", caption: "เฉลยตัวแพะ และภารกิจลับ", links: [link("จอใหญ่เกมจับแพะ", "/game/screen")] },
-  { title: "รางวัลพิเศษ", caption: "", links: [] },
-  { title: "รับประทานอาหาร", caption: "กินข้าวแป๊บนึง แล้วมาต่อกัน", links: [] },
-  { title: "แลกรางวัล", caption: "Mission 4 · Gift Exchange · แลกของขวัญตามชื่อที่จับได้", links: [] },
+  { title: "ChudThai Award at Wat Arun", caption: "Mission 2 · ประกาศผลรางวัลชุดไทย จากผลโหวตของหน่วยงานอื่น", links: [link("เปิดจอประกาศผลชุดไทย", "/chudthai/screen")] },
+  { title: "ภารกิจตามหาแพะ", caption: "ทุกคนสแกน QR โหวตว่าใครคือแพะ แล้วเฉลยพร้อมกัน", links: [link("QR โหวตแพะ", "/qr/vote"), link("จอใหญ่เกมจับแพะ · เฉลย", "/game/screen")] },
+  { title: "มอบรางวัลพิเศษ", caption: "", links: [] },
+  { title: "Gift Exchange", caption: "Mission 4 · แลกของขวัญตามชื่อที่จับได้", links: [] },
   { title: "Lucky Draw", caption: "Mission 3 · ลุ้นรางวัลสุดพิเศษ", links: [link("เปิด Lucky Draw", "/luckydraw")] },
 ];
 export const VENUE = "ณ ร้าน Singkaln Isan Izakaya อารีย์";
@@ -36,8 +35,8 @@ export function meetingDeck(idOf: (nickname: string) => string | undefined): Sli
     s("mt01", "cover", 4, { kicker: "", title: "ประชุมฝ่าย\nประจำเดือนธันวาคม", statLabel: "", caption: VENUE, memberIds: [] }),
     s("mt02", "notice", 3, { kicker: "วาระที่ 1", title: "ประธานแจ้งเพื่อทราบ", statLabel: "โดย ผจ. บขย.", memberIds: ids([CHAIR]), caption: "" }),
     s("mt10", "section", 2, { kicker: "วาระที่ 2", title: "Wrap up 2026", caption: "ย้อนดูปีที่ผ่านมาของ บขย. ไปพร้อมกัน", items: [link("เปิด บขย. Wrapped 2026", "/presentation")] }),
-    s("mt11", "notice", 6, { kicker: "วาระที่ 3", title: "รางวัล", statLabel: "", memberIds: [], items: AGENDA_3.map((a, k) => ({ title: `3.${k + 1} ${a.title}`, sub: "", image: null })) }),
-    ...AGENDA_3.map((a, k) => s("mt" + (12 + k), "section", [5, 1, 0, 7, 3, 2, 4][k], { kicker: `วาระที่ 3.${k + 1}`, title: a.title, caption: a.caption, items: a.links.map(x => ({ ...x })) })),
+    s("mt11", "notice", 6, { kicker: "วาระที่ 3", title: AGENDA_3_TITLE, statLabel: "", memberIds: [], items: AGENDA_3.map((a, k) => ({ title: `3.${k + 1} ${a.title}`, sub: "", image: null })) }),
+    ...AGENDA_3.map((a, k) => s("mt" + (12 + k), "section", [5, 1, 7, 2, 4][k], { kicker: `วาระที่ 3.${k + 1}`, title: a.title, caption: a.caption, items: a.links.map(x => ({ ...x })) })),
     // team progress slides (kept, hidden): show them in Admin if there is time
     ...MEETING_TEAMS.map((t, k) => s("mt" + String(k + 3).padStart(2, "0"), "team", [2, 5, 1, 7][k], {
       hidden: true, kicker: "Progress และแผนปีหน้า", title: t.full, memberIds: ids(t.people), items: [], items2: [],
