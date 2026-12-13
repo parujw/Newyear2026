@@ -1529,3 +1529,15 @@ body:has(.sp) { background: #ece6f5; }
 /* closing slide: everyone's photo */
 .wr__slide--outro .wr__collage { max-width: 92cqw; gap: calc(var(--u) * 1); }
 .wr__slide--outro .wr__mini { width: calc(var(--u) * 9.5); }
+
+/* Quiz-style reveal: "???" until the presenter presses → */
+.wr__qmark { display: grid; justify-items: center; gap: calc(var(--u) * 1); }
+.wr__qmark span { font-size: calc(var(--u) * 9); font-weight: 900; line-height: 1; color: var(--ink); letter-spacing: .08em; text-shadow: 0 0 calc(var(--u) * 3) color-mix(in srgb, var(--ink) 55%, transparent); animation: wrQ 1.6s ease-in-out infinite; }
+.wr__qmark--big span { font-size: calc(var(--u) * 16); }
+.wr__qmark small, .wr__qhint { font-size: calc(var(--u) * 2.4); opacity: .65; margin: 0; }
+@keyframes wrQ { 50% { transform: scale(1.06); opacity: .75; } }
+.wr__face--q { display: grid; place-items: center; background: rgba(255,255,255,.12); }
+.wr__face--q span { font-size: calc(var(--u) * 14); font-weight: 900; color: var(--ink); animation: wrQ 1.6s ease-in-out infinite; }
+.wr__sline--ans { color: #fff; font-weight: 900; text-shadow: 0 0 calc(var(--u) * 3) color-mix(in srgb, var(--a) 60%, transparent); }
+.wr__box.is-q .wr__boxt { opacity: .45; letter-spacing: .1em; }
+.wr__awq { opacity: .45; letter-spacing: .1em; font-weight: 900 !important; }

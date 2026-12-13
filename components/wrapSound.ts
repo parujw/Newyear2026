@@ -95,19 +95,56 @@ export function ring(times = 3): () => void {
   };
 }
 
-// A sound file (the site's own in /sounds, or one the organizers uploaded). If the file cannot be
-// played (missing, unsupported), `fallback` (a built-in synth sound) runs instead.
+// A sound file (the site's own in /sounds, or one the organizers uploaded). Played through Web Audio
+// (decoded once, then cached), so it also works on iPad/iPhone after the first tap, even when it starts
+// from a timer. If the file cannot be played (missing, unsupported), `fallback` (a built-in synth sound)
+// runs instead.
+const bufs = new Map<string, Promise<AudioBuffer>>();
+export function preload(url: string) {
+  const c = ac(); if (!c || bufs.has(url)) return;
+  const p = fetch(url, { credentials: "same-origin" })
+    .then(r => { if (!r.ok) throw new Error("sound " + r.status); return r.arrayBuffer(); })
+    .then(b => new Promise<AudioBuffer>((ok, bad) => { const x = c.decodeAudioData(b, ok, bad); if (x && typeof x.catch === "function") x.catch(bad); }));
+  p.catch(() => bufs.delete(url));
+  bufs.set(url, p);
+}
 export function playFile(url: string, loop = false, fallback?: () => (() => void) | void, volume = 0.9, onEnd?: () => void): () => void {
-  if (!enabled) return () => {};
-  const a = new Audio(url);
-  a.loop = loop; a.volume = volume;
+  const c = ac(); if (!c) return () => {};
   const release = hold(loop ? 10 * 60000 : 60000);
-  const end = () => { release(); onEnd?.(); };
-  a.onended = end; a.onerror = end;
+  let stopped = false, ended = false;
+  let src: AudioBufferSourceNode | null = null;
   let stopFb: (() => void) | void;
-  let stopped = false;
-  void a.play().catch(e => { release(); if (!stopped && fallback && (e as DOMException)?.name !== "NotAllowedError") stopFb = fallback(); });
-  return () => { stopped = true; release(); a.pause(); a.src = ""; stopFb?.(); };
+  const end = () => { if (ended) return; ended = true; release(); onEnd?.(); };
+  preload(url);
+  const p = bufs.get(url);
+  if (!p) { release(); return () => {}; }
+  p.then(buf => {
+    if (stopped) return;
+    const g = c.createGain(); g.gain.value = volume;
+    src = c.createBufferSource(); src.buffer = buf; src.loop = loop;
+    src.connect(g).connect(c.destination);
+    src.onended = end;
+    src.start();
+  }).catch(() => { release(); if (!stopped && fallback) stopFb = fallback(); });
+  return () => { stopped = true; ended = true; release(); try { src?.stop(); } catch {} stopFb?.(); };
+}
+
+// "Ta-da" when an answer is revealed.
+export function reveal() {
+  const c = ac(); if (!c) return;
+  hold(900);
+  const t = c.currentTime + 0.01;
+  [72, 76, 79, 84].forEach((m, k) => note(c, hz(m), t + k * 0.07, 0.55, 0.13));
+}
+
+// An alarm-clock beep (fallback for Top songs rows named "Alarm" without a sound file).
+export function alarm(): () => void {
+  const c = ac(); if (!c) return () => {};
+  const release = hold(3600);
+  const bus = c.createGain(); bus.gain.value = 1; bus.connect(c.destination);
+  const t0 = c.currentTime + 0.05;
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) note(c, hz(88), t0 + r * 0.8 + k * 0.12, 0.1, 0.18, bus);
+  return () => { release(); bus.gain.setValueAtTime(0, c.currentTime); setTimeout(() => bus.disconnect(), 200); };
 }
 
 // Background music for the whole show.
@@ -121,7 +158,7 @@ export async function startMusic(url: string, vol: number, loopSec?: number): Pr
   const c = ac(); if (!c) return null;
   const g = c.createGain();
   let level = vol / 100, manual = false, auto = holds > 0;
-  const target = () => (manual || auto ? level * 0.22 : level);
+  const target = () => (manual || auto ? level * 0.1 : level); // drops low while another sound plays
   const ramp = (to: number, s = 0.4) => { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(to, t + s); };
   let cleanup: () => void;
   if (loopSec) {

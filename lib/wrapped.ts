@@ -68,6 +68,19 @@ export const maxItems = (t: Template) => (t === "chat" ? 8 : t === "bars" ? 10 :
 // Rows revealed one per click (each with its sound): a Top 5 list where at least one row has a sound.
 export const playlistSteps = (s: Pick<Slide, "template" | "items">) =>
   s.template === "toplist" && s.items.filter(x => x.title).length > 1 ? s.items.filter(x => x.title).length : 0;
+// "Hide, then reveal" (the show is a quiz): a slide first shows only its question with "???"; the next
+// press reveals the answer. Lists are revealed one row per press. Returns how many presses a slide takes
+// before the show moves on.
+const REVEAL_ONCE = new Set<string>(["sentence", "award", "number", "topword", "quote", "bars", "stickers"]);
+export function slideSteps(s: Pick<Slide, "template" | "items">): number {
+  if (s.template === "toplist") return playlistSteps(s);
+  if (s.template === "phrases" || s.template === "awards") return s.items.filter(x => x.title || x.sub).length;
+  return REVEAL_ONCE.has(s.template) ? 1 : 0;
+}
+// A "sentence" slide keeps its second line in the question when that line leads into the number
+// ("ปีนี้คุณ / ดื่มกาแฟไปทั้งหมด / ??? แก้ว"); otherwise the second line is the answer
+// ("ประชุมที่ hot ที่สุดแห่งปี / ??? → Sustainability Spark 2027").
+export const titleIsQuestion = (title: string) => !title.trim() || /(ทั้งหมด|ไป|ถูกเรียกไป)\s*$/.test(title.trim());
 // Bar length for the "bars" slide: the first number in the row's second line ("52.3 ชม. · 38 นัด" → 52.3).
 export const barValue = (sub: string) => { const m = sub.replace(/,/g, "").match(/\d+(\.\d+)?/); return m ? Number(m[0]) : 0; };
 export type Wrapped = { slides: Slide[]; open: boolean; sounds: Sounds };

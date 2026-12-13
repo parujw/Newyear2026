@@ -1,9 +1,9 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { barValue, DEFAULT_BGM_LOOP_SEC, DEFAULT_SOUND_FILES, playlistSteps, statNumber, THEMES, type Slide, type Sounds } from "@/lib/wrapped";
+import { barValue, DEFAULT_BGM_LOOP_SEC, DEFAULT_SOUND_FILES, playlistSteps, slideSteps, statNumber, THEMES, titleIsQuestion, type Slide, type Sounds } from "@/lib/wrapped";
 import type { PublicMember } from "./api";
-import { ping, playFile, pop, ring, setSoundEnabled, startMusic, unlock, type Music } from "./wrapSound";
+import { alarm, ping, playFile, pop, preload, reveal, ring, setSoundEnabled, startMusic, unlock, type Music } from "./wrapSound";
 
 type Data = { slides: Slide[]; members: PublicMember[]; admin: boolean; open: boolean; sounds?: Sounds };
 const AUTO_MS = 9000;
@@ -39,8 +39,13 @@ export default function Wrapped({ src = "/api/wrapped", brand = "บขย. Wrap
   // A Top songs list with sounds is played row by row: each "next" reveals one more row (and plays it)
   // before moving on to the next slide.
   const [sub, setSub] = useState(0);
-  const steps = data?.slides[i] ? playlistSteps(data.slides[i]) : 0;
+  const steps = data?.slides[i] ? slideSteps(data.slides[i]) : 0;
   useEffect(() => { setSub(0); }, [i]);
+  // "ta-da" on every reveal (Top songs rows play their own sound instead)
+  useEffect(() => {
+    if (sub > 0 && sound && data?.slides[i]?.template !== "toplist") reveal();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sub]);
   const go = useCallback((d: number) => {
     if (d > 0 && sub < steps) { setSub(sub + 1); return; }
     setI(x => Math.max(0, Math.min(n - 1, x + d)));
@@ -184,19 +189,20 @@ const uniq = <T,>(a: T[]) => [...new Set(a)];
 const face = (m: PublicMember) => m.art ?? m.photo;
 
 function SlideBody({ s, people, featured, all, sub }: { s: Slide; people: PublicMember[]; featured: PublicMember[]; all: PublicMember[]; sub: number }) {
+  const open = sub > 0;
   switch (s.template) {
     case "intro": return <Intro s={s} />;
-    case "topword": return <TopWord s={s} />;
+    case "topword": return <TopWord s={s} open={open} />;
     case "toplist": return playlistSteps(s) ? <Playlist s={s} sub={sub} /> : <TopList s={s} />;
-    case "stickers": return <Stickers s={s} />;
-    case "bars": return <Bars s={s} />;
-    case "award": return <Award s={s} people={people} />;
-    case "quote": return <Quote s={s} people={people} />;
-    case "number": return <BigNumber s={s} />;
+    case "stickers": return <Stickers s={s} open={open} />;
+    case "bars": return <Bars s={s} open={open} />;
+    case "award": return <Award s={s} people={people} open={open} />;
+    case "quote": return <Quote s={s} people={people} open={open} />;
+    case "number": return <BigNumber s={s} open={open} />;
     case "photo": return <Photo s={s} />;
-    case "sentence": return <Sentence s={s} />;
-    case "phrases": return <Phrases s={s} />;
-    case "awards": return <Awards s={s} />;
+    case "sentence": return <Sentence s={s} open={open} />;
+    case "phrases": return <Phrases s={s} sub={sub} />;
+    case "awards": return <Awards s={s} sub={sub} />;
     case "chat": return <Chat s={s} me={people[0]} all={all} />;
     case "song": return <Song s={s} />;
     case "outro": return <Outro s={s} people={all.length ? all : featured} />;
@@ -292,24 +298,94 @@ function Intro({ s }: { s: Slide }) {
   );
 }
 
-function TopWord({ s }: { s: Slide }) {
+// "???" shown in place of the answer until the presenter reveals it.
+function Mystery({ delay = 0.6, big = false }: { delay?: number; big?: boolean }) {
+  return (
+    <motion.div className={"wr__qmark" + (big ? " wr__qmark--big" : "")} aria-label="ยังไม่เฉลย" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }}
+      transition={{ delay, type: "spring", stiffness: 180, damping: 12 }}>
+      <span>???</span><small>กด → เพื่อเฉลย</small>
+    </motion.div>
+  );
+}
+
+function TopWord({ s, open }: { s: Slide; open: boolean }) {
   return (
     <>
-      {s.image ? (
-        <motion.div className="wr__pic wr__pic--sq" initial={{ opacity: 0, rotate: -8, scale: 0.7 }} animate={{ opacity: 1, rotate: -3, scale: 1 }} transition={{ type: "spring", stiffness: 160, damping: 14 }}>
-          <Img src={s.image} />
-        </motion.div>
-      ) : null}
       {s.kicker ? <motion.p className="wr__head" {...rise(0.3)}>{s.kicker}</motion.p> : null}
-      <motion.h1 className="wr__word" initial={{ opacity: 0, scale: 2.2, filter: "blur(18px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} transition={{ delay: 0.7, type: "spring", stiffness: 140, damping: 13 }}>
-        {s.title}
-      </motion.h1>
-      {s.stat || s.statLabel ? (
-        <motion.p className="wr__line" {...rise(1.5)}>
-          คุณพูดคำนี้ไปแล้ว <b><CountUp value={s.stat} delay={1.6} /></b> {s.statLabel}
-        </motion.p>
-      ) : null}
-      {s.caption ? <motion.p className="wr__cap" {...rise(2.6)}>{s.caption}</motion.p> : null}
+      {!open ? <Mystery delay={0.7} big /> : (
+        <>
+          {s.image ? (
+            <motion.div className="wr__pic wr__pic--sq" initial={{ opacity: 0, rotate: -8, scale: 0.7 }} animate={{ opacity: 1, rotate: -3, scale: 1 }} transition={{ type: "spring", stiffness: 160, damping: 14 }}>
+              <Img src={s.image} />
+            </motion.div>
+          ) : null}
+          <motion.h1 className="wr__word" initial={{ opacity: 0, scale: 2.2, filter: "blur(18px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} transition={{ delay: 0.1, type: "spring", stiffness: 140, damping: 13 }}>
+            {s.title}
+          </motion.h1>
+          {s.stat || s.statLabel ? (
+            <motion.p className="wr__line" {...rise(0.8)}>
+              คุณพูดคำนี้ไปแล้ว <b><CountUp value={s.stat} delay={0.9} /></b> {s.statLabel}
+            </motion.p>
+          ) : null}
+          {s.caption ? <motion.p className="wr__cap" {...rise(1.8)}>{s.caption}</motion.p> : null}
+        </>
+      )}
+    </>
+  );
+}
+
+// Big pictures side by side (moving GIF stickers welcome), popping in one by one.
+function Stickers({ s, open }: { s: Slide; open: boolean }) {
+  const items = s.items.filter(x => x.title || x.image);
+  usePops(open ? items.map((_, k) => 0.3 + k * 0.8) : []);
+  return (
+    <>
+      {s.kicker ? <motion.p className="wr__kicker" {...rise(0.05)}>{s.kicker}</motion.p> : null}
+      <motion.h1 className="wr__head wr__head--ink" {...rise(0.25)}>{s.title}</motion.h1>
+      {!open ? <Mystery delay={0.7} big /> : (
+        <>
+          <div className="wr__stickers" style={{ ["--n" as string]: Math.max(1, items.length) }}>
+            {items.map((it, k) => (
+              <motion.figure key={k} className="wr__sticker" initial={{ opacity: 0, scale: 0.3, rotate: k % 2 ? 14 : -14, y: 60 }} animate={{ opacity: 1, scale: 1, rotate: k % 2 ? 2 : -2, y: 0 }}
+                transition={{ delay: 0.2 + k * 0.8, type: "spring", stiffness: 200, damping: 11 }}>
+                <span className="wr__stkno">#{k + 1}</span>
+                <span className="wr__stkpic">{it.image ? <Img src={it.image} /> : <i aria-hidden>?</i>}</span>
+                {it.title ? <figcaption><b>{it.title}</b>{it.sub ? <small>{it.sub}</small> : null}</figcaption> : null}
+              </motion.figure>
+            ))}
+          </div>
+          {s.caption ? <motion.p className="wr__cap" {...rise(0.5 + items.length * 0.8)}>{s.caption}</motion.p> : null}
+        </>
+      )}
+    </>
+  );
+}
+
+// Horizontal bars, longest = the biggest first number in the rows' second lines.
+function Bars({ s, open }: { s: Slide; open: boolean }) {
+  const items = s.items.filter(x => x.title);
+  const max = Math.max(1, ...items.map(x => barValue(x.sub)));
+  const top = items.reduce((b, x, k) => (barValue(x.sub) > barValue(items[b]?.sub ?? "") ? k : b), 0);
+  return (
+    <>
+      <motion.h1 className="wr__head wr__head--ink" {...rise(0.1)}>{s.title}</motion.h1>
+      {s.kicker ? <motion.p className="wr__sub" {...rise(0.3)}>{s.kicker}</motion.p> : null}
+      {!open ? <Mystery delay={0.6} big /> : (
+        <>
+          <div className="wr__bars2" style={{ ["--rows" as string]: items.length }}>
+            {items.map((it, k) => (
+              <motion.div key={k} className={"wr__brow" + (k === top ? " is-top" : "")} {...rise(0.1 + k * 0.12)}>
+                <span className="wr__blabel">{it.title}</span>
+                <span className="wr__btrack">
+                  <motion.span className="wr__bfill" initial={{ width: 0 }} animate={{ width: `${(barValue(it.sub) / max) * 100}%` }} transition={{ delay: 0.4 + k * 0.12, duration: 1.1, ease: [0.2, 0.8, 0.2, 1] }} />
+                  <motion.span className="wr__bval" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 + k * 0.12 }}>{it.sub}</motion.span>
+                </span>
+              </motion.div>
+            ))}
+          </div>
+          {s.caption ? <motion.p className="wr__cap" {...rise(1.4 + items.length * 0.12)}>{s.caption}</motion.p> : null}
+        </>
+      )}
     </>
   );
 }
@@ -341,11 +417,19 @@ function Playlist({ s, sub }: { s: Slide; sub: number }) {
   const items = s.items.filter(x => x.title);
   const [again, setAgain] = useState(0);
   const playing = sub > 0 ? items.length - sub : -1;
+  useEffect(() => { items.forEach(x => x.audio && preload(x.audio)); }, [items]);
   useEffect(() => {
     const row = playing >= 0 ? items[playing] : null;
-    if (!row?.audio) return;
-    const t = setTimeout(() => { stop = playFile(row.audio!, false, undefined, 1); }, 350);
-    let stop = () => {};
+    if (!row) return;
+    // no file (or it can't play): a built-in sound that fits the row
+    const fb = (): (() => void) | void => {
+      const t = row.title.toLowerCase();
+      if (/alarm|ปลุก/.test(t)) return alarm();
+      if (/line|call|โทร/.test(t)) return ring(2);
+      return playFile(DEFAULT_SOUND_FILES.ping, false, ping, 1);
+    };
+    let stop: () => void = () => {};
+    const t = setTimeout(() => { stop = row.audio ? playFile(row.audio, false, fb, 1) : (fb() || (() => {})); }, 300);
     return () => { clearTimeout(t); stop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, again]);
@@ -381,55 +465,7 @@ function Playlist({ s, sub }: { s: Slide; sub: number }) {
   );
 }
 
-// Big pictures side by side (moving GIF stickers welcome), popping in one by one.
-function Stickers({ s }: { s: Slide }) {
-  const items = s.items.filter(x => x.title || x.image);
-  usePops(items.map((_, k) => 1 + k * 0.8));
-  return (
-    <>
-      {s.kicker ? <motion.p className="wr__kicker" {...rise(0.05)}>{s.kicker}</motion.p> : null}
-      <motion.h1 className="wr__head wr__head--ink" {...rise(0.25)}>{s.title}</motion.h1>
-      <div className="wr__stickers" style={{ ["--n" as string]: Math.max(1, items.length) }}>
-        {items.map((it, k) => (
-          <motion.figure key={k} className="wr__sticker" initial={{ opacity: 0, scale: 0.3, rotate: k % 2 ? 14 : -14, y: 60 }} animate={{ opacity: 1, scale: 1, rotate: k % 2 ? 2 : -2, y: 0 }}
-            transition={{ delay: 0.9 + k * 0.8, type: "spring", stiffness: 200, damping: 11 }}>
-            <span className="wr__stkno">#{k + 1}</span>
-            <span className="wr__stkpic">{it.image ? <Img src={it.image} /> : <i aria-hidden>?</i>}</span>
-            {it.title ? <figcaption><b>{it.title}</b>{it.sub ? <small>{it.sub}</small> : null}</figcaption> : null}
-          </motion.figure>
-        ))}
-      </div>
-      {s.caption ? <motion.p className="wr__cap" {...rise(1.2 + items.length * 0.8)}>{s.caption}</motion.p> : null}
-    </>
-  );
-}
-
-// Horizontal bars, longest = the biggest first number in the rows' second lines.
-function Bars({ s }: { s: Slide }) {
-  const items = s.items.filter(x => x.title);
-  const max = Math.max(1, ...items.map(x => barValue(x.sub)));
-  const top = items.reduce((b, x, k) => (barValue(x.sub) > barValue(items[b]?.sub ?? "") ? k : b), 0);
-  return (
-    <>
-      <motion.h1 className="wr__head wr__head--ink" {...rise(0.1)}>{s.title}</motion.h1>
-      {s.kicker ? <motion.p className="wr__sub" {...rise(0.3)}>{s.kicker}</motion.p> : null}
-      <div className="wr__bars2" style={{ ["--rows" as string]: items.length }}>
-        {items.map((it, k) => (
-          <motion.div key={k} className={"wr__brow" + (k === top ? " is-top" : "")} {...rise(0.5 + k * 0.12)}>
-            <span className="wr__blabel">{it.title}</span>
-            <span className="wr__btrack">
-              <motion.span className="wr__bfill" initial={{ width: 0 }} animate={{ width: `${(barValue(it.sub) / max) * 100}%` }} transition={{ delay: 0.8 + k * 0.12, duration: 1.1, ease: [0.2, 0.8, 0.2, 1] }} />
-              <motion.span className="wr__bval" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.6 + k * 0.12 }}>{it.sub}</motion.span>
-            </span>
-          </motion.div>
-        ))}
-      </div>
-      {s.caption ? <motion.p className="wr__cap" {...rise(1.8 + items.length * 0.12)}>{s.caption}</motion.p> : null}
-    </>
-  );
-}
-
-function Award({ s, people }: { s: Slide; people: PublicMember[] }) {
+function Award({ s, people, open }: { s: Slide; people: PublicMember[]; open: boolean }) {
   const pics = s.image ? [s.image] : people.map(face).filter(Boolean) as string[];
   const names = people.map(p => p.nickname).join(" · ");
   return (
@@ -437,51 +473,65 @@ function Award({ s, people }: { s: Slide; people: PublicMember[] }) {
       <motion.p className="wr__kicker" {...rise(0.1)}>รางวัล</motion.p>
       <motion.h2 className="wr__q" {...rise(0.3)}>{s.kicker || "ใครคือที่สุดแห่งปี"}</motion.h2>
       <div className="wr__winners">
-        <motion.div className="wr__mystery" aria-hidden initial={{ opacity: 1, scale: 1 }} animate={{ opacity: 0, scale: 0.4, rotate: 180 }} transition={{ delay: 1.6, duration: 0.5 }}>?</motion.div>
-        {(pics.length ? pics : [null]).slice(0, 4).map((src, k) => (
-          <motion.div key={k} className="wr__face" initial={{ opacity: 0, scale: 0, rotate: -25 }} animate={{ opacity: 1, scale: 1, rotate: k % 2 ? 4 : -4 }}
-            transition={{ delay: 2 + k * 0.18, type: "spring", stiffness: 220, damping: 12 }}>
+        {!open ? (
+          <motion.div className="wr__face wr__face--q" aria-label="ยังไม่เฉลย" initial={{ opacity: 0, scale: 0.4, rotate: -20 }} animate={{ opacity: 1, scale: 1, rotate: -4 }}
+            transition={{ delay: 0.6, type: "spring", stiffness: 200, damping: 12 }}><span>?</span></motion.div>
+        ) : (pics.length ? pics : [null]).slice(0, 4).map((src, k) => (
+          <motion.div key={k} className="wr__face" initial={{ opacity: 0, scale: 0, rotate: 160 }} animate={{ opacity: 1, scale: 1, rotate: k % 2 ? 4 : -4 }}
+            transition={{ delay: 0.05 + k * 0.18, type: "spring", stiffness: 220, damping: 12 }}>
             {src ? <Img src={src} /> : <span>?</span>}
           </motion.div>
         ))}
       </div>
-      {names ? <h1 className="wr__name"><Letters text={names} delay={2.4} step={0.05} /></h1> : null}
-      {s.stat ? (
-        <motion.p className="wr__line" {...rise(3)}><b className="wr__big"><CountUp value={s.stat} delay={3.1} /></b> {s.statLabel}</motion.p>
-      ) : null}
-      {s.caption ? <motion.p className="wr__cap" {...rise(4)}>{s.caption}</motion.p> : null}
+      {!open ? <motion.p className="wr__qhint" {...rise(1)}>กด → เพื่อเฉลย</motion.p> : (
+        <>
+          {names ? <h1 className="wr__name"><Letters text={names} delay={0.4} step={0.05} /></h1> : null}
+          {s.stat ? <motion.p className="wr__line" {...rise(0.9)}><b className="wr__big"><CountUp value={s.stat} delay={1} /></b> {s.statLabel}</motion.p> : null}
+          {s.caption ? <motion.p className="wr__cap" {...rise(1.8)}>{s.caption}</motion.p> : null}
+        </>
+      )}
     </>
   );
 }
 
-function Quote({ s, people }: { s: Slide; people: PublicMember[] }) {
+// The quote types itself; who said it stays hidden until the reveal.
+function Quote({ s, people, open }: { s: Slide; people: PublicMember[]; open: boolean }) {
   const who = people[0];
   const src = s.image ?? (who ? face(who) : null);
+  const typed = 0.8 + graphemes(s.title).length / 22 + 0.3;
   return (
     <>
       <motion.span className="wr__mark" aria-hidden initial={{ opacity: 0, scale: 0.2, rotate: -30 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 160, damping: 10 }}>“</motion.span>
       <motion.p className="wr__kicker" {...rise(0.2)}>{s.kicker || "คำพูดแห่งปี"}</motion.p>
       <blockquote className="wr__quote"><Typed text={s.title} delay={0.8} /></blockquote>
-      {who || src ? (
-        <motion.div className="wr__by" {...rise(0.8 + graphemes(s.title).length / 22 + 0.3)}>
-          {src ? <span className="wr__avatar"><Img src={src} /></span> : null}
-          {who ? <b>— {people.map(p => p.nickname).join(", ")}</b> : null}
-        </motion.div>
-      ) : null}
-      {s.caption ? <motion.p className="wr__cap" {...rise(1.4 + graphemes(s.title).length / 22 + 0.3)}>{s.caption}</motion.p> : null}
+      {!open ? (who || src ? <motion.p className="wr__qhint" {...rise(typed)}>ใครพูด? · กด → เพื่อเฉลย</motion.p> : null) : (
+        <>
+          {who || src ? (
+            <motion.div className="wr__by" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1, type: "spring", stiffness: 200, damping: 12 }}>
+              {src ? <span className="wr__avatar"><Img src={src} /></span> : null}
+              {who ? <b>— {people.map(p => p.nickname).join(", ")}</b> : null}
+            </motion.div>
+          ) : null}
+          {s.caption ? <motion.p className="wr__cap" {...rise(0.8)}>{s.caption}</motion.p> : null}
+        </>
+      )}
     </>
   );
 }
 
-function BigNumber({ s }: { s: Slide }) {
+function BigNumber({ s, open }: { s: Slide; open: boolean }) {
   return (
     <>
       {s.kicker ? <motion.p className="wr__head" {...rise(0.2)}>{s.kicker}</motion.p> : null}
-      <motion.div className="wr__giant" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.6, type: "spring", stiffness: 120, damping: 14 }}>
-        <CountUp value={s.stat || "0"} delay={0.7} ms={2200} />
-      </motion.div>
-      {s.statLabel ? <motion.p className="wr__unit" {...rise(1.6)}>{s.statLabel}</motion.p> : null}
-      {s.caption ? <motion.p className="wr__cap" {...rise(2.8)}>{s.caption}</motion.p> : null}
+      {!open ? <Mystery delay={0.6} big /> : (
+        <>
+          <motion.div className="wr__giant" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.05, type: "spring", stiffness: 120, damping: 14 }}>
+            <CountUp value={s.stat || "0"} delay={0.1} ms={2000} />
+          </motion.div>
+          {s.statLabel ? <motion.p className="wr__unit" {...rise(0.9)}>{s.statLabel}</motion.p> : null}
+          {s.caption ? <motion.p className="wr__cap" {...rise(2)}>{s.caption}</motion.p> : null}
+        </>
+      )}
     </>
   );
 }
@@ -609,55 +659,78 @@ function Team({ s, people }: { s: Slide; people: PublicMember[] }) {
   );
 }
 
-// "ปีนี้คุณดื่มกาแฟไปทั้งหมด 312 แก้ว"
-function Sentence({ s }: { s: Slide }) {
-  const lines = [s.kicker, ...s.title.split("\n")].map(x => x.trim()).filter(Boolean);
+// "ปีนี้คุณดื่มกาแฟไปทั้งหมด ??? แก้ว" → reveal "312 แก้ว";
+// "ประชุมที่ hot ที่สุดแห่งปี ???" → reveal "Sustainability Spark 2027 · 129 นัด".
+function Sentence({ s, open }: { s: Slide; open: boolean }) {
+  const split = (t: string) => t.split("\n").map(x => x.trim()).filter(Boolean);
+  const keep = titleIsQuestion(s.title);
+  const q = [...split(s.kicker), ...(keep ? split(s.title) : [])];
+  const a = keep ? [] : split(s.title);
   return (
     <div className="wr__sentence">
-      {lines.map((l, k) => <motion.p key={k} className="wr__sline" {...rise(0.2 + k * 0.35)}>{l}</motion.p>)}
-      {s.stat || s.statLabel ? (
-        <motion.p className="wr__sstat" initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.4 + lines.length * 0.35, type: "spring", stiffness: 170, damping: 12 }}>
-          <CountUp value={s.stat} delay={0.5 + lines.length * 0.35} /> {s.statLabel}
-        </motion.p>
-      ) : null}
-      {s.caption ? <motion.p className="wr__cap wr__cap--white" {...rise(1.6 + lines.length * 0.35)}>{s.caption}</motion.p> : null}
+      {q.map((l, k) => <motion.p key={"q" + k} className="wr__sline" {...rise(0.2 + k * 0.35)}>{l}</motion.p>)}
+      {!open ? <Mystery delay={0.4 + q.length * 0.35} big /> : (
+        <>
+          {a.map((l, k) => (
+            <motion.p key={"a" + k} className="wr__sline wr__sline--ans" initial={{ opacity: 0, scale: 1.6, filter: "blur(14px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+              transition={{ delay: 0.05 + k * 0.3, type: "spring", stiffness: 150, damping: 14 }}>{l}</motion.p>
+          ))}
+          {s.stat || s.statLabel ? (
+            <motion.p className="wr__sstat" initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.15 + a.length * 0.3, type: "spring", stiffness: 170, damping: 12 }}>
+              <CountUp value={s.stat} delay={0.2 + a.length * 0.3} /> {s.statLabel}
+            </motion.p>
+          ) : null}
+          {s.caption ? <motion.p className="wr__cap wr__cap--white" {...rise(1.3 + a.length * 0.3)}>{s.caption}</motion.p> : null}
+        </>
+      )}
     </div>
   );
 }
 
-// Five glowing boxes, like a "most played" list of catch-phrases.
-function Phrases({ s }: { s: Slide }) {
+// Five glowing boxes, like a "most played" list of catch-phrases. Counted down: each press reveals the
+// next box up (5 → 1).
+function Phrases({ s, sub }: { s: Slide; sub: number }) {
   const items = s.items.filter(x => x.title);
-  usePops(items.map((_, k) => 0.8 + k * 0.5));
   return (
     <>
       <motion.h1 className="wr__neon" {...rise(0.1)}>{s.title || "Top 5 คำฮิต"}</motion.h1>
       {s.kicker ? <motion.p className="wr__sub" {...rise(0.3)}>{s.kicker}</motion.p> : null}
       <ol className="wr__boxes">
-        {items.map((it, k) => (
-          <motion.li key={k} className={"wr__box" + (k % 2 ? " is-alt" : "")}
-            initial={{ opacity: 0, y: 30, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.7 + k * 0.5, type: "spring", stiffness: 220, damping: 18 }}>
-            <span className="wr__boxn">{k + 1}</span>
-            <span className="wr__boxt">{it.title}{it.sub ? <small>{it.sub}</small> : null}</span>
-          </motion.li>
-        ))}
+        {items.map((it, k) => {
+          const shown = k >= items.length - sub;
+          return (
+            <motion.li key={k} className={"wr__box" + (k % 2 ? " is-alt" : "") + (shown ? "" : " is-q")}
+              initial={{ opacity: 0, y: 30, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.5 + k * 0.12, type: "spring", stiffness: 220, damping: 18 }}>
+              <span className="wr__boxn">{k + 1}</span>
+              <AnimatePresence mode="wait" initial={false}>
+                {shown
+                  ? <motion.span key="a" className="wr__boxt" initial={{ opacity: 0, rotateX: -90 }} animate={{ opacity: 1, rotateX: 0 }} transition={{ duration: 0.45 }}>{it.title}{it.sub ? <small>{it.sub}</small> : null}</motion.span>
+                  : <motion.span key="q" className="wr__boxt" exit={{ opacity: 0 }}>???</motion.span>}
+              </AnimatePresence>
+            </motion.li>
+          );
+        })}
       </ol>
     </>
   );
 }
 
-// "Corporate Awards": one line at a time.
-function Awards({ s }: { s: Slide }) {
+// "Corporate Awards" / "LINE Awards": the award names first; each press reveals who won the next one.
+function Awards({ s, sub }: { s: Slide; sub: number }) {
   const items = s.items.filter(x => x.title || x.sub);
-  usePops(items.map((_, k) => 1 + k * 0.9));
   return (
     <>
       <motion.h1 className="wr__neon" {...rise(0.1)}>{s.title || "รางวัลแห่งปี"}</motion.h1>
       {s.kicker ? <motion.p className="wr__sub" {...rise(0.3)}>{s.kicker}</motion.p> : null}
       <ul className="wr__awards">
         {items.map((it, k) => (
-          <motion.li key={k} initial={{ opacity: 0, rotateX: -90 }} animate={{ opacity: 1, rotateX: 0 }} transition={{ delay: 0.9 + k * 0.9, duration: 0.6, ease: "easeOut" }}>
-            <b>{it.title}</b><span>{it.sub}</span>
+          <motion.li key={k} initial={{ opacity: 0, rotateX: -90 }} animate={{ opacity: 1, rotateX: 0 }} transition={{ delay: 0.5 + k * 0.15, duration: 0.6, ease: "easeOut" }}>
+            <b>{it.title}</b>
+            <AnimatePresence mode="wait" initial={false}>
+              {k < sub
+                ? <motion.span key="a" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ type: "spring", stiffness: 220, damping: 18 }}>{it.sub}</motion.span>
+                : <motion.span key="q" className="wr__awq" exit={{ opacity: 0 }}>???</motion.span>}
+            </AnimatePresence>
           </motion.li>
         ))}
       </ul>

@@ -53,3 +53,17 @@ test("final running order: five slides hidden, Spark + ฟ้า right after the
   assert.equal(out.length, deck.length);
   assert.equal(playlistSteps({ template: "toplist", items: [{ title: "a", sub: "", image: null }, { title: "b", sub: "", image: null }] }), 2, "Top songs always count down");
 });
+
+test("quiz reveal: question slides take one press, lists one press per row", async () => {
+  const { slideSteps, titleIsQuestion } = await import("../lib/wrapped.ts");
+  const rows = (n: number) => Array.from({ length: n }, (_, k) => ({ title: "r" + k, sub: "x", image: null }));
+  assert.equal(slideSteps(blankSlide("sentence", "a")), 1);
+  assert.equal(slideSteps(blankSlide("award", "a")), 1);
+  assert.equal(slideSteps({ ...blankSlide("phrases", "a"), items: rows(5) }), 5);
+  assert.equal(slideSteps({ ...blankSlide("awards", "a"), items: rows(4) }), 4);
+  assert.equal(slideSteps(blankSlide("intro", "a")), 0);
+  assert.equal(slideSteps(blankSlide("team", "a")), 0);
+  assert.equal(titleIsQuestion("ดื่มกาแฟไปทั้งหมด"), true);
+  assert.equal(titleIsQuestion(""), true);
+  assert.equal(titleIsQuestion("Sustainability Spark 2027"), false, "the meeting name is the answer");
+});
