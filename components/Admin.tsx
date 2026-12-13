@@ -1,6 +1,7 @@
 "use client";
 import { TRAVEL } from "@/lib/travel";
 import { TEAMS } from "@/lib/teams";
+import { SLICE } from "@/lib/upload";
 import { useCallback, useEffect, useMemo, useState } from "react";
 type DrawCheck = { ok: boolean; pool: number; drawn: number; left: number; selfMatches: number; duplicateReceivers: number };
 import type { EventSettings, LibraryItem } from "@/lib/seed";
@@ -47,15 +48,38 @@ async function shrink(file: File): Promise<Blob> {
   cv.getContext("2d")?.drawImage(bmp, 0, 0, cv.width, cv.height);
   return new Promise(res => cv.toBlob(b => res(b ?? file), "image/jpeg", 0.86));
 }
-async function upload(file: File): Promise<string> {
-  const fd = new FormData();
-  // photos are shrunk; GIFs (moving stickers) and sounds go up as they are
-  const keep = file.type === "image/gif" || !file.type.startsWith("image/");
-  fd.append("file", keep ? file : await shrink(file), keep ? file.name || "upload" : "upload.jpg");
+// Some phones give .m4a/.mp3 files no type; work it out from the name.
+const typeOf = (f: File) => f.type || (/\.m4a$/i.test(f.name) ? "audio/mp4" : /\.mp3$/i.test(f.name) ? "audio/mpeg" : /\.gif$/i.test(f.name) ? "image/gif" : "");
+async function send(fd: FormData): Promise<{ id?: string; url?: string }> {
   const r = await fetch("/api/admin/upload", { method: "POST", body: fd, credentials: "same-origin" });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || "อัปโหลดไม่สำเร็จ");
-  return d.url as string;
+  return d;
+}
+// Photos are shrunk; GIFs (moving stickers) and sounds go up as they are. A big file (a whole song)
+// goes up in slices, one request each.
+async function upload(file: File, onProgress?: (pct: number) => void): Promise<string> {
+  const type = typeOf(file);
+  if (type.startsWith("image/") && type !== "image/gif") {
+    const fd = new FormData(); fd.append("file", await shrink(file), "upload.jpg");
+    return (await send(fd)).url!;
+  }
+  if (file.size <= SLICE) {
+    const fd = new FormData(); fd.append("file", new Blob([file], { type }), file.name || "upload");
+    return (await send(fd)).url!;
+  }
+  const total = Math.ceil(file.size / SLICE);
+  let id = "";
+  for (let k = 0; k < total; k++) {
+    const fd = new FormData();
+    fd.append("file", file.slice(k * SLICE, (k + 1) * SLICE), "part");
+    Object.entries({ id, index: k, total, size: file.size, type }).forEach(([key, v]) => fd.append(key, String(v)));
+    const d = await send(fd);
+    id = d.id ?? id;
+    onProgress?.(Math.round(((k + 1) / total) * 100));
+    if (d.url) return d.url;
+  }
+  throw new Error("อัปโหลดไม่สำเร็จ");
 }
 
 export default function Admin() {
@@ -797,6 +821,7 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
   const [add, setAdd] = useState<Template>("award");
   const [sounds, setSounds] = useState<Sounds>(NO_SOUNDS);
   const [upBusy, setUpBusy] = useState<"ring" | "ping" | "bgm" | null>(null);
+  const [upPct, setUpPct] = useState(0);
   useEffect(() => {
     api<{ slides: Slide[]; open: boolean; sounds: Sounds }>("/api/wrapped").then(d => { setSlides(d.slides); setOpen(d.open); setSounds(d.sounds ?? NO_SOUNDS); }).catch(e => say(e.message, true));
   }, [say]);
@@ -846,8 +871,8 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
     a.download = "wrapped-2026.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   const uploadSound = async (k: "ring" | "ping" | "bgm", f: File) => {
-    setUpBusy(k);
-    try { setSnd({ [k]: await upload(f) }); say("อัปโหลดเสียงแล้ว กด “บันทึกสไลด์” เพื่อเก็บ"); }
+    setUpBusy(k); setUpPct(0);
+    try { setSnd({ [k]: await upload(f, setUpPct) }); say("อัปโหลดเสียงแล้ว กด “บันทึกสไลด์” เพื่อเก็บ"); }
     catch (e) { say(e instanceof Error ? e.message : "อัปโหลดไม่สำเร็จ", true); }
     finally { setUpBusy(null); }
   };
@@ -879,7 +904,7 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
         <p className="muted">ทุกสไลด์มีเสียงแจ้งเตือนแชท สไลด์ “เพลงที่ฟังมากที่สุด” มีเสียงเรียกเข้าแบบ Teams และลิสต์มีเสียงป๊อปทีละบรรทัด
           สไลด์แชท LINE มีเสียงป๊อปทุกครั้งที่ข้อความเด้ง · ระบบมีไฟล์เสียงของงานติดมาแล้ว (แต่งขึ้นใหม่ ไม่ใช่ไฟล์ของ Microsoft หรือ LINE)
           · มีเพลงประกอบแนวปาร์ตี้ (แต่งขึ้นใหม่ วนได้ไม่สะดุด) เปิดคลอตลอดโชว์ และเบาลงเองตอนเสียงเรียกเข้า
-          ถ้ามีไฟล์เสียงที่ชอบกว่า อัปโหลดแทนได้ (MP3/M4A/WAV ไม่เกิน 4 MB · เพลงยาวเกินให้ตัดเป็นท่อนสั้นลง หรือบีบเป็น MP3 128 kbps)
+          ถ้ามีไฟล์เสียงที่ชอบกว่า อัปโหลดแทนได้ (MP3/M4A/WAV ไม่เกิน 30 MB · เพลงพื้นหลังใส่ได้ทั้งเพลง วนเล่นทั้งเพลง และเบาลงเองแบบดีเจทุกครั้งที่มีเสียงอื่นดัง)
           · บนจอกด M เพื่อเปิด/ปิดเสียง · เบราว์เซอร์จะเริ่มมีเสียงหลังกดปุ่มหรือคีย์ครั้งแรก</p>
         <label className="acheck"><input type="checkbox" checked={sounds.on} onChange={e => setSnd({ on: e.target.checked })} /> เปิดเสียงเป็นค่าเริ่มต้น</label>
         <label className="acheck"><input type="checkbox" checked={sounds.music} onChange={e => setSnd({ music: e.target.checked })} /> เปิดเพลงประกอบตลอดการนำเสนอ (บนจอกด B เพื่อเปิด/ปิดเพลง)</label>
@@ -902,7 +927,7 @@ function WrappedEditor({ st, say }: { st: State; say: (t: string, bad?: boolean)
               setTimeout(stop, 6000);
             }}>{k === "bgm" ? "▶ ทดลองฟัง 10 วิ" : "▶ ทดลองฟัง"}</button>
             <label className="abtn abtn--ghost abtn--sm">
-              {upBusy === k ? "กำลังอัปโหลด…" : "อัปโหลดไฟล์เสียง"}
+              {upBusy === k ? `กำลังอัปโหลด…${upPct ? ` ${upPct}%` : ""}` : "อัปโหลดไฟล์เสียง"}
               <input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/wav,audio/ogg,audio/webm,.m4a,.mp3" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadSound(k, f); }} />
             </label>
             {sounds[k] ? <button type="button" className="abtn abtn--ghost abtn--sm" onClick={() => setSnd({ [k]: null })}>กลับไปใช้ไฟล์เสียงของงาน</button> : null}

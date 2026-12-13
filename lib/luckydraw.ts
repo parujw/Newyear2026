@@ -21,11 +21,16 @@ export class LuckyError extends Error {
 
 const newId = (k: number) => "p" + Date.now().toString(36) + k.toString(36) + Math.random().toString(36).slice(2, 6);
 
-// 16 prizes, 14,000 บาท, drawn from the smallest up to the big one:
-//   🎁 500 × 11 · 🥉 1,000 × 2 · 🥈 1,500 × 1 · 🥇 2,000 × 1 · 🏆 3,000 × 1
+// 16 prizes, 14,000 บาท, drawn from รางวัลที่ 5 up to รางวัลที่ 1:
+//   ที่ 5: 500 × 11 · ที่ 4: 1,000 × 2 · ที่ 3: 1,500 × 1 · ที่ 2: 2,000 × 1 · ที่ 1: 3,000 × 1
 export const DEFAULT_TIERS: [name: string, amount: number, count: number][] = [
-  ["🎁 รางวัลที่ 4", 500, 11], ["🥉 รางวัลที่ 3", 1000, 2], ["🥈 รางวัลที่ 2", 1500, 1], ["🥇 รางวัลที่ 1", 2000, 1], ["🏆 รางวัลใหญ่", 3000, 1],
+  ["รางวัลที่ 5", 500, 11], ["รางวัลที่ 4", 1000, 2], ["รางวัลที่ 3", 1500, 1], ["รางวัลที่ 2", 2000, 1], ["รางวัลที่ 1", 3000, 1],
 ];
+// The 13 Dec list first had emoji names; they become รางวัลที่ 1–5 (renaming only, results stay).
+export const RENAME_V2: Record<string, string> = {
+  "🎁 รางวัลที่ 4": "รางวัลที่ 5", "🥉 รางวัลที่ 3": "รางวัลที่ 4", "🥈 รางวัลที่ 2": "รางวัลที่ 3", "🥇 รางวัลที่ 1": "รางวัลที่ 2", "🏆 รางวัลใหญ่": "รางวัลที่ 1",
+};
+export const renameV2 = (l: Lucky): Lucky => ({ ...l, prizes: l.prizes.map(p => (RENAME_V2[p.name] ? { ...p, name: RENAME_V2[p.name] } : p)) });
 export function defaultLucky(): Lucky {
   const prizes: Prize[] = [];
   for (const [name, amount, count] of DEFAULT_TIERS) {

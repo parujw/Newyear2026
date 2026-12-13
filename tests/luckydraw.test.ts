@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { apply, current, defaultLucky, editLucky, isOldUntouchedDefault, pool, readLucky, untouched, type Lucky } from "../lib/luckydraw.ts";
+import { apply, current, defaultLucky, editLucky, isOldUntouchedDefault, pool, readLucky, renameV2, untouched, type Lucky } from "../lib/luckydraw.ts";
 
 const ids = Array.from({ length: 18 }, (_, i) => "m" + i);
 const rnd = (n: number) => Math.floor(Math.random() * n);
@@ -84,6 +84,10 @@ test("default prizes: 16 prizes, 14,000 บาท, drawn from the smallest to th
   assert.deepEqual([count(3000), count(2000), count(1500), count(1000), count(500)], [1, 1, 1, 2, 11]);
   assert.equal(l.prizes[0].amount, 500);
   assert.equal(l.prizes[15].amount, 3000);
+  assert.equal(l.prizes[15].name, "รางวัลที่ 1");
+  assert.equal(l.prizes[0].name, "รางวัลที่ 5");
+  const emoji: Lucky = { ...l, prizes: l.prizes.map(p => ({ ...p, name: ({ "รางวัลที่ 1": "🏆 รางวัลใหญ่", "รางวัลที่ 5": "🎁 รางวัลที่ 4" } as Record<string, string>)[p.name] ?? p.name })) };
+  assert.deepEqual(renameV2(emoji).prizes.map(p => p.name), l.prizes.map(p => p.name));
   assert.ok(untouched(l));
   assert.equal(l.hide, "amount");
   assert.ok(!isOldUntouchedDefault(l));

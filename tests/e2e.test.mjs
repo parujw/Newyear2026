@@ -304,6 +304,30 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal(part.status, 206);
   assert.equal(part.headers.get("content-range"), `bytes 921590-921609/${big.length}`);
   assert.deepEqual(new Uint8Array(await part.arrayBuffer()), big.subarray(921590, 921610));
+  // a whole song (8 MB) goes up in slices of 4 parts and is served in pieces of at most one slice
+  const SL = 4 * 900 * 1024;
+  const song8 = new Uint8Array(8_000_000).map((_, k) => (k * 13 + (k >> 11)) & 255);
+  const total = Math.ceil(song8.length / SL);
+  let sid = "", surl = "";
+  for (let k = 0; k < total; k++) {
+    const f = new FormData();
+    f.append("file", new Blob([song8.subarray(k * SL, (k + 1) * SL)]), "part");
+    for (const [key, v] of Object.entries({ id: sid, index: k, total, size: song8.length, type: "audio/mpeg" })) f.append(key, String(v));
+    const r = await admin("/api/admin/upload", { form: f });
+    assert.equal(r.status, 200, "slice " + k);
+    sid = r.data.id; surl = r.data.url ?? "";
+    assert.equal(!!surl, k === total - 1, "the file appears after its last slice");
+  }
+  const badSlice = new FormData(); badSlice.append("file", new Blob([new Uint8Array(10)]), "part");
+  for (const [key, v] of Object.entries({ index: 0, total, size: song8.length, type: "audio/mpeg" })) badSlice.append(key, String(v));
+  assert.equal((await admin("/api/admin/upload", { form: badSlice })).status, 400, "a slice of the wrong size is refused");
+  const first = await admin(surl, { raw: true });
+  assert.equal(first.status, 206);
+  assert.equal(first.headers.get("content-range"), `bytes 0-${SL - 1}/${song8.length}`);
+  const tail = await admin(surl, { raw: true, headers: { range: `bytes=${song8.length - 5000}-` } });
+  assert.deepEqual(new Uint8Array(await tail.arrayBuffer()), song8.subarray(song8.length - 5000));
+  const midR = await admin(surl, { raw: true, headers: { range: "bytes=3686000-3687000" } });
+  assert.deepEqual(new Uint8Array(await midR.arrayBuffer()), song8.subarray(3686000, 3687001), "across two slices");
   const gif = await up(admin, new Uint8Array([71, 73, 70, 56, 57, 97, 1, 0, 1, 0, 0, 0, 0, 59]), "image/gif", "s.gif");
   assert.equal((await admin(gif.data.url, { raw: true })).headers.get("content-type"), "image/gif");
   const withSound = slides.map(s => (s.id === "w05" ? { ...s, items: s.items.map((x, k) => ({ ...x, audio: k === 0 ? song.data.url : k === 1 ? "https://evil.example/a.mp3" : null })) } : s.id === "sp04" ? { ...s, items: [{ ...s.items[0], image: gif.data.url }] } : s));
@@ -318,6 +342,8 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal((await people[1].c("/api/admin/luckydraw", { json: { action: "spin", prizeId: "p01" } })).status, 401);
   let ld = (await admin("/api/admin/luckydraw")).data;
   assert.equal(ld.prizes.length, 16);
+  assert.equal(ld.prizes[0].name, "รางวัลที่ 5");
+  assert.equal(ld.prizes[15].name, "รางวัลที่ 1");
   assert.equal(ld.prizes.reduce((s, p) => s + p.amount, 0), 14000, "prize tiers");
   assert.equal(ld.hide, "amount");
   assert.equal(ld.pool.length, 18);

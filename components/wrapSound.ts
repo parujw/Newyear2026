@@ -22,6 +22,24 @@ function ac(): AudioContext | null {
 // Browsers keep audio locked until the first click or key press; call this from one.
 export function unlock() { ac(); }
 
+// DJ-style ducking: while any sound effect plays, the background music dips, then comes back up
+// smoothly once every effect has finished.
+let musicDuck: ((on: boolean) => void) | null = null;
+let holds = 0;
+let releaseT: ReturnType<typeof setTimeout> | undefined;
+function hold(maxMs = 60000): () => void {
+  holds++; clearTimeout(releaseT); musicDuck?.(true);
+  let done = false;
+  const safety = setTimeout(() => release(), maxMs);
+  function release() {
+    if (done) return;
+    done = true; clearTimeout(safety);
+    holds = Math.max(0, holds - 1);
+    if (!holds) { clearTimeout(releaseT); releaseT = setTimeout(() => { if (!holds) musicDuck?.(false); }, 350); }
+  }
+  return release;
+}
+
 // A mallet-like note: a sine with a quiet octave partial and a quick decay.
 function note(c: AudioContext, freq: number, at: number, len = 0.45, vol = 0.22, out: AudioNode = c.destination) {
   const g = c.createGain();
@@ -42,6 +60,7 @@ const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
 export function ping() {
   const c = ac(); if (!c) return;
+  hold(800);
   const t = c.currentTime + 0.01;
   note(c, hz(84), t, 0.35, 0.16);        // C6
   note(c, hz(91), t + 0.09, 0.5, 0.14);  // G6
@@ -49,6 +68,7 @@ export function ping() {
 
 export function pop() {
   const c = ac(); if (!c) return;
+  hold(250);
   const t = c.currentTime + 0.005;
   const o = c.createOscillator(); const g = c.createGain();
   o.type = "triangle";
@@ -60,6 +80,7 @@ export function pop() {
 // Returns a stop function. Plays `times` rounds of a rising/falling marimba phrase with a pause between.
 export function ring(times = 3): () => void {
   const c = ac(); if (!c) return () => {};
+  const release = hold(times * 2200 + 600);
   const bus = c.createGain(); bus.gain.value = 1; bus.connect(c.destination);
   const phrase = [76, 79, 83, 88, 83, 79, 81, 84]; // E5 G5 B5 E6 B5 G5 A5 C6
   const t0 = c.currentTime + 0.05;
@@ -67,6 +88,7 @@ export function ring(times = 3): () => void {
     phrase.forEach((m, k) => note(c, hz(m), t0 + r * 2.2 + k * 0.13, 0.5, 0.2, bus));
   }
   return () => {
+    release();
     const t = c.currentTime;
     bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(0, t + 0.15);
     setTimeout(() => bus.disconnect(), 300);
@@ -79,39 +101,61 @@ export function playFile(url: string, loop = false, fallback?: () => (() => void
   if (!enabled) return () => {};
   const a = new Audio(url);
   a.loop = loop; a.volume = volume;
-  if (onEnd) { a.onended = onEnd; a.onerror = onEnd; }
+  const release = hold(loop ? 10 * 60000 : 60000);
+  const end = () => { release(); onEnd?.(); };
+  a.onended = end; a.onerror = end;
   let stopFb: (() => void) | void;
   let stopped = false;
-  void a.play().catch(e => { if (!stopped && fallback && (e as DOMException)?.name !== "NotAllowedError") stopFb = fallback(); });
-  return () => { stopped = true; a.pause(); a.src = ""; stopFb?.(); };
+  void a.play().catch(e => { release(); if (!stopped && fallback && (e as DOMException)?.name !== "NotAllowedError") stopFb = fallback(); });
+  return () => { stopped = true; release(); a.pause(); a.src = ""; stopFb?.(); };
 }
 
-// Background music for the whole show, looped through Web Audio so the loop has no gap.
-// `loopSec` is the exact loop length of the site's own track; the MP3 encoder adds a little silence at the
-// start, which is skipped. Uploaded files loop as a whole.
+// Background music for the whole show.
+// The site's own track loops through Web Audio with no gap: `loopSec` is its exact loop length (the MP3
+// encoder adds a little silence at the start, which is skipped). An uploaded song (it can be a whole song,
+// several MB) streams through an <audio> element and loops as a whole.
+// duck(true/false) is for the page's own big moments (e.g. the lucky-draw spin); sound effects duck the
+// music on their own.
 export type Music = { stop: () => void; duck: (on: boolean) => void; volume: (v: number) => void };
 export async function startMusic(url: string, vol: number, loopSec?: number): Promise<Music | null> {
   const c = ac(); if (!c) return null;
-  const buf = await fetch(url).then(r => { if (!r.ok) throw new Error("music " + r.status); return r.arrayBuffer(); }).then(b => c.decodeAudioData(b));
-  const src = c.createBufferSource();
-  src.buffer = buf; src.loop = true;
-  if (loopSec && loopSec < buf.duration) {
-    const ch = buf.getChannelData(0);
-    let i = 0; while (i < ch.length && Math.abs(ch[i]) < 1e-4) i++;
-    const start = i / buf.sampleRate;
-    if (start + loopSec <= buf.duration) { src.loopStart = start; src.loopEnd = start + loopSec; }
-  }
   const g = c.createGain();
-  let level = vol / 100, ducked = false;
-  const target = () => (ducked ? level * 0.2 : level);
+  let level = vol / 100, manual = false, auto = holds > 0;
+  const target = () => (manual || auto ? level * 0.22 : level);
+  const ramp = (to: number, s = 0.4) => { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(to, t + s); };
+  let cleanup: () => void;
+  if (loopSec) {
+    const buf = await fetch(url).then(r => { if (!r.ok) throw new Error("music " + r.status); return r.arrayBuffer(); }).then(b => c.decodeAudioData(b));
+    const src = c.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    if (loopSec < buf.duration) {
+      const ch = buf.getChannelData(0);
+      let i = 0; while (i < ch.length && Math.abs(ch[i]) < 1e-4) i++;
+      const start = i / buf.sampleRate;
+      if (start + loopSec <= buf.duration) { src.loopStart = start; src.loopEnd = start + loopSec; }
+    }
+    src.connect(g).connect(c.destination);
+    src.start(0, src.loopStart || 0);
+    cleanup = () => { try { src.stop(); } catch {} src.disconnect(); };
+  } else {
+    const el = new Audio();
+    el.src = url; el.loop = true; el.preload = "auto";
+    const node = c.createMediaElementSource(el);
+    node.connect(g).connect(c.destination);
+    await new Promise<void>((ok, bad) => {
+      el.addEventListener("canplay", () => ok(), { once: true });
+      el.addEventListener("error", () => bad(new Error("music")), { once: true });
+    });
+    await el.play();
+    cleanup = () => { el.pause(); el.removeAttribute("src"); el.load(); node.disconnect(); };
+  }
   g.gain.setValueAtTime(0.0001, c.currentTime);
   g.gain.linearRampToValueAtTime(target(), c.currentTime + 1.5);
-  src.connect(g).connect(c.destination);
-  src.start(0, src.loopStart || 0);
-  const ramp = (to: number, s = 0.4) => { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(to, t + s); };
+  const duckAuto = (on: boolean) => { auto = on; ramp(target(), on ? 0.25 : 0.9); };
+  musicDuck = duckAuto;
   return {
-    stop: () => { ramp(0, 0.6); setTimeout(() => { try { src.stop(); } catch {} src.disconnect(); g.disconnect(); }, 700); },
-    duck: on => { ducked = on; ramp(target()); },
+    stop: () => { if (musicDuck === duckAuto) musicDuck = null; ramp(0, 0.6); setTimeout(() => { cleanup(); g.disconnect(); }, 700); },
+    duck: on => { manual = on; ramp(target(), on ? 0.25 : 0.9); },
     volume: v => { level = v / 100; ramp(target(), 0.15); },
   };
 }

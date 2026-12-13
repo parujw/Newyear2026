@@ -1127,6 +1127,27 @@ body:has(.sp) { background: #ece6f5; }
 .ld__ctl:hover { opacity: 1; }
 .ld__ctl button, .ld__ctl a { border: 0; border-radius: 999px; padding: 6px 11px; background: rgba(255,255,255,.14); color: #fff; cursor: pointer; font: inherit; text-decoration: none; }
 .ld__ctl button.is-on { background: var(--gold); color: #3b1500; }
+/* R: who is in the bowl for the next spins */
+.ld__bowl { position: fixed !important; z-index: 30 !important; right: 16px; top: 64px; bottom: 64px; width: min(560px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 20px; background: rgba(24, 8, 52, .92); backdrop-filter: blur(10px); box-shadow: 0 20px 60px rgba(0,0,0,.5); color: #fff; }
+.ld__bowlhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 18px; }
+.ld__bowlhead span { margin-left: 6px; padding: 2px 10px; border-radius: 999px; background: var(--gold); color: #3b1500; font-size: 15px; }
+.ld__bowlhead button { border: 0; width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; font-size: 16px; cursor: pointer; }
+.ld__bowlhint { margin: 0; font-size: 13px; opacity: .75; }
+.ld__bowlbtns { display: flex; flex-wrap: wrap; gap: 6px; }
+.ld__bowlbtns button { border: 0; border-radius: 999px; padding: 7px 14px; background: rgba(255,255,255,.14); color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+.ld__bowlbtns button:disabled { opacity: .4; cursor: default; }
+.ld__chips { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; align-content: start; scrollbar-width: thin; }
+.ld__chip { --rh: 64px; display: grid; justify-items: center; gap: 4px; padding: 10px 6px; border-radius: 14px; border: 2px solid transparent; background: rgba(255,255,255,.1); color: #fff; font: inherit; cursor: pointer; transition: opacity .2s, background .2s; }
+.ld__chip b { font-size: 16px; }
+.ld__chip small { font-size: 12px; opacity: .8; }
+.ld__chip.is-in { border-color: var(--gold); background: rgba(255, 207, 63, .16); }
+.ld__chip.is-out { opacity: .45; }
+.ld__chip.is-out b { text-decoration: line-through; }
+.ld__chip.is-out .ld__face, .ld__chip.is-quit .ld__face { filter: grayscale(1); }
+.ld__chip.is-won { opacity: .6; cursor: default; }
+.ld__chip.is-won small { color: var(--gold); opacity: 1; }
+.ld__chip.is-quit { opacity: .6; border-style: dashed; border-color: rgba(255,255,255,.4); }
+.ld__chip:disabled:not(.is-won) { cursor: wait; }
 .ld__ctl button:disabled { opacity: .35; }
 .ld__toast { position: absolute !important; left: 50%; top: 12px; transform: translateX(-50%); z-index: 30 !important; padding: 10px 18px; border-radius: 12px; background: #fff; color: #7a0b3c; font-family: var(--body); font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
 

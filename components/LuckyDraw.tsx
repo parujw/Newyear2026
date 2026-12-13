@@ -28,7 +28,7 @@ function shuffled<T>(a: T[]): T[] {
 // Lucky draw on the big screen. One button runs the whole show, so a presentation clicker works:
 //   → / PageDown / Space / Enter: start the spin · after the reveal: the winner takes the prize, next prize
 //   ← / PageUp: the winner gives the prize up (press ← again to confirm, → to cancel), then redraw
-//   F full screen · M all sound · B music
+//   F full screen · M all sound · B music · L prize list · R who is in the bowl for the next spins
 export default function LuckyDraw() {
   const [data, setData] = useState<View | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -40,6 +40,7 @@ export default function LuckyDraw() {
   const [sound, setSound] = useState(true);
   const [music, setMusic] = useState(true);
   const [showList, setShowList] = useState(false); // the prize summary is for the end; L shows it any time
+  const [showBowl, setShowBowl] = useState(false); // R: choose who is in the bowl for the next spins
   const busy = useRef(false);
   const conf = useRef<ConfettiHandle>(null);
   const musicRef = useRef<Music | null>(null);
@@ -188,11 +189,22 @@ export default function LuckyDraw() {
       else if (k.toLowerCase() === "m") setSound(v => !v);
       else if (k.toLowerCase() === "b") setMusic(v => !v);
       else if (k.toLowerCase() === "l") setShowList(v => !v);
+      else if (k.toLowerCase() === "r") setShowBowl(v => !v);
+      else if (k === "Escape" && showBowl) setShowBowl(false);
       else if (k === "Escape" && phase === "confirm") setPhase("reveal");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, start, decide]);
+  }, [phase, start, decide, showBowl]);
+
+  // In / out of the bowl, any time except during a spin; the next spin uses the new list.
+  const bowl = useCallback(async (json: Record<string, unknown>) => {
+    if (busy.current) return;
+    busy.current = true;
+    try { setData(await api<View>("/api/admin/luckydraw", { json })); }
+    catch (e) { say(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ"); }
+    finally { busy.current = false; }
+  }, []);
 
   if (err && !data) return <div className="ld ld--msg"><div><b>Lucky Draw</b><p>{err}</p><a href="/admin">ไปหน้า Admin</a></div></div>;
   if (!data) return <div className="ld ld--msg"><span className="spinner" aria-hidden /></div>;
@@ -306,11 +318,52 @@ export default function LuckyDraw() {
         <button type="button" className={sound ? "is-on" : ""} onClick={() => setSound(v => !v)} title="เสียงทั้งหมด (M)">{sound ? "เสียง: เปิด" : "เสียง: ปิด"}</button>
         <button type="button" className={music && sound ? "is-on" : ""} disabled={!sound} onClick={() => setMusic(v => !v)} title="เพลง (B)">{music ? "♫ เพลง: เปิด" : "♫ เพลง: ปิด"}</button>
         <button type="button" className={showList ? "is-on" : ""} onClick={() => setShowList(v => !v)} title="รายการรางวัล (L)">รายการ</button>
+        <button type="button" className={showBowl ? "is-on" : ""} onClick={() => setShowBowl(v => !v)} title="เลือกคนที่จะสุ่มรอบถัดไป (R)">รายชื่อในโถ ({data.pool.length})</button>
         <button type="button" onClick={toggleFull} title="เต็มจอ (F)">เต็มจอ</button>
         <a href="/admin">Admin</a>
       </nav>
+      {showBowl ? <Bowl data={data} spinning={phase === "spinning"} act={bowl} close={() => setShowBowl(false)} /> : null}
       {toast ? <div className="ld__toast" role="status">{toast}</div> : null}
     </div>
+  );
+}
+
+// Who goes into the next spins: tap a name to take them out or put them back. Winners are out already
+// (one prize each); people who gave a prize up can be put back in here.
+function Bowl({ data, spinning, act, close }: { data: View; spinning: boolean; act: (json: Record<string, unknown>) => void; close: () => void }) {
+  const won = new Map(data.prizes.flatMap(p => (p.winner ? [[p.winner, p.name] as const] : [])));
+  const gaveUp = new Set(data.forfeits.map(f => f.memberId));
+  const out = data.members.filter(m => data.excluded.includes(m.id)).map(m => m.id);
+  const no = data.members.filter(m => m.rsvp === "no" && !data.excluded.includes(m.id) && !won.has(m.id)).map(m => m.id);
+  return (
+    <aside className="ld__bowl" aria-label="รายชื่อในโถ">
+      <div className="ld__bowlhead">
+        <b>รายชื่อในโถ · สุ่มรอบถัดไป <span>{data.pool.length} คน</span></b>
+        <button type="button" onClick={close} aria-label="ปิด">✕</button>
+      </div>
+      <p className="ld__bowlhint">{spinning ? "กำลังหมุนอยู่ แก้ได้หลังหมุนเสร็จ" : "แตะชื่อเพื่อเอาออก / ใส่กลับ มีผลกับการหมุนครั้งถัดไปทันที"}</p>
+      <div className="ld__bowlbtns">
+        <button type="button" disabled={spinning || !out.length} onClick={() => act({ action: "pool", ids: out, in: true })}>ใส่ทุกคน</button>
+        <button type="button" disabled={spinning || !no.length} onClick={() => act({ action: "pool", ids: no, in: false })}>เอาคนที่ไม่มาออก{no.length ? ` (${no.length})` : ""}</button>
+      </div>
+      <div className="ld__chips">
+        {data.members.map(m => {
+          const prize = won.get(m.id);
+          const quit = !prize && gaveUp.has(m.id);
+          const inBowl = data.pool.includes(m.id);
+          const state = prize ? "won" : quit ? "quit" : inBowl ? "in" : "out";
+          return (
+            <button key={m.id} type="button" className={"ld__chip is-" + state} disabled={spinning || !!prize} aria-pressed={inBowl}
+              title={prize ? `ได้ ${prize} แล้ว` : quit ? "สละสิทธิ์ แตะเพื่อคืนสิทธิ์" : inBowl ? "แตะเพื่อเอาออก" : "แตะเพื่อใส่กลับ"}
+              onClick={() => act(quit ? { action: "restore", memberId: m.id } : { action: "pool", ids: [m.id], in: !inBowl })}>
+              <span className="ld__face">{face(m) ? <img src={face(m)!} alt="" /> : <i>{m.nickname.slice(0, 1)}</i>}</span>
+              <b>{m.nickname}</b>
+              <small>{prize ? "✓ " + prize : quit ? "✕ สละสิทธิ์" : inBowl ? "อยู่ในโถ" : "ไม่สุ่ม"}</small>
+            </button>
+          );
+        })}
+      </div>
+    </aside>
   );
 }
 

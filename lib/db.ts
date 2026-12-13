@@ -4,7 +4,7 @@ import { DEFAULT_EVENT, SEED_BUDGET, SEED_MEMBERS, type EventSettings } from "./
 import { MAX_SLIDES, type Slide } from "./wrapped";
 import { LINE_CHAT_IDS, withLinePack } from "./wrappedLine";
 import { withSpark } from "./wrappedSpark";
-import { defaultLucky, isOldUntouchedDefault, readLucky, untouched } from "./luckydraw";
+import { defaultLucky, isOldUntouchedDefault, readLucky, RENAME_V2, renameV2, untouched } from "./luckydraw";
 
 // Firestore layout
 //   members/{m01..}        one member (PIN, token, answers)
@@ -286,6 +286,20 @@ const luckyPrizes2: Migration = {
   },
 };
 
+// Prize names รางวัลที่ 1–5 (were emoji names). Names only: winners and results stay as they are.
+const luckyNames: Migration = {
+  id: "2026-12-13-lucky-names",
+  run: async (fs, tx) => {
+    const ref = fs.doc("meta/luckydraw");
+    const d = (await tx.get(ref)).data();
+    if (!d) return;
+    const l = readLucky(d);
+    if (!l.prizes.some(p => RENAME_V2[p.name])) return;
+    tx.set(ref, { prizes: renameV2(l).prizes, updated_at: FieldValue.serverTimestamp() }, { merge: true });
+    logSystem(fs, tx, "lucky_edit", { migration: "2026-12-13-lucky-names" });
+  },
+};
+
 // Wrapped: hottest meeting (Spark 2027), room-booking champion, LINE stickers, new Top songs (lib/wrappedSpark.ts).
 const wrappedSpark: Migration = {
   id: "2026-12-13-wrapped-spark",
@@ -332,6 +346,7 @@ const MIGRATIONS: Migration[] = [
   goatMission,
   luckyPrizes2,
   wrappedSpark,
+  luckyNames,
 ];
 
 async function migrate(fs: Firestore) {

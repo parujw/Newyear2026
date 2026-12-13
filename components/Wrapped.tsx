@@ -100,12 +100,11 @@ export default function Wrapped() {
   useEffect(() => {
     if (!cur || !sound) return;
     const files = data?.sounds;
+    // every sound effect dips the music by itself (DJ-style), see wrapSound.ts
     if (cur.template === "song") {
-      musicRef.current?.duck(true);
-      const un = setTimeout(() => musicRef.current?.duck(false), 7500);
       const t = setTimeout(() => { stop = playFile(files?.ring ?? DEFAULT_SOUND_FILES.ring, false, () => ring(3)); }, 500);
       let stop = () => {};
-      return () => { clearTimeout(t); clearTimeout(un); musicRef.current?.duck(false); stop(); };
+      return () => { clearTimeout(t); stop(); };
     }
     if (cur.template === "chat") return; // the chat bubbles make their own sounds
     const t = setTimeout(() => { playFile(files?.ping ?? DEFAULT_SOUND_FILES.ping, false, ping); }, 250);
@@ -158,7 +157,7 @@ export default function Wrapped() {
             transition={{ duration: 0.45, ease: [0.2, 0.8, 0.2, 1] }}
           >
             <SlideBody s={s} people={s.memberIds.map(id => byId.get(id)).filter(Boolean) as PublicMember[]} featured={featured} all={data.members}
-              sub={sub} duck={on => musicRef.current?.duck(on)} />
+              sub={sub} />
           </motion.section>
         </AnimatePresence>
       </div>
@@ -184,11 +183,11 @@ function toggleFull() {
 const uniq = <T,>(a: T[]) => [...new Set(a)];
 const face = (m: PublicMember) => m.art ?? m.photo;
 
-function SlideBody({ s, people, featured, all, sub, duck }: { s: Slide; people: PublicMember[]; featured: PublicMember[]; all: PublicMember[]; sub: number; duck: (on: boolean) => void }) {
+function SlideBody({ s, people, featured, all, sub }: { s: Slide; people: PublicMember[]; featured: PublicMember[]; all: PublicMember[]; sub: number }) {
   switch (s.template) {
     case "intro": return <Intro s={s} />;
     case "topword": return <TopWord s={s} />;
-    case "toplist": return playlistSteps(s) ? <Playlist s={s} sub={sub} duck={duck} /> : <TopList s={s} />;
+    case "toplist": return playlistSteps(s) ? <Playlist s={s} sub={sub} /> : <TopList s={s} />;
     case "stickers": return <Stickers s={s} />;
     case "bars": return <Bars s={s} />;
     case "award": return <Award s={s} people={people} />;
@@ -335,17 +334,16 @@ function TopList({ s }: { s: Slide }) {
 
 // Top songs with real sounds, counted down: every "next" reveals the next row up (5 → 1) and plays its
 // sound while the background music goes quiet. Tap a shown row to play it again.
-function Playlist({ s, sub, duck }: { s: Slide; sub: number; duck: (on: boolean) => void }) {
+function Playlist({ s, sub }: { s: Slide; sub: number }) {
   const items = s.items.filter(x => x.title);
   const [again, setAgain] = useState(0);
   const playing = sub > 0 ? items.length - sub : -1;
   useEffect(() => {
     const row = playing >= 0 ? items[playing] : null;
     if (!row?.audio) return;
-    duck(true);
-    const t = setTimeout(() => { stop = playFile(row.audio!, false, undefined, 1, () => duck(false)); }, 350);
+    const t = setTimeout(() => { stop = playFile(row.audio!, false, undefined, 1); }, 350);
     let stop = () => {};
-    return () => { clearTimeout(t); stop(); duck(false); };
+    return () => { clearTimeout(t); stop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, again]);
   return (

@@ -73,7 +73,9 @@ export default function PrizePoster() {
           <div className="prz__sub"><span>Lucky Draw</span></div>
           <ol className="prz__list">
             {list.map((t, i) => {
-              const { icon, label } = split(t.name);
+              const sp = split(t.name);
+              const label = sp.label;
+              const icon = sp.icon || (["🏆", "🥇", "🥈", "🥉", "🎁"][i] ?? "🎁");
               return (
                 <li key={i} className={i === 0 ? "is-top" : ""}>
                   <span className="prz__icon">{icon}</span>
