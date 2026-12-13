@@ -1541,3 +1541,19 @@ body:has(.sp) { background: #ece6f5; }
 .wr__sline--ans { color: #fff; font-weight: 900; text-shadow: 0 0 calc(var(--u) * 3) color-mix(in srgb, var(--a) 60%, transparent); }
 .wr__box.is-q .wr__boxt { opacity: .45; letter-spacing: .1em; }
 .wr__awq { opacity: .45; letter-spacing: .1em; font-weight: 900 !important; }
+
+/* Fit-to-screen wrapper (components/Wrapped.tsx → Fit): same column layout as the slide */
+.wr__fit { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: inherit; width: 100%; flex: none; transform-origin: center center; }
+.wr__slide--chat .wr__fit, .wr__slide--photo .wr__fit, .wr__slide--song .wr__fit { gap: inherit; }
+/* bar chart: labels up to 2 lines so rows keep their height */
+.wr__blabel { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* phones held upright: smaller headline type, bar labels above their bars, smaller faces */
+@container (max-aspect-ratio: 3/4) {
+  .wr__mega { font-size: calc(var(--u) * 8.5); }
+  .wr__giant { font-size: calc(var(--u) * 22); }
+  .wr__brow { grid-template-columns: 1fr; text-align: left; gap: calc(var(--u) * .6); }
+  .wr__bars2 { --h: min(calc(var(--u) * 4.6), calc(var(--u) * 46 / var(--rows))); }
+  .wr__blabel { font-size: calc(var(--u) * 2.6); -webkit-line-clamp: 1; }
+  .wr__slide--outro .wr__mini { width: calc(var(--u) * 8); }
+  .wr__slide--outro .wr__mini small { font-size: calc(var(--u) * 1.9); }
+}

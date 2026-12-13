@@ -161,8 +161,10 @@ export default function Wrapped({ src = "/api/wrapped", brand = "บขย. Wrap
             exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.25 } }}
             transition={{ duration: 0.45, ease: [0.2, 0.8, 0.2, 1] }}
           >
-            <SlideBody s={s} people={s.memberIds.map(id => byId.get(id)).filter(Boolean) as PublicMember[]} featured={featured} all={data.members}
-              sub={sub} />
+            <Fit>
+              <SlideBody s={s} people={s.memberIds.map(id => byId.get(id)).filter(Boolean) as PublicMember[]} featured={featured} all={data.members}
+                sub={sub} />
+            </Fit>
           </motion.section>
         </AnimatePresence>
       </div>
@@ -179,6 +181,31 @@ export default function Wrapped({ src = "/api/wrapped", brand = "บขย. Wrap
       </nav>
     </div>
   );
+}
+
+// Shrinks a slide that would not fit the screen (a long title on a phone, a tall chart on a TV), so nothing
+// is ever cut off. Slides that fit are left at full size.
+function Fit({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [k, setK] = useState(1);
+  useEffect(() => {
+    const el = ref.current; const box = el?.parentElement;
+    if (!el || !box) return;
+    const measure = () => {
+      const cs = getComputedStyle(box);
+      const h = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      const w = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const need = Math.max(el.offsetHeight / h, el.scrollWidth / Math.max(1, el.clientWidth), el.offsetWidth / w);
+      const next = need > 1.01 ? Math.max(0.45, 1 / need) : 1;
+      setK(x => (Math.abs(x - next) > 0.01 ? next : x));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el); ro.observe(box);
+    const t = [300, 1200, 2500, 4500].map(ms => setTimeout(measure, ms));
+    return () => { ro.disconnect(); t.forEach(clearTimeout); };
+  }, [children]);
+  return <div ref={ref} className="wr__fit" style={k < 1 ? { transform: `scale(${k})` } : undefined}>{children}</div>;
 }
 
 function toggleFull() {
