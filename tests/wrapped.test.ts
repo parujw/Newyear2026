@@ -92,4 +92,6 @@ test("Goat mission proof: only uploaded files of real members; photos with one c
   ] }, ["m1"]);
   assert.equal(items.length, 3);
   assert.deepEqual(proofSlides(items).map(s => s.length), [2, 1]);
+  const miss = cleanProofs({ items: [{ member: "m1", kind: "miss", caption: "ภาษาโบราณ", url: "https://evil.example" }, { member: "m1", kind: "miss", caption: " " }] }, ["m1"]);
+  assert.deepEqual(miss, [{ member: "m1", url: "", kind: "miss", caption: "ภาษาโบราณ" }]);
 });

@@ -1745,3 +1745,5 @@ html:has(.pv) body { background: #0d0620; }
 .gs__proofMedia[data-n="3"] img { max-width: 31%; }
 .gs__proofMedia[data-n="4"] img { max-width: 23%; }
 .gs__proofMedia video { height: 100%; max-width: 100%; border-radius: 16px; background: #000; box-shadow: 0 16px 50px #000a; }
+.gs__proof--miss .portrait { width: 30vh; height: 30vh; filter: grayscale(.35); }
+.gs__missStamp { padding: 1vh 4vh; border: 6px solid #ff3b5c; border-radius: 16px; color: #ff3b5c; font: 900 clamp(40px, 10vh, 140px)/1 Kanit, sans-serif; background: #0008; }

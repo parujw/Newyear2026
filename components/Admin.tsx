@@ -1435,7 +1435,7 @@ function RemovePlayer({ players, nick, busy, act }: { players: string[]; nick: (
 }
 
 // ───────── เกมจับแพะ · หลักฐานภารกิจ (shown on /game/screen right after that goat is revealed) ─────────
-type ProofItem = { member: string; url: string; kind: "image" | "video"; caption: string };
+type ProofItem = { member: string; url: string; kind: "image" | "video" | "miss"; caption: string };
 function GoatProofEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) => void }) {
   const [items, setItems] = useState<ProofItem[] | null>(null);
   const [who, setWho] = useState("");
@@ -1468,7 +1468,7 @@ function GoatProofEditor({ st, say }: { st: State; say: (t: string, bad?: boolea
   return (
     <section className="acard">
       <h3>หลักฐานภารกิจแพะ (โชว์บนจอใหญ่ตอนเฉลย)</h3>
-      <p className="muted">อัปโหลดรูป/คลิปที่แพะทำภารกิจ · ตอนเฉลยบน <b>/game/screen</b> พอเปิดการ์ดแพะคนนั้นแล้ว กด → จะโชว์หลักฐานต่อทันที (รูปที่คำบรรยายเหมือนกันขึ้นจอเดียวกัน คลิปเล่นพร้อมเสียง) · ไม่มีใครเห็นนอกจากผู้ดูแลจนกว่าจะเฉลย</p>
+      <p className="muted">อัปโหลดรูป/คลิปที่แพะทำภารกิจ · ภารกิจไหนทำไม่สำเร็จ กด “ภารกิจที่พลาด” แล้วแก้ชื่อภารกิจในช่องคำบรรยาย · ตอนเฉลยบน <b>/game/screen</b> พอเปิดการ์ดแพะคนนั้นแล้ว กด → จะโชว์หลักฐานต่อทันที (รูปที่คำบรรยายเหมือนกันขึ้นจอเดียวกัน คลิปเล่นพร้อมเสียง) · ไม่มีใครเห็นนอกจากผู้ดูแลจนกว่าจะเฉลย</p>
       <div className="arow" style={{ alignItems: "flex-end" }}>
         <label className="afield" style={{ maxWidth: 260 }}><span>หลักฐานของ</span>
           <select value={who} onChange={e => setWho(e.target.value)}>
@@ -1480,13 +1480,16 @@ function GoatProofEditor({ st, say }: { st: State; say: (t: string, bad?: boolea
           + เพิ่มรูป / คลิป (เลือกหลายไฟล์ได้)
           <input type="file" accept="image/*,video/mp4,video/quicktime,.mp4,.mov" multiple hidden disabled={!!busy} onChange={e => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) void add(fs); }} />
         </label>
+        <button type="button" className="abtn abtn--ghost" disabled={!who || !!busy} onClick={() => void store([...items, { member: who, url: "", kind: "miss", caption: "Mission 2 · พูดภาษาโบราณ" }], "เพิ่ม “ภารกิจพลาด” แล้ว")}>+ ภารกิจที่พลาด (ไม่มีไฟล์)</button>
       </div>
       {busy ? <p className="muted"><b>{busy}</b> · อย่าเพิ่งปิดหน้านี้</p> : null}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 10, marginTop: 12 }}>
         {items.map((x, k) => (
           <div key={x.url} style={{ display: "grid", gap: 4 }}>
             <b>{nick(x.member)}</b>
-            {x.kind === "image"
+            {x.kind === "miss"
+              ? <div style={{ width: "100%", aspectRatio: "1", borderRadius: 8, display: "grid", placeItems: "center", background: "#3a1530", color: "#ff8fb8", fontWeight: 800, fontSize: 28 }}>พลาด!</div>
+              : x.kind === "image"
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={x.url} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 8 }} />
               : <video src={x.url + "#t=0.5"} controls preload="metadata" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 8, background: "#000" }} />}

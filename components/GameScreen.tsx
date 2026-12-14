@@ -126,7 +126,7 @@ export default function GameScreen({ start = "game" }: { start?: "game" | "chud"
         setStep(s);
         const sl = slides[s - 1];
         if (sl.kind === "goat") { sfx.drumroll(1.2); setTimeout(() => (goats[sl.k - 1].caught ? sfx.boom() : sfx.chime()), 1200); }
-        else if (sl.kind === "proof") sfx.whoosh();
+        else if (sl.kind === "proof") { if (sl.items[0].kind === "miss") { sfx.whoosh(); setTimeout(() => sfx.boom(), 800); } else sfx.whoosh(); }
         else { sfx.fanfare(); boom.current?.burst({ ms: 5000 }); }
       }
       if (back && step > 0) setStep(step - 1);
@@ -264,6 +264,14 @@ function GoatCard({ k, n, x, m }: { k: number; n: number; x: Result["goats"][num
 // without moving on).
 function ProofSlide({ items, m }: { items: Proof[]; m?: PublicMember }) {
   const video = items[0].kind === "video";
+  if (items[0].kind === "miss") return (
+    <motion.div className="gs__proof gs__proof--miss" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
+      <p className="gs__proofHead">ภารกิจ · <b>{m ? m.nickname : "แพะ"}</b></p>
+      {m ? <Portrait art={m.art} photo={m.photo} alt={fullName(m)} className="portrait--xl" /> : null}
+      <h2>{items[0].caption}</h2>
+      <motion.span className="gs__missStamp" initial={{ scale: 3, opacity: 0, rotate: -20 }} animate={{ scale: 1, opacity: 1, rotate: -8 }} transition={{ delay: 0.8, type: "spring", stiffness: 300, damping: 14 }}>พลาด!</motion.span>
+    </motion.div>
+  );
   return (
     <motion.div className="gs__proof" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: "spring", stiffness: 120, damping: 16 }}>
       <p className="gs__proofHead">หลักฐานภารกิจ · <b>{m ? m.nickname : "แพะ"}</b></p>
