@@ -1,4 +1,4 @@
-import { audit, db, listMembers, now, publicMember } from "@/lib/db";
+import { audit, cached, cacheOn, db, listMembers, now, publicMember } from "@/lib/db";
 import { body, HttpError, json, route, str } from "@/lib/http";
 import { memberId } from "@/lib/auth";
 import { GameError, readGame, results, vote } from "@/lib/goatgame";
@@ -10,8 +10,9 @@ const REF = "meta/goatgame";
 // votes here: only who has voted already (so a name can't be used twice) and, after the reveal, the result.
 export const GET = route(async () => {
   const fs = await db();
-  const [snap, members, me] = await Promise.all([fs.doc(REF).get(), listMembers(fs), memberId()]);
-  const g = readGame(snap.data());
+  const read = () => fs.doc(REF).get().then(s => s.data());
+  const [data, members, me] = await Promise.all([cacheOn() ? cached("goatgame", 4000, read) : read(), listMembers(fs), memberId()]);
+  const g = readGame(data);
   const done = Object.keys(g.votes).filter(id => g.players.includes(id));
   return json({
     phase: g.phase,

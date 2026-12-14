@@ -562,11 +562,29 @@ export async function getMember(fs: Firestore, id: string, tx?: Transaction): Pr
   return s.exists ? toMember(s.id, s.data()!) : null;
 }
 
-export async function listMembers(fs: Firestore, tx?: Transaction): Promise<MemberRow[]> {
+// Short in-process cache for hot, public reads (the free Firestore read quota ran out on the night
+// with ~30 phones polling). Each serverless instance keeps its own copy for a few seconds.
+const memo = new Map<string, { at: number; p: Promise<unknown> }>();
+export function cached<T>(key: string, ms: number, fn: () => Promise<T>): Promise<T> {
+  const hit = memo.get(key);
+  if (hit && Date.now() - hit.at < ms) return hit.p as Promise<T>;
+  const p = fn();
+  p.catch(() => memo.delete(key));
+  memo.set(key, { at: Date.now(), p });
+  return p;
+}
+
+const CACHE_ON = () => !process.env.FIRESTORE_EMULATOR_HOST;
+async function readMembers(fs: Firestore, tx?: Transaction): Promise<MemberRow[]> {
   const q = fs.collection("members");
   const snap = tx ? await tx.get(q) : await q.get();
   return snap.docs.map(d => toMember(d.id, d.data())).sort((a, b) => a.sort - b.sort || a.nickname.localeCompare(b.nickname, "th"));
 }
+export async function listMembers(fs: Firestore, tx?: Transaction): Promise<MemberRow[]> {
+  if (tx || !CACHE_ON()) return readMembers(fs, tx);
+  return cached("members", 30000, () => readMembers(fs));
+}
+export const cacheOn = CACHE_ON;
 
 export async function memberByToken(fs: Firestore, token: string): Promise<MemberRow | null> {
   const snap = await fs.collection("members").where("token", "==", token).limit(1).get();

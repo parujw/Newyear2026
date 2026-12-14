@@ -23,7 +23,7 @@ export default function GoatVote() {
   const load = useCallback(async () => {
     try { setV(await api<View>("/api/game/vote")); setErr(""); } catch (e) { setErr(e instanceof Error ? e.message : "โหลดไม่สำเร็จ"); }
   }, []);
-  useEffect(() => { void load(); const t = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 5000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { void load(); const t = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 10000); return () => clearInterval(t); }, [load]);
   // Start with the signed-in member, or the name last picked on this phone.
   useEffect(() => {
     if (!v || who) return;

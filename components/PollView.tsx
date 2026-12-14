@@ -21,7 +21,7 @@ export default function PollView() {
     let stop = false;
     const load = () => fetch("/api/poll/chudthai/live", { cache: "no-store" }).then(r => r.json()).then(j => { if (!stop) { setD(j); setErr(false); } }).catch(() => setErr(true));
     load();
-    const t = setInterval(load, 3000);
+    const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, 10000);
     return () => { stop = true; clearInterval(t); };
   }, []);
   if (!d) return <main className="pv"><p className="pv__wait">{err ? "โหลดไม่สำเร็จ กำลังลองใหม่…" : "กำลังโหลด…"}</p></main>;
