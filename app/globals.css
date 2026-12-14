@@ -1638,3 +1638,43 @@ body:has(.sp) { background: #ece6f5; }
 .gs__more { margin: .6vw 0 0; color: #cbbcf0; font-size: 1.1vw; }
 .gs__liveQr { display: flex; align-items: center; gap: 1vw; margin-top: 1vw; font-size: 1.1vw; color: #e8dcff; }
 .gs__liveQr img { width: 7vw; height: 7vw; background: #fff; border-radius: 10px; padding: .3vw; }
+
+/* ───────── /pollview · live Chud Thai votes on phones ───────── */
+.pv { min-height: 100dvh; padding: 22px 16px 40px; max-width: 560px; margin: 0 auto; color: #fff; font-family: Sarabun, Kanit, sans-serif; background: radial-gradient(120% 70% at 50% 0%, #4b1d86 0%, #1c0b38 60%, #0d0620 100%); background-attachment: fixed; }
+html:has(.pv) body { background: #0d0620; }
+.pv__head { text-align: center; margin-bottom: 18px; }
+.pv__live { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 6px 14px; border-radius: 99px; background: #ffffff14; font: 600 14px Kanit, sans-serif; color: #f3eaff; }
+.pv__dot { width: 10px; height: 10px; border-radius: 50%; background: #888; }
+.pv__dot.is-on { background: #ff3b5c; animation: pvPulse 1.4s infinite; }
+@keyframes pvPulse { 0% { box-shadow: 0 0 0 0 #ff3b5caa; } 100% { box-shadow: 0 0 0 10px #ff3b5c00; } }
+.pv__head h1 { margin: 12px 0 6px; font: 800 40px/1.1 Kanit, sans-serif; color: #f7d774; text-shadow: 0 4px 24px #0008; }
+.pv__total { margin: 0; font-size: 18px; color: #e8dcff; }
+.pv__total b { display: inline-block; font: 900 30px Kanit, sans-serif; color: #fff; margin: 0 4px; }
+.pv__go { display: inline-block; margin-top: 12px; padding: 12px 20px; border-radius: 99px; background: #f7d774; color: #2a1150; font: 700 16px Kanit, sans-serif; text-decoration: none; }
+.pv__teams { display: grid; gap: 10px; }
+.pv__team { display: grid; grid-template-columns: 76px 1fr auto; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 20px; background: #0007; border: 2px solid color-mix(in srgb, var(--team) 60%, transparent); }
+.pv__photo { width: 76px; height: 76px; padding: 0; border: 3px solid var(--team); border-radius: 16px; overflow: hidden; background: #2a1150; cursor: zoom-in; }
+.pv__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pv__photo span { font: 800 30px Kanit, sans-serif; color: var(--team); }
+.pv__info { min-width: 0; display: grid; gap: 2px; }
+.pv__info b { font: 800 20px Kanit, sans-serif; color: var(--team); }
+.pv__info small { font-size: 13px; color: #e8dcff; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pv__track { height: 10px; border-radius: 99px; background: #ffffff1c; overflow: hidden; margin-top: 6px; }
+.pv__track i { display: block; height: 100%; border-radius: 99px; background: var(--team); }
+.pv__team strong { font: 900 52px/1 Kanit, sans-serif; color: var(--team); min-width: 48px; text-align: right; }
+.pv__units { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 14px 0 0; font-size: 14px; color: #e8dcff; }
+.pv__units span { background: #ffffff14; border-radius: 99px; padding: 4px 12px; }
+.pv__feed { margin-top: 20px; padding: 14px; border-radius: 20px; background: #0006; border: 1px solid #ffffff1e; }
+.pv__feed h2 { margin: 0 0 10px; font: 800 22px Kanit, sans-serif; }
+.pv__feed ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pv__feed li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: #ffffff10; border-left: 5px solid var(--team); font-size: 17px; }
+.pv__who { min-width: 0; display: flex; align-items: baseline; gap: 8px; overflow: hidden; }
+.pv__who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv__who small { color: #cbbcf0; font-size: 13px; white-space: nowrap; }
+.pv__to { font: 800 17px Kanit, sans-serif; color: var(--team); white-space: nowrap; }
+.pv__at { color: #9f90c8; font-size: 12px; }
+.pv__more { display: block; width: 100%; margin-top: 10px; min-height: 44px; border: 0; border-radius: 12px; background: #ffffff18; color: #fff; font: 600 15px Kanit, sans-serif; cursor: pointer; }
+.pv__note { text-align: center; color: #9f90c8; font-size: 13px; margin: 16px 0 0; }
+.pv__wait { text-align: center; color: #e8dcff; padding: 30px 0; }
+.pv__zoom { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: #000d; }
+.pv__zoom img { max-width: 100%; max-height: 100%; border-radius: 12px; }

@@ -545,6 +545,13 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal((await outsider("/api/poll/chudthai", { json: { action: "check", name: "สมชาย ใจดี", unit: "ธม." } })).status, 409);
   assert.equal((await outsider("/api/poll/chudthai", { json: { action: "check", name: "สมชาย ใจดี", unit: "รยย." } })).status, 200, "same nickname, other department");
   assert.equal((await outsider("/api/poll/chudthai", { json: { name: "สมหญิง", unit: "รยย.", team: 1 } })).status, 200);
+  // /pollview: public live count + who voted for which team; never points or the winner
+  const live = await outsider("/api/poll/chudthai/live");
+  assert.equal(live.status, 200);
+  assert.equal(live.data.total, 2);
+  assert.equal(live.data.teams.find(t => t.n === 1).votes, 2);
+  assert.deepEqual(live.data.votes.map(v => v.name).sort(), ["สมชาย ใจดี", "สมหญิง"]);
+  assert.ok(!/points|bonus|total"|winner|score/i.test(JSON.stringify(live.data).replace(/"total":\d+/, "")), "no scores on /pollview");
   let ctv = (await admin("/api/admin/chudthai")).data;
   assert.equal(ctv.votes.length, 2);
   assert.equal(ctv.scores[0].total, 10, "2 votes × 5");
