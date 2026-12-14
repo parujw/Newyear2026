@@ -1,6 +1,6 @@
 "use client";
 // /chudthai/result — the Chud Thai Award announcement on the big screen, Wrapped-style (organizers only).
-// → steps through: title · each team's photo with the people who voted for it · the count, replayed vote by
+// → steps through: title · each team's photo (no votes yet) · the count, replayed vote by
 // vote in the order they came in so teams overtake each other · the winner. Votes only: no bonus missions
 // were played, so bonus points are left out here.
 import { AnimatePresence, motion } from "framer-motion";
@@ -110,7 +110,7 @@ export default function ChudThaiResult() {
             </div>
           </motion.section>
         ) : step.kind === "photo" ? (
-          <PhotoSlide key={"p" + step.team} t={tOf(step.team!)} src={d.photos[String(step.team)]} votes={order.filter(v => v.team === step.team)} />
+          <PhotoSlide key={"p" + step.team} t={tOf(step.team!)} src={d.photos[String(step.team)]} />
         ) : step.kind === "winner" ? (
           <motion.section key="win" className="cr__win" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             {winner ? (() => {
@@ -176,7 +176,8 @@ export default function ChudThaiResult() {
   );
 }
 
-function PhotoSlide({ t, src, votes }: { t: (typeof TEAMS)[number]; src: string; votes: Vote[] }) {
+// No votes here: who voted for whom only comes out in the race.
+function PhotoSlide({ t, src }: { t: (typeof TEAMS)[number]; src: string }) {
   return (
     <motion.section className="cr__photo" style={{ ["--team" as string]: t.color }} initial={{ opacity: 0, x: 80 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -80 }} transition={{ type: "spring", stiffness: 90, damping: 18 }}>
       <motion.div className="cr__frame" initial={{ scale: 0.85, rotate: -4 }} animate={{ scale: 1, rotate: -1.5 }} transition={{ type: "spring", stiffness: 80, damping: 12 }}>
@@ -187,17 +188,6 @@ function PhotoSlide({ t, src, votes }: { t: (typeof TEAMS)[number]; src: string;
         <motion.p className="cr__kicker" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}>ผลงานทีม</motion.p>
         <motion.h2 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>ทีม {t.n}</motion.h2>
         <motion.p className="cr__name" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }}>{t.name}</motion.p>
-        {votes.length ? (
-          <>
-            <motion.p className="cr__fans" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }}>เสียงเชียร์จาก</motion.p>
-            <ul className="cr__chips">
-              {votes.slice(0, 24).map((v, k) => (
-                <motion.li key={v.unit + v.name} initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 1.2 + k * 0.12, type: "spring" }}>{v.name} <small>{v.unit}</small></motion.li>
-              ))}
-              {votes.length > 24 ? <li>+{votes.length - 24} คน</li> : null}
-            </ul>
-          </>
-        ) : null}
       </div>
     </motion.section>
   );
