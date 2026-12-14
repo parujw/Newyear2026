@@ -8,6 +8,7 @@ import { Goat } from "./Goat";
 import { Confetti, type ConfettiHandle } from "./Confetti";
 import { sfx } from "./sound";
 import { LiveGoat } from "./ui";
+import { proofSlides, type Proof } from "@/lib/goatproof";
 
 type Result = { tally: { id: string; votes: number }[]; goats: { id: string; mission: string; votes: number; caught: boolean }[]; allCaught: boolean; winners: string[] };
 type GameView = { phase: "off" | "playing" | "voting" | "revealed"; goatCount: number; players: string[]; seen: number; voted: number; result: Result | null; members: PublicMember[] };
@@ -79,7 +80,8 @@ export default function GameScreen({ start = "game" }: { start?: "game" | "chud"
   const [ct, setCt] = useState<CT | null>(null);
   const [err, setErr] = useState<number | null>(null);
   const [mode, setMode] = useState<"game" | "chud">(start);
-  const [step, setStep] = useState(0);     // reveal: 0 = title, 1..n = goat k, n+1 = outcome
+  const [step, setStep] = useState(0);     // reveal: 0 = title, then slides[step - 1] (goat, its proof, …, outcome)
+  const [proofs, setProofs] = useState<Proof[]>([]);
   const [ctStep, setCtStep] = useState(0); // chud thai: 0 = rules, 1 = photos, 2 = live votes, 3 = scores, 4 = winner
   const boom = useRef<ConfettiHandle>(null);
 
@@ -87,12 +89,20 @@ export default function GameScreen({ start = "game" }: { start?: "game" | "chud"
     try {
       const [a, b] = await Promise.all([api<GameView>("/api/admin/game"), api<CT>("/api/admin/chudthai")]);
       setG(a); setCt(b); setErr(null);
+      if (a.phase === "revealed") api<{ items: Proof[] }>("/api/admin/goatproof").then(d => setProofs(d.items)).catch(() => {});
     } catch (e) { setErr(e instanceof ApiError ? e.status : 0); }
   }, []);
   useEffect(() => { void load(); const t = setInterval(() => void load(), 2500); return () => clearInterval(t); }, [load]);
 
   const goats = g?.result?.goats ?? [];
-  const last = goats.length + 1;
+  // Each goat's card, then the proof of their mission (photos / clips from Admin), then the outcome.
+  type Slide = { kind: "goat"; k: number } | { kind: "proof"; k: number; items: Proof[] } | { kind: "end" };
+  const slides: Slide[] = [
+    ...goats.flatMap((x, i): Slide[] => [{ kind: "goat", k: i + 1 }, ...proofSlides(proofs.filter(p => p.member === x.id)).map(items => ({ kind: "proof" as const, k: i + 1, items }))]),
+    { kind: "end" },
+  ];
+  const last = slides.length;
+  const cur = step ? slides[step - 1] : null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const k = e.key;
@@ -114,14 +124,16 @@ export default function GameScreen({ start = "game" }: { start?: "game" | "chud"
       if (fwd && step < last) {
         const s = step + 1;
         setStep(s);
-        if (s <= goats.length) { sfx.drumroll(1.2); setTimeout(() => (goats[s - 1].caught ? sfx.boom() : sfx.chime()), 1200); }
+        const sl = slides[s - 1];
+        if (sl.kind === "goat") { sfx.drumroll(1.2); setTimeout(() => (goats[sl.k - 1].caught ? sfx.boom() : sfx.chime()), 1200); }
+        else if (sl.kind === "proof") sfx.whoosh();
         else { sfx.fanfare(); boom.current?.burst({ ms: 5000 }); }
       }
       if (back && step > 0) setStep(step - 1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, ctStep, ct?.winner, g?.phase, step, last, goats]);
+  }, [mode, ctStep, ct?.winner, g?.phase, step, last, goats, slides]);
 
   if (err === 401) return <main className="gs gs--msg"><b>หน้านี้สำหรับทีมจัดงาน</b><p>เปิดลิงก์ผู้ดูแลบนเครื่องนี้ก่อน แล้วกลับมาที่หน้านี้</p></main>;
   if (!g) return <main className="gs gs--msg"><p>{err !== null ? "โหลดไม่สำเร็จ กำลังลองใหม่…" : "กำลังโหลด…"}</p></main>;
@@ -196,8 +208,10 @@ export default function GameScreen({ start = "game" }: { start?: "game" | "chud"
                 <h1>ใครคือแพะ?</h1>
                 <p className="gs__sub">โหวตครบแล้ว {g.voted}/{n} คน · กด → เพื่อเฉลยทีละตัว</p>
               </motion.div>
-            ) : step <= goats.length ? (
-              <GoatCard key={"g" + step} k={step} n={goats.length} x={goats[step - 1]} m={byId.get(goats[step - 1].id)} />
+            ) : cur?.kind === "goat" ? (
+              <GoatCard key={"g" + step} k={cur.k} n={goats.length} x={goats[cur.k - 1]} m={byId.get(goats[cur.k - 1].id)} />
+            ) : cur?.kind === "proof" ? (
+              <ProofSlide key={"p" + step} items={cur.items} m={byId.get(goats[cur.k - 1].id)} />
             ) : (
               <motion.div key="end" className="gs__end" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }}>
                 <h1>{g.result!.allCaught ? "จับแพะได้ครบ!" : "แพะรอด!"}</h1>
@@ -242,6 +256,26 @@ function GoatCard({ k, n, x, m }: { k: number; n: number; x: Result["goats"][num
       <motion.span className="gs__stamp" initial={{ scale: 3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 1.2, type: "spring", stiffness: 300, damping: 14 }}>
         {x.caught ? `ถูกจับ! (${x.votes} โหวต)` : `รอด! (${x.votes} โหวต)`}
       </motion.span>
+    </motion.div>
+  );
+}
+
+// Proof of a goat's mission: the photos side by side, or the clip (plays with sound; click it to pause
+// without moving on).
+function ProofSlide({ items, m }: { items: Proof[]; m?: PublicMember }) {
+  const video = items[0].kind === "video";
+  return (
+    <motion.div className="gs__proof" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ type: "spring", stiffness: 120, damping: 16 }}>
+      <p className="gs__proofHead">หลักฐานภารกิจ · <b>{m ? m.nickname : "แพะ"}</b></p>
+      {items[0].caption ? <h2>{items[0].caption}</h2> : null}
+      <div className={"gs__proofMedia" + (video ? " is-video" : "")} data-n={items.length}>
+        {video ? (
+          <video src={items[0].url} autoPlay controls playsInline onClick={e => e.stopPropagation()} />
+        ) : items.map((x, i) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <motion.img key={x.url} src={x.url} alt="" initial={{ opacity: 0, y: 40, rotate: i % 2 ? 4 : -4 }} animate={{ opacity: 1, y: 0, rotate: i % 2 ? 1.5 : -1.5 }} transition={{ delay: 0.3 + i * 0.5, type: "spring", stiffness: 110, damping: 13 }} />
+        ))}
+      </div>
     </motion.div>
   );
 }

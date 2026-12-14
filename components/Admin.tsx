@@ -1434,6 +1434,76 @@ function RemovePlayer({ players, nick, busy, act }: { players: string[]; nick: (
   );
 }
 
+// ───────── เกมจับแพะ · หลักฐานภารกิจ (shown on /game/screen right after that goat is revealed) ─────────
+type ProofItem = { member: string; url: string; kind: "image" | "video"; caption: string };
+function GoatProofEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) => void }) {
+  const [items, setItems] = useState<ProofItem[] | null>(null);
+  const [who, setWho] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState("");
+  useEffect(() => { api<{ items: ProofItem[] }>("/api/admin/goatproof").then(d => setItems(d.items)).catch(e => say(e.message, true)); }, [say]);
+  if (!items) return <section className="acard"><p>กำลังโหลด…</p></section>;
+  const nick = (id: string) => st.members.find(m => m.id === id)?.nickname ?? "?";
+  const store = async (next: ProofItem[], ok = "บันทึกแล้ว") => {
+    try { const d = await api<{ items: ProofItem[] }>("/api/admin/goatproof", { method: "PUT", json: { items: next } }); setItems(d.items); setDirty(false); say(ok); }
+    catch (e) { say(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ", true); }
+  };
+  const add = async (files: File[]) => {
+    if (!who) { say("เลือกก่อนว่าเป็นหลักฐานของใคร", true); return; }
+    const added: ProofItem[] = [];
+    try {
+      for (let k = 0; k < files.length; k++) {
+        const f = files[k]; const video = typeOf(f).startsWith("video/");
+        setBusy(`กำลังอัปโหลด ${k + 1}/${files.length}`);
+        const url = await upload(f, pct => setBusy(`กำลังอัปโหลด ${k + 1}/${files.length} · ${pct}%`), 2048);
+        added.push({ member: who, url, kind: video ? "video" : "image", caption: video ? "Mission 2 · พูดภาษาโบราณ" : "Mission 1 · Photobomb" });
+      }
+    } catch (e) { say(e instanceof Error ? e.message : "อัปโหลดไม่สำเร็จ", true); }
+    finally {
+      setBusy("");
+      if (added.length) await store([...items, ...added], `เพิ่มหลักฐาน ${added.length} ไฟล์แล้ว`);
+    }
+  };
+  const move = (k: number, d: number) => { const b = [...items]; const j = k + d; if (j < 0 || j >= b.length) return; [b[k], b[j]] = [b[j], b[k]]; setItems(b); setDirty(true); };
+  return (
+    <section className="acard">
+      <h3>หลักฐานภารกิจแพะ (โชว์บนจอใหญ่ตอนเฉลย)</h3>
+      <p className="muted">อัปโหลดรูป/คลิปที่แพะทำภารกิจ · ตอนเฉลยบน <b>/game/screen</b> พอเปิดการ์ดแพะคนนั้นแล้ว กด → จะโชว์หลักฐานต่อทันที (รูปที่คำบรรยายเหมือนกันขึ้นจอเดียวกัน คลิปเล่นพร้อมเสียง) · ไม่มีใครเห็นนอกจากผู้ดูแลจนกว่าจะเฉลย</p>
+      <div className="arow" style={{ alignItems: "flex-end" }}>
+        <label className="afield" style={{ maxWidth: 260 }}><span>หลักฐานของ</span>
+          <select value={who} onChange={e => setWho(e.target.value)}>
+            <option value="">— เลือกสมาชิก —</option>
+            {st.members.map(m => <option key={m.id} value={m.id}>{m.nickname}</option>)}
+          </select>
+        </label>
+        <label className="abtn" style={{ display: "inline-flex", opacity: who ? 1 : 0.5 }}>
+          + เพิ่มรูป / คลิป (เลือกหลายไฟล์ได้)
+          <input type="file" accept="image/*,video/mp4,video/quicktime,.mp4,.mov" multiple hidden disabled={!!busy} onChange={e => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) void add(fs); }} />
+        </label>
+      </div>
+      {busy ? <p className="muted"><b>{busy}</b> · อย่าเพิ่งปิดหน้านี้</p> : null}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 10, marginTop: 12 }}>
+        {items.map((x, k) => (
+          <div key={x.url} style={{ display: "grid", gap: 4 }}>
+            <b>{nick(x.member)}</b>
+            {x.kind === "image"
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={x.url} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 8 }} />
+              : <video src={x.url + "#t=0.5"} controls preload="metadata" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 8, background: "#000" }} />}
+            <input placeholder="คำบรรยาย" value={x.caption} maxLength={120} onChange={e => { setItems(items.map((y, j) => (j === k ? { ...y, caption: e.target.value } : y))); setDirty(true); }} />
+            <div className="arow" style={{ gap: 4 }}>
+              <button type="button" className="abtn abtn--ghost" disabled={!k} onClick={() => move(k, -1)}>←</button>
+              <button type="button" className="abtn abtn--ghost" disabled={k === items.length - 1} onClick={() => move(k, 1)}>→</button>
+              <button type="button" className="abtn abtn--ghost" onClick={() => confirm("ลบหลักฐานนี้?") && void store(items.filter((_, j) => j !== k), "ลบแล้ว")}>ลบ</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      {items.length ? <div className="arow"><button type="button" className="abtn" disabled={!dirty || !!busy} onClick={() => void store(items)}>{dirty ? "บันทึกคำบรรยาย / ลำดับ" : "บันทึกแล้ว"}</button></div> : null}
+    </section>
+  );
+}
+
 function GameEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) => void }) {
   const [g, setG] = useState<GView | null>(null);
   const [count, setCount] = useState(2);
@@ -1513,6 +1583,8 @@ function GameEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =>
           </div>
         ) : null}
       </section>
+
+      <GoatProofEditor st={st} say={say} />
 
       <section className="acard">
         <h3>ตั้งค่า {off ? "" : "(ล็อกแล้ว เพราะเกมเริ่มแล้ว)"}</h3>

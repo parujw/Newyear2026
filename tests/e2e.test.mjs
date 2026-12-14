@@ -317,6 +317,10 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal(ph.data.montages.length, 0);
   // สคริปพิธีกร: organizers only
   assert.equal((await people[1].c("/api/admin/mcscript")).status, 401);
+  // goat mission proof is admin only (it says who the goat is)
+  assert.equal((await people[1].c("/api/admin/goatproof")).status, 401);
+  assert.equal((await people[1].c("/api/admin/goatproof", { method: "PUT", json: { items: [] } })).status, 401);
+  assert.deepEqual((await admin("/api/admin/goatproof", { method: "PUT", json: { items: [{ member: people[1].id ?? "x", url: "https://evil.example/a.jpg" }] } })).data.items, []);
   const mc0 = (await admin("/api/admin/mcscript")).data;
   assert.match(mc0.text, /วาระที่ 3/);
   assert.ok(!/ไต้ฝุ่น|เติ้ล/.test(mc0.text), "no goat names in the MC script");

@@ -79,3 +79,17 @@ test("photos: only our own uploaded files, captions trimmed", async () => {
   assert.deepEqual(p.montages, [{ url: id, title: "วิดีโอ", size: 1235 }]);
   assert.deepEqual(p.items, [{ url: id, kind: "video", caption: "a b" }]);
 });
+
+test("Goat mission proof: only uploaded files of real members; photos with one caption share a slide", async () => {
+  const { cleanProofs, proofSlides } = await import("../lib/goatproof.ts");
+  const B = A.replace(/1$/, "2"), C = A.replace(/1$/, "3");
+  const items = cleanProofs({ items: [
+    { member: "m1", url: A, kind: "image", caption: "Photobomb" },
+    { member: "m1", url: B, kind: "image", caption: " Photobomb " },
+    { member: "m1", url: C, kind: "video", caption: "ภาษาโบราณ" },
+    { member: "nobody", url: A, kind: "image" },
+    { member: "m1", url: "https://evil.example/x.jpg" },
+  ] }, ["m1"]);
+  assert.equal(items.length, 3);
+  assert.deepEqual(proofSlides(items).map(s => s.length), [2, 1]);
+});
