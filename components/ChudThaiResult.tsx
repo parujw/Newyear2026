@@ -1,7 +1,8 @@
 "use client";
 // /chudthai/result — the Chud Thai Award announcement on the big screen, Wrapped-style (organizers only).
 // → steps through: title · each team's photo with the people who voted for it · the count, replayed vote by
-// vote in the order they came in so teams overtake each other · bonus missions · the winner.
+// vote in the order they came in so teams overtake each other · the winner. Votes only: no bonus missions
+// were played, so bonus points are left out here.
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TEAMS } from "@/lib/teams";
@@ -12,10 +13,9 @@ import { sfx } from "./sound";
 type Vote = { name: string; unit: string; team: number; at: string | null };
 type CT = {
   photos: Record<string, string>; winner: number | null; votePoints: number;
-  scores: { team: number; votes: number; votePoints: number; bonus: number; total: number; bonuses: { label: string; points: number }[] }[];
   votes: Vote[];
 };
-type Step = "title" | "photo" | "race" | "bonus" | "winner";
+type Step = "title" | "photo" | "race" | "winner";
 
 export default function ChudThaiResult() {
   const [live, setLive] = useState<CT | null>(null);
@@ -23,7 +23,6 @@ export default function ChudThaiResult() {
   const [err, setErr] = useState<number | null>(null);
   const [i, setI] = useState(0);
   const [shown, setShown] = useState(0);   // votes counted so far in the race
-  const [bonusN, setBonusN] = useState(0); // bonus awards added so far
   const boom = useRef<ConfettiHandle>(null);
 
   const load = useCallback(async () => {
@@ -35,24 +34,22 @@ export default function ChudThaiResult() {
   const d = snap ?? live;
   const teams = useMemo(() => TEAMS.filter(t => d?.photos[String(t.n)]), [d]);
   const steps = useMemo<{ kind: Step; team?: number }[]>(
-    () => [{ kind: "title" }, ...teams.map(t => ({ kind: "photo" as const, team: t.n })), { kind: "race" }, { kind: "bonus" }, { kind: "winner" }],
+    () => [{ kind: "title" }, ...teams.map(t => ({ kind: "photo" as const, team: t.n })), { kind: "race" }, { kind: "winner" }],
     [teams],
   );
   const step = steps[Math.min(i, steps.length - 1)];
 
   // Votes oldest first: the race replays them in the order they came in.
   const order = useMemo(() => [...(d?.votes ?? [])].sort((a, b) => (a.at ?? "").localeCompare(b.at ?? "")), [d]);
-  const awards = useMemo(() => (d?.scores ?? []).flatMap(s => s.bonuses.map(b => ({ team: s.team, ...b }))), [d]);
   const pts = useMemo(() => {
-    const p = new Map<number, { votes: number; bonus: number }>(teams.map(t => [t.n, { votes: 0, bonus: 0 }]));
-    for (const v of order.slice(0, shown)) { const x = p.get(v.team); if (x) x.votes++; }
-    for (const a of awards.slice(0, bonusN)) { const x = p.get(a.team); if (x) x.bonus += a.points; }
+    const p = new Map<number, number>(teams.map(t => [t.n, 0]));
+    for (const v of order.slice(0, shown)) if (p.has(v.team)) p.set(v.team, p.get(v.team)! + 1);
     return p;
-  }, [teams, order, shown, awards, bonusN]);
+  }, [teams, order, shown]);
   const vp = d?.votePoints ?? 1;
-  const total = (n: number) => { const x = pts.get(n)!; return x.votes * vp + x.bonus; };
+  const total = (n: number) => (pts.get(n) ?? 0) * vp;
   const ranked = [...teams].sort((a, b) => total(b.n) - total(a.n) || a.n - b.n);
-  const final = (d?.scores ?? []).filter(s => teams.some(t => t.n === s.team)).sort((a, b) => b.total - a.total);
+  const final = teams.map(t => ({ team: t.n, total: order.filter(v => v.team === t.n).length * vp })).sort((a, b) => b.total - a.total);
   // The top score wins; the winner picked in Admin only settles a tie at the top.
   const top = final.filter(s => s.total === final[0]?.total);
   const winner = top.length === 1 ? top[0].team : top.some(s => s.team === d?.winner) ? d!.winner : null;
@@ -64,25 +61,18 @@ export default function ChudThaiResult() {
     const t = setTimeout(() => { setShown(s => s + 1); sfx.tick(shown); if (shown + 1 === order.length) setTimeout(() => sfx.chime(), 300); }, shown === 0 ? 1200 : ms);
     return () => clearTimeout(t);
   }, [step.kind, shown, order.length]);
-  // Bonus: one award every 2 seconds.
-  useEffect(() => {
-    if (step.kind !== "bonus" || bonusN >= awards.length) return;
-    const t = setTimeout(() => { setBonusN(n => n + 1); sfx.boom(); }, bonusN === 0 ? 1400 : 2200);
-    return () => clearTimeout(t);
-  }, [step.kind, bonusN, awards.length]);
 
   const go = useCallback((dir: 1 | -1) => {
     const n = Math.max(0, Math.min(steps.length - 1, i + dir));
     if (n === i) return;
     const k = steps[n].kind;
     if (dir === 1) {
-      if (k === "race") { setSnap(live); setShown(0); setBonusN(0); sfx.drumroll(1.2); }
-      else if (k === "bonus") { setShown(order.length); sfx.whoosh(); }
-      else if (k === "winner") { setShown(order.length); setBonusN(awards.length); sfx.drumroll(1.6); setTimeout(() => { sfx.fanfare(); boom.current?.burst({ ms: 6000 }); }, 1700); }
+      if (k === "race") { setSnap(live); setShown(0); sfx.drumroll(1.2); }
+      else if (k === "winner") { setShown(order.length); sfx.drumroll(1.6); setTimeout(() => { sfx.fanfare(); boom.current?.burst({ ms: 6000 }); }, 1700); }
       else sfx.whoosh();
-    } else if (steps[n].kind !== "race" && steps[n].kind !== "bonus" && n < steps.findIndex(s => s.kind === "race")) setSnap(null);
+    } else if (n < steps.findIndex(s => s.kind === "race")) setSnap(null);
     setI(n);
-  }, [i, steps, live, order.length, awards.length]);
+  }, [i, steps, live, order.length]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -102,7 +92,6 @@ export default function ChudThaiResult() {
   const tOf = (n: number) => TEAMS.find(t => t.n === n)!;
   const max = Math.max(1, ...teams.map(t => total(t.n)));
   const cur = step.kind === "race" ? order[shown - 1] : null;
-  const award = step.kind === "bonus" ? awards[bonusN - 1] : null;
 
   return (
     <main className="cr" onClick={() => go(1)}>
@@ -135,7 +124,7 @@ export default function ChudThaiResult() {
                   </motion.div>
                   <motion.h1 style={{ color: t.color }} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 2.3 }}>ทีม {t.n}</motion.h1>
                   <motion.p className="cr__winName" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2.6 }}>{t.name}</motion.p>
-                  {s ? <motion.p className="cr__winPts" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 3, type: "spring" }}><b>{s.total}</b> คะแนน</motion.p> : null}
+                  {s ? <motion.p className="cr__winPts" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 3, type: "spring" }}><b>{s.total / vp}</b> เสียง · <b>{s.total}</b> คะแนน</motion.p> : null}
                 </>
               );
             })() : (
@@ -147,12 +136,8 @@ export default function ChudThaiResult() {
           </motion.section>
         ) : (
           <motion.section key="race" className="cr__race" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <h2>{step.kind === "race" ? "นับคะแนนโหวต" : "คะแนนภารกิจพิเศษ"}</h2>
-            <p className="cr__count">
-              {step.kind === "race"
-                ? <>นับแล้ว <b>{shown}</b> / {order.length} เสียง · เสียงละ {vp} คะแนน</>
-                : awards.length ? <>ภารกิจพิเศษ <b>{bonusN}</b> / {awards.length}</> : <>ไม่มีคะแนนพิเศษ</>}
-            </p>
+            <h2>นับคะแนนโหวต</h2>
+            <p className="cr__count">นับแล้ว <b>{shown}</b> / {order.length} เสียง · เสียงละ {vp} คะแนน</p>
             <div className="cr__board">
               {ranked.map((t, k) => {
                 const v = total(t.n);
@@ -177,11 +162,8 @@ export default function ChudThaiResult() {
                   <motion.p key={"v" + shown} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} style={{ ["--team" as string]: tOf(cur.team).color }}>
                     {cur.name} <small>{cur.unit}</small> → <b>ทีม {cur.team}</b>
                   </motion.p>
-                ) : award ? (
-                  <motion.p key={"b" + bonusN} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} style={{ ["--team" as string]: tOf(award.team).color }}>
-                    <b>ทีม {award.team}</b> · {award.label} <b>+{award.points}</b>
-                  </motion.p>
-                ) : step.kind === "race" && shown >= order.length ? (
+
+                ) : shown >= order.length ? (
                   <motion.p key="done" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>นับครบแล้ว! กด → ต่อ</motion.p>
                 ) : null}
               </AnimatePresence>
