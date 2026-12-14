@@ -70,3 +70,12 @@ test("quiz reveal: question slides take one press, lists one press per row", asy
   assert.equal(titleIsQuestion(""), true);
   assert.equal(titleIsQuestion("Sustainability Spark 2027"), false, "the meeting name is the answer");
 });
+
+test("photos: only our own uploaded files, captions trimmed", async () => {
+  const { cleanPhotos, PHOTO_TITLE } = await import("../lib/photos.ts");
+  const id = "/api/assets/0f8b2a3c-1111-4222-8333-444455556666";
+  const p = cleanPhotos({ montages: [{ url: id, title: "  วิดีโอ  ", size: 1234.6 }, { url: "https://evil.example/x.mp4" }], items: [{ url: id, kind: "video", caption: "a\n  b" }, { url: "javascript:alert(1)", kind: "image" }] });
+  assert.equal(p.title, PHOTO_TITLE);
+  assert.deepEqual(p.montages, [{ url: id, title: "วิดีโอ", size: 1235 }]);
+  assert.deepEqual(p.items, [{ url: id, kind: "video", caption: "a b" }]);
+});

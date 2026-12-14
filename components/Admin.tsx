@@ -30,7 +30,7 @@ type State = {
   event: EventSettings; library: LibraryItem[]; uploads: { url: string; type: string; at: string }[];
   audit: AuditRow[]; budget: BudgetRow[];
 };
-type Tab = "overview" | "members" | "teams" | "event" | "draw" | "lucky" | "game" | "wrapped" | "meeting" | "mc" | "budget" | "log";
+type Tab = "overview" | "members" | "teams" | "event" | "draw" | "lucky" | "game" | "wrapped" | "meeting" | "mc" | "photos" | "budget" | "log";
 
 const PHASE_TH: Record<Phase, string> = {
   open: "เปิดให้จับอยู่", closed: "พักการจับฉลาก", matched: "พักการจับฉลาก", revealing: "พักการจับฉลาก", ended: "พักการจับฉลาก",
@@ -38,18 +38,18 @@ const PHASE_TH: Record<Phase, string> = {
 const baht = (n: number) => n.toLocaleString("th-TH", { maximumFractionDigits: 2 }) + " บาท";
 const when = (d: string | null) => (d ? new Date(d).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "short", timeStyle: "short" }) : "—");
 
-// Shrinks an image in the browser before upload (max 1000 px, JPEG).
-async function shrink(file: File): Promise<Blob> {
+// Shrinks an image in the browser before upload (max 1000 px, JPEG; gallery photos keep 2560 px).
+async function shrink(file: File, max = 1000): Promise<Blob> {
   const bmp = await createImageBitmap(file).catch(() => null);
   if (!bmp) return file;
-  const s = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+  const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const cv = document.createElement("canvas");
   cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
   cv.getContext("2d")?.drawImage(bmp, 0, 0, cv.width, cv.height);
   return new Promise(res => cv.toBlob(b => res(b ?? file), "image/jpeg", 0.86));
 }
 // Some phones give .m4a/.mp3 files no type; work it out from the name.
-const typeOf = (f: File) => f.type || (/\.m4a$/i.test(f.name) ? "audio/mp4" : /\.mp3$/i.test(f.name) ? "audio/mpeg" : /\.gif$/i.test(f.name) ? "image/gif" : "");
+const typeOf = (f: File) => f.type || (/\.m4a$/i.test(f.name) ? "audio/mp4" : /\.mp3$/i.test(f.name) ? "audio/mpeg" : /\.gif$/i.test(f.name) ? "image/gif" : /\.mp4$/i.test(f.name) ? "video/mp4" : /\.mov$/i.test(f.name) ? "video/quicktime" : "");
 async function send(fd: FormData): Promise<{ id?: string; url?: string }> {
   const r = await fetch("/api/admin/upload", { method: "POST", body: fd, credentials: "same-origin" });
   const d = await r.json().catch(() => ({}));
@@ -58,10 +58,10 @@ async function send(fd: FormData): Promise<{ id?: string; url?: string }> {
 }
 // Photos are shrunk; GIFs (moving stickers) and sounds go up as they are. A big file (a whole song)
 // goes up in slices, one request each.
-async function upload(file: File, onProgress?: (pct: number) => void): Promise<string> {
+async function upload(file: File, onProgress?: (pct: number) => void, maxPx = 1000): Promise<string> {
   const type = typeOf(file);
   if (type.startsWith("image/") && type !== "image/gif") {
-    const fd = new FormData(); fd.append("file", await shrink(file), "upload.jpg");
+    const fd = new FormData(); fd.append("file", await shrink(file, maxPx), "upload.jpg");
     return (await send(fd)).url!;
   }
   if (file.size <= SLICE) {
@@ -104,7 +104,7 @@ export default function Admin() {
   if (authed === false) return <Login onIn={() => void load()} />;
   if (!st) return <div className="adm adm--boot">กำลังโหลด…</div>;
 
-  const tabs: [Tab, string][] = [["overview", "ภาพรวม"], ["members", "สมาชิก"], ["teams", "ทีมแพะ"], ["event", "ข้อมูลงาน"], ["draw", "จับฉลาก"], ["lucky", "Lucky Draw"], ["game", "เกมจับแพะ · Chud Thai"], ["wrapped", "Wrapped 2026"], ["meeting", "ประชุมฝ่าย"], ["mc", "สคริปพิธีกร"], ["budget", "งบประมาณ"], ["log", "Audit Log"]];
+  const tabs: [Tab, string][] = [["overview", "ภาพรวม"], ["members", "สมาชิก"], ["teams", "ทีมแพะ"], ["event", "ข้อมูลงาน"], ["draw", "จับฉลาก"], ["lucky", "Lucky Draw"], ["game", "เกมจับแพะ · Chud Thai"], ["wrapped", "Wrapped 2026"], ["meeting", "ประชุมฝ่าย"], ["mc", "สคริปพิธีกร"], ["photos", "ประมวลภาพ"], ["budget", "งบประมาณ"], ["log", "Audit Log"]];
   return (
     <div className="adm">
       <header className="adm__bar">
@@ -125,6 +125,7 @@ export default function Admin() {
           tab === "wrapped" ? <WrappedEditor key="wrapped" st={st} say={say} /> :
           tab === "meeting" ? <WrappedEditor key="meeting" kind="meeting" st={st} say={say} /> :
           tab === "mc" ? <McScript say={say} /> :
+          tab === "photos" ? <PhotosEditor say={say} /> :
           tab === "budget" ? <Budget st={st} run={run} /> :
           <Log rows={st.audit} />}
       </main>
@@ -1081,6 +1082,95 @@ function WrappedEditor({ st, say, kind = "wrapped" }: { st: State; say: (t: stri
         ))}
       </section>
     </>
+  );
+}
+
+// ───────── ประมวลภาพ (/photo): montage video + gallery ─────────
+type PhotosData = { title: string; note: string; montages: { url: string; title: string; size: number }[]; items: { url: string; kind: "image" | "video"; caption: string }[] };
+function PhotosEditor({ say }: { say: (t: string, bad?: boolean) => void }) {
+  const [p, setP] = useState<PhotosData | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState("");
+  useEffect(() => { api<PhotosData>("/api/photos").then(setP).catch(e => say(e.message, true)); }, [say]);
+  if (!p) return <div className="acard">กำลังโหลด…</div>;
+  const edit = (next: PhotosData) => { setP(next); setDirty(true); };
+  const store = async (next: PhotosData, ok = "บันทึกแล้ว") => {
+    try { const d = await api<PhotosData>("/api/admin/photos", { method: "PUT", json: next }); setP(d); setDirty(false); say(ok); }
+    catch (e) { say(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ", true); }
+  };
+  const addMontage = async (f: File) => {
+    setBusy("กำลังอัปโหลดวิดีโอ 0%");
+    try {
+      const url = await upload(f, pct => setBusy(`กำลังอัปโหลดวิดีโอ ${pct}%`));
+      await store({ ...p, montages: [...p.montages, { url, title: "ประมวลภาพ", size: f.size }] }, "อัปโหลดวิดีโอแล้ว");
+    } catch (e) { say(e instanceof Error ? e.message : "อัปโหลดไม่สำเร็จ", true); }
+    finally { setBusy(""); }
+  };
+  const addItems = async (files: File[]) => {
+    const added: PhotosData["items"] = [];
+    try {
+      for (let k = 0; k < files.length; k++) {
+        const f = files[k]; const video = typeOf(f).startsWith("video/");
+        setBusy(`กำลังอัปโหลด ${k + 1}/${files.length}`);
+        added.push({ url: await upload(f, pct => setBusy(`กำลังอัปโหลด ${k + 1}/${files.length} · ${pct}%`), 2560), kind: video ? "video" : "image", caption: "" });
+      }
+    } catch (e) { say(e instanceof Error ? e.message : "อัปโหลดไม่สำเร็จ", true); }
+    finally {
+      setBusy("");
+      if (added.length) await store({ ...p, items: [...p.items, ...added] }, `เพิ่ม ${added.length} ไฟล์แล้ว`);
+    }
+  };
+  const move = <T,>(a: T[], k: number, d: number) => { const b = [...a]; const j = k + d; if (j < 0 || j >= b.length) return b; [b[k], b[j]] = [b[j], b[k]]; return b; };
+  return (
+    <section className="acard">
+      <h2>ประมวลภาพ (หน้า /photo)</h2>
+      <p className="muted">สมาชิกเปิด <a href="/photo" target="_blank" rel="noreferrer">/photo</a> ดูวิดีโอและดาวน์โหลดได้ (ต้องเปิดลิงก์ส่วนตัวก่อน คนนอกเข้าไม่ได้) · วิดีโอไม่เกิน 300 MB, MP4 เล่นได้ทุกเครื่อง</p>
+      <div className="arow">
+        <label className="afield" style={{ flex: 1 }}><span>หัวข้อ</span><input value={p.title} maxLength={120} onChange={e => edit({ ...p, title: e.target.value })} /></label>
+        <label className="afield" style={{ flex: 2 }}><span>คำอธิบาย</span><input value={p.note} maxLength={300} onChange={e => edit({ ...p, note: e.target.value })} /></label>
+      </div>
+      {busy ? <p className="muted"><b>{busy}</b> · อย่าเพิ่งปิดหน้านี้</p> : null}
+
+      <h3>วิดีโอประมวลภาพ</h3>
+      {p.montages.map((m, k) => (
+        <div key={m.url} className="arow" style={{ alignItems: "center" }}>
+          <video src={m.url} controls preload="metadata" style={{ width: 260, borderRadius: 8, background: "#000" }} />
+          <label className="afield" style={{ flex: 1 }}><span>ชื่อวิดีโอ</span><input value={m.title} maxLength={120} onChange={e => edit({ ...p, montages: p.montages.map((x, j) => (j === k ? { ...x, title: e.target.value } : x)) })} /></label>
+          <span className="muted">{(m.size / 1048576).toFixed(1)} MB</span>
+          <button type="button" className="abtn abtn--ghost" onClick={() => edit({ ...p, montages: move(p.montages, k, -1) })} disabled={!k}>↑</button>
+          <button type="button" className="abtn abtn--ghost" onClick={() => confirm("เอาวิดีโอนี้ออกจากหน้า /photo?") && edit({ ...p, montages: p.montages.filter((_, j) => j !== k) })}>ลบ</button>
+        </div>
+      ))}
+      <label className="abtn" style={{ display: "inline-flex" }}>
+        + อัปโหลดวิดีโอ (MP4)
+        <input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" hidden disabled={!!busy} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void addMontage(f); }} />
+      </label>
+
+      <h3>รูปและคลิป ({p.items.length})</h3>
+      <label className="abtn" style={{ display: "inline-flex" }}>
+        + เพิ่มรูป / คลิป (เลือกหลายไฟล์ได้)
+        <input type="file" accept="image/*,video/mp4,video/quicktime,.mp4,.mov" multiple hidden disabled={!!busy} onChange={e => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) void addItems(fs); }} />
+      </label>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 10, marginTop: 12 }}>
+        {p.items.map((x, k) => (
+          <div key={x.url} style={{ display: "grid", gap: 4 }}>
+            {x.kind === "image"
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={x.url} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 8 }} />
+              : <video src={x.url + "#t=0.5"} muted preload="metadata" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 8, background: "#000" }} />}
+            <input placeholder="คำบรรยาย (ไม่ใส่ก็ได้)" value={x.caption} maxLength={160} onChange={e => edit({ ...p, items: p.items.map((y, j) => (j === k ? { ...y, caption: e.target.value } : y)) })} />
+            <div className="arow" style={{ gap: 4 }}>
+              <button type="button" className="abtn abtn--ghost" disabled={!k} onClick={() => edit({ ...p, items: move(p.items, k, -1) })}>←</button>
+              <button type="button" className="abtn abtn--ghost" disabled={k === p.items.length - 1} onClick={() => edit({ ...p, items: move(p.items, k, 1) })}>→</button>
+              <button type="button" className="abtn abtn--ghost" onClick={() => edit({ ...p, items: p.items.filter((_, j) => j !== k) })}>ลบ</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="arow" style={{ position: "sticky", bottom: 0, background: "inherit", paddingTop: 10 }}>
+        <button type="button" className="abtn" disabled={!dirty || !!busy} onClick={() => void store(p)}>{dirty ? "บันทึก" : "บันทึกแล้ว"}</button>
+      </div>
+    </section>
   );
 }
 

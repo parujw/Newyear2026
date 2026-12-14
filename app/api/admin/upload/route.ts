@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { audit, db, now } from "@/lib/db";
 import { HttpError, json, route } from "@/lib/http";
 import { requireAdmin } from "@/lib/admin";
-import { AUDIO_TYPES, IMAGE_TYPES, MAX_AUDIO, MAX_IMAGE, PART, SLICE } from "@/lib/upload";
+import { AUDIO_TYPES, IMAGE_TYPES, MAX_AUDIO, MAX_IMAGE, MAX_VIDEO, PART, SLICE, VIDEO_TYPES } from "@/lib/upload";
 
 // Organizer uploads: images (member photos, costume portraits, page illustrations, animated GIF stickers)
-// and sounds (a whole song for the Wrapped music, short sound effects). Photos are shrunk in the browser;
+// videos (the photo montage, clips for /photo) and sounds (a whole song for the Wrapped music, short sound effects). Photos are shrunk in the browser;
 // GIFs and sounds are sent as they are. Stored in Firestore, served at /api/assets/<id>:
 //   assets/{id}               { content_type, size, parts, created_at }   (small files: bytes inline)
 //   assets/{id}/parts/{k}     { bytes }  — 900 KB each, in order
@@ -20,9 +20,10 @@ export const POST = route(async (req: Request) => {
   const type = sliced ? String(form!.get("type") ?? "") : file.type;
   const size = sliced ? Number(form!.get("size")) : file.size;
   const audio = AUDIO_TYPES.includes(type);
-  if (!audio && !IMAGE_TYPES.includes(type)) throw new HttpError(400, "รองรับเฉพาะภาพ JPG, PNG, WebP, GIF หรือเสียง MP3, M4A, WAV, OGG");
+  const video = VIDEO_TYPES.includes(type);
+  if (!audio && !video && !IMAGE_TYPES.includes(type)) throw new HttpError(400, "รองรับเฉพาะภาพ JPG, PNG, WebP, GIF เสียง MP3, M4A, WAV, OGG หรือวิดีโอ MP4, MOV");
   if (!Number.isInteger(size) || size <= 0) throw new HttpError(400, "ขนาดไฟล์ไม่ถูกต้อง");
-  if (size > (audio ? MAX_AUDIO : MAX_IMAGE)) throw new HttpError(413, audio ? "ไฟล์เสียงใหญ่เกิน 30 MB ลองแปลงเป็น MP3 128 kbps" : "ไฟล์ภาพใหญ่เกิน 4 MB ลองย่อก่อน");
+  if (size > (video ? MAX_VIDEO : audio ? MAX_AUDIO : MAX_IMAGE)) throw new HttpError(413, video ? "วิดีโอใหญ่เกิน 300 MB" : audio ? "ไฟล์เสียงใหญ่เกิน 30 MB ลองแปลงเป็น MP3 128 kbps" : "ไฟล์ภาพใหญ่เกิน 4 MB ลองย่อก่อน");
   const bytes = Buffer.from(await file.arrayBuffer());
   const fs = await db();
 

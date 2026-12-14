@@ -6,6 +6,8 @@ export const SLICE = 4 * PART;
 export const MAX_IMAGE = 4 * 1024 * 1024;
 export const MAX_AUDIO = 30 * 1024 * 1024;
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+export const MAX_VIDEO = 300 * 1024 * 1024;
+export const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
 export const AUDIO_TYPES = ["audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/wav", "audio/x-wav", "audio/ogg", "audio/webm"];
 
 // Which stored parts hold bytes start..end (inclusive).

@@ -308,6 +308,13 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   const mseen = (await people[1].c("/api/meeting")).data;
   assert.equal(mseen.slides.length, mslides.filter(s => !s.hidden).length);
   assert.ok((await admin("/api/admin/state")).data.audit.some(a => a.action === "meeting_save"));
+  // /photo: members and organizers only; only our own uploaded files are kept
+  assert.equal((await client()("/api/photos")).status, 401);
+  assert.equal((await people[1].c("/api/photos")).status, 200);
+  assert.equal((await people[1].c("/api/admin/photos", { method: "PUT", json: {} })).status, 401);
+  const ph = await admin("/api/admin/photos", { method: "PUT", json: { montages: [{ url: "https://evil.example/a.mp4", title: "x" }], items: [] } });
+  assert.equal(ph.status, 200);
+  assert.equal(ph.data.montages.length, 0);
   // สคริปพิธีกร: organizers only
   assert.equal((await people[1].c("/api/admin/mcscript")).status, 401);
   const mc0 = (await admin("/api/admin/mcscript")).data;

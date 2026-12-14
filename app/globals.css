@@ -1573,3 +1573,39 @@ body:has(.sp) { background: #ece6f5; }
 .wr__notice.is-solo { width: 100%; }
 /* the closing slide: “ขอบคุณตัวปังทุกคน”, as big as it fits */
 .wr__slide--outro .wr__mega { font-size: min(calc(var(--u) * 16), 8cqw); line-height: 1.05; }
+
+/* ───────── /photo · ประมวลภาพ ───────── */
+.ph { min-height: 100dvh; padding: 28px 16px 64px; color: #fff; background: radial-gradient(120% 80% at 50% 0%, #4b1d86 0%, #1c0b38 55%, #0d0620 100%); font-family: Sarabun, Kanit, sans-serif; }
+.ph__head { max-width: 960px; margin: 0 auto 22px; text-align: center; }
+.ph__kicker { margin: 0 0 6px; color: #f7d774; font: 600 14px/1.4 Kanit, sans-serif; letter-spacing: .08em; }
+.ph__head h1 { margin: 0; font: 800 clamp(28px, 6vw, 48px)/1.15 Kanit, sans-serif; background: linear-gradient(180deg, #fff7d6, #f2c75c); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ph__note { margin: 8px 0 0; color: #e6dcff; font-size: 16px; }
+.ph__montage { max-width: 960px; margin: 0 auto 28px; }
+.ph__montage h2, .ph__gallery h2 { font: 700 20px/1.3 Kanit, sans-serif; margin: 0 0 10px; }
+.ph__gallery h2 small { font: 400 14px Sarabun, sans-serif; color: #cbbcf0; margin-left: 6px; }
+.ph__video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 16px; box-shadow: 0 18px 48px rgba(0, 0, 0, .45); }
+.ph__montage--wait { padding: 40px 18px; text-align: center; border: 1px dashed rgba(255, 255, 255, .3); border-radius: 16px; color: #e6dcff; }
+.ph__row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; margin-top: 14px; }
+.ph__btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: #f7d774; color: #2a1150; font: 700 16px Kanit, sans-serif; cursor: pointer; text-decoration: none; }
+.ph__btn:disabled { opacity: .92; cursor: progress; }
+.ph__btn--sm { min-height: 40px; padding: 0 16px; font-size: 14px; }
+.ph__bar { position: absolute; left: 0; bottom: 0; height: 4px; background: #7c3aed; transition: width .2s; }
+.ph__err { color: #ffb4c0; font-size: 14px; }
+.ph__gallery { max-width: 1200px; margin: 0 auto; }
+.ph__hint { margin: -4px 0 12px; color: #cbbcf0; font-size: 14px; }
+.ph__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+@media (max-width: 480px) { .ph__grid { grid-template-columns: repeat(3, 1fr); gap: 4px; } }
+.ph__tile { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: #2a1150; cursor: zoom-in; }
+.ph__tile img, .ph__tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph__play { position: absolute; inset: 0; display: grid; place-items: center; font-size: 28px; color: #fff; text-shadow: 0 2px 10px rgba(0, 0, 0, .7); pointer-events: none; }
+.ph__box { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: rgba(8, 3, 18, .96); }
+.ph__x { position: absolute; top: 10px; right: 12px; z-index: 2; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff; font-size: 20px; cursor: pointer; }
+.ph__stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 56px 8px 8px; }
+.ph__stage img, .ph__stage video { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
+.ph__bar2 { display: flex; align-items: center; gap: 8px; padding: 10px 12px calc(14px + env(safe-area-inset-bottom)); }
+.ph__meta { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.ph__meta p { margin: 0; color: #e6dcff; font-size: 15px; }
+.ph__nav { width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; font-size: 28px; cursor: pointer; }
+.ph__empty { max-width: 520px; margin: 18vh auto 0; text-align: center; }
+.ph__empty h1 { font: 800 32px Kanit, sans-serif; }
+.ph__empty p { color: #e6dcff; }
