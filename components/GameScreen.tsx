@@ -11,7 +11,65 @@ import { LiveGoat } from "./ui";
 
 type Result = { tally: { id: string; votes: number }[]; goats: { id: string; mission: string; votes: number; caught: boolean }[]; allCaught: boolean; winners: string[] };
 type GameView = { phase: "off" | "playing" | "voting" | "revealed"; goatCount: number; players: string[]; seen: number; voted: number; result: Result | null; members: PublicMember[] };
-type CT = { photos: Record<string, string>; winner: number | null; published: boolean; rules: string; votePoints: number; bonuses: { label: string; points: number }[]; scores: { team: number; votes: number; votePoints: number; bonus: number; total: number }[] };
+type CT = { photos: Record<string, string>; winner: number | null; published: boolean; rules: string; votePoints: number; bonuses: { label: string; points: number }[]; scores: { team: number; votes: number; votePoints: number; bonus: number; total: number }[]; votes: { name: string; unit: string; team: number; at: string | null }[]; pollOpen: boolean };
+
+// Chud Thai live board: votes coming in from other departments — who (name · department) voted for which
+// team, and how many votes each team has so far. No points, bonuses or winner here (that comes later).
+function LiveVotes({ ct }: { ct: CT }) {
+  const total = ct.votes.length;
+  const count = (n: number) => ct.votes.filter(v => v.team === n).length;
+  const max = Math.max(1, ...TEAMS.map(t => count(t.n)));
+  const units = [...new Set(ct.votes.map(v => v.unit))].map(u => [u, ct.votes.filter(v => v.unit === u).length] as const).sort((a, b) => b[1] - a[1]);
+  const time = (at: string | null) => (at ? new Date(at).toLocaleTimeString("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" }) : "");
+  return (
+    <div className="gs__live">
+      <div className="gs__liveBoard">
+        <p className="gs__liveTop"><span className={"gs__dot" + (ct.pollOpen ? " is-on" : "")} />{ct.pollOpen ? "กำลังโหวต · อัปเดตสด" : "ปิดโหวตแล้ว"} · ทั้งหมด <b>{total}</b> โหวต</p>
+        {TEAMS.map(t => {
+          const c = count(t.n); const src = ct.photos[String(t.n)];
+          return (
+            <div key={t.n} className="gs__liveRow" style={{ ["--team" as string]: t.color }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {src ? <img src={src} alt="" /> : <span className="gs__liveNo">{t.n}</span>}
+              <div className="gs__liveName"><b>ทีม {t.n}</b><span>{t.name}</span>
+                <div className="gs__liveTrack"><motion.i animate={{ width: (c / max) * 100 + "%" }} transition={{ type: "spring", stiffness: 120, damping: 18 }} /></div>
+              </div>
+              <motion.strong key={c} initial={{ scale: 1.6, color: "#fff" }} animate={{ scale: 1, color: t.color }}>{c}</motion.strong>
+            </div>
+          );
+        })}
+        {units.length ? <p className="gs__liveUnits">{units.map(([u, n]) => <span key={u}>{u} <b>{n}</b></span>)}</p> : null}
+      </div>
+      <div className="gs__feed">
+        <h2>ใครโหวตให้ใคร</h2>
+        {total ? (
+          <ul>
+            <AnimatePresence initial={false}>
+              {ct.votes.slice(0, 12).map(v => {
+                const t = TEAMS.find(x => x.n === v.team);
+                return (
+                  <motion.li key={v.unit + v.name} layout initial={{ opacity: 0, x: 60, scale: 0.9 }} animate={{ opacity: 1, x: 0, scale: 1 }} exit={{ opacity: 0 }} style={{ ["--team" as string]: t?.color ?? "#fff" }}>
+                    <span className="gs__who"><b>{v.name}</b><small>{v.unit}</small></span>
+                    <span className="gs__arrow">→</span>
+                    <span className="gs__to">ทีม {v.team}</span>
+                    <small className="gs__at">{time(v.at)}</small>
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </ul>
+        ) : <p className="gs__sub">ยังไม่มีใครโหวต สแกน QR เพื่อร่วมโหวตได้เลย</p>}
+        {total > 12 ? <p className="gs__more">และอีก {total - 12} คน</p> : null}
+        {ct.pollOpen ? (
+          <div className="gs__liveQr">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/api/qr?p=/pollchudthai" alt="QR โหวตชุดไทย" /><span>สแกนเพื่อร่วมโหวต<br /><b>/pollchudthai</b></span>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
 
 // /game/screen — big screen for the organizers' laptop.
 // → / Space: next reveal step · ← back · C: Chud Thai photos · F: full screen.
@@ -22,7 +80,7 @@ export default function GameScreen({ start = "game" }: { start?: "game" | "chud"
   const [err, setErr] = useState<number | null>(null);
   const [mode, setMode] = useState<"game" | "chud">(start);
   const [step, setStep] = useState(0);     // reveal: 0 = title, 1..n = goat k, n+1 = outcome
-  const [ctStep, setCtStep] = useState(0); // chud thai: 0 = rules, 1 = photos, 2 = scores, 3 = winner
+  const [ctStep, setCtStep] = useState(0); // chud thai: 0 = rules, 1 = photos, 2 = live votes, 3 = scores, 4 = winner
   const boom = useRef<ConfettiHandle>(null);
 
   const load = useCallback(async () => {
@@ -31,7 +89,7 @@ export default function GameScreen({ start = "game" }: { start?: "game" | "chud"
       setG(a); setCt(b); setErr(null);
     } catch (e) { setErr(e instanceof ApiError ? e.status : 0); }
   }, []);
-  useEffect(() => { void load(); const t = setInterval(() => void load(), 4000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { void load(); const t = setInterval(() => void load(), 2500); return () => clearInterval(t); }, [load]);
 
   const goats = g?.result?.goats ?? [];
   const last = goats.length + 1;
@@ -46,8 +104,9 @@ export default function GameScreen({ start = "game" }: { start?: "game" | "chud"
       e.preventDefault();
       if (mode === "chud") {
         if (fwd && ctStep === 0) { setCtStep(1); sfx.whoosh(); }
-        else if (fwd && ctStep === 1) { setCtStep(2); sfx.drumroll(1); }
-        else if (fwd && ctStep === 2 && ct?.winner) { setCtStep(3); sfx.fanfare(); boom.current?.burst({ ms: 4000 }); }
+        else if (fwd && ctStep === 1) { setCtStep(2); sfx.whoosh(); }
+        else if (fwd && ctStep === 2) { setCtStep(3); sfx.drumroll(1); }
+        else if (fwd && ctStep === 3 && ct?.winner) { setCtStep(4); sfx.fanfare(); boom.current?.burst({ ms: 4000 }); }
         if (back && ctStep > 0) setCtStep(ctStep - 1);
         return;
       }
@@ -88,24 +147,24 @@ export default function GameScreen({ start = "game" }: { start?: "game" | "chud"
               </> : null}
             </motion.div>
             </div>
-          ) : !ct || !Object.keys(ct.photos).length ? <p className="gs__sub">ยังไม่มีรูปทีม อัปโหลดในหน้าผู้ดูแล</p> : (
+          ) : ctStep === 2 && ct ? <LiveVotes ct={ct} /> : !ct || !Object.keys(ct.photos).length ? <p className="gs__sub">ยังไม่มีรูปทีม อัปโหลดในหน้าผู้ดูแล</p> : (
             <div className={"gs__teams" + (ctStep > 1 ? " is-final" : "")}>
               {TEAMS.map((t, i) => {
                 const src = ct.photos[String(t.n)];
-                const win = ctStep === 3 && ct.winner === t.n;
+                const win = ctStep === 4 && ct.winner === t.n;
                 const sc = ct.scores?.find(x => x.team === t.n);
                 return (
-                  <motion.figure key={t.n} className={"gs__team" + (win ? " is-win" : ctStep === 3 ? " is-dim" : "")} style={{ ["--team" as string]: t.color }}
+                  <motion.figure key={t.n} className={"gs__team" + (win ? " is-win" : ctStep === 4 ? " is-dim" : "")} style={{ ["--team" as string]: t.color }}
                     initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0, scale: win ? 1.06 : 1 }} transition={{ delay: ctStep > 1 ? 0 : i * 0.25 }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {src ? <img src={src} alt={"ทีม " + t.n} /> : <div className="gs__nophoto">ยังไม่มีรูป</div>}
-                    <figcaption><b>ทีม {t.n}</b><span>{t.name}</span>{ctStep >= 2 && sc ? <motion.strong className="gs__pts" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.3 + i * 0.35, type: "spring" }}>{sc.total} คะแนน<small>โหวต {sc.votes} = {sc.votePoints}{sc.bonus ? ` · โบนัส +${sc.bonus}` : ""}</small></motion.strong> : null}{win ? <em>ชนะเลิศ!</em> : null}</figcaption>
+                    <figcaption><b>ทีม {t.n}</b><span>{t.name}</span>{ctStep >= 3 && sc ? <motion.strong className="gs__pts" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.3 + i * 0.35, type: "spring" }}>{sc.total} คะแนน<small>โหวต {sc.votes} = {sc.votePoints}{sc.bonus ? ` · โบนัส +${sc.bonus}` : ""}</small></motion.strong> : null}{win ? <em>ชนะเลิศ!</em> : null}</figcaption>
                   </motion.figure>
                 );
               })}
             </div>
           )}
-          <p className="gs__keys">{ctStep === 0 ? "→ ดูรูปทุกทีม · " : ctStep === 1 ? "→ ดูคะแนน · " : ctStep === 2 && ct?.winner ? "→ ประกาศทีมชนะ · " : ""}C เกมจับแพะ</p>
+          <p className="gs__keys">{ctStep === 0 ? "→ ดูรูปทุกทีม · " : ctStep === 1 ? "→ ผลโหวตสด · " : ctStep === 2 ? "→ ดูคะแนน · " : ctStep === 3 && ct?.winner ? "→ ประกาศทีมชนะ · " : ""}C เกมจับแพะ</p>
         </section>
       ) : g.phase !== "revealed" ? (
         <section className="gs__wait">
