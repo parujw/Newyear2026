@@ -285,14 +285,15 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal((await people[1].c("/api/meeting")).status, 403);
   assert.equal((await people[1].c("/api/admin/meeting", { method: "PUT", json: { slides: [], open: true } })).status, 401);
   const m0 = (await admin("/api/meeting")).data;
-  assert.deepEqual(m0.slides.map(s => s.template), ["cover", "notice", "section", "notice", ...Array(5).fill("section"), "team", "team", "team", "team", "outro"]);
+  assert.deepEqual(m0.slides.map(s => s.template), ["cover", "notice", "section", "notice", ...Array(6).fill("section"), "team", "team", "team", "team", "outro"]);
   assert.equal(m0.slides[0].memberIds.length, 0, "cover: just the title and venue");
   assert.match(m0.slides[0].title, /ประชุมฝ่าย/);
   assert.equal(m0.slides[1].statLabel, "โดย ผจ. บขย.");
   assert.ok(m0.slides[2].items.some(i => i.sub === "/presentation"), "วาระ 2 links to Wrapped");
   assert.equal(m0.slides[3].title, "Special Activities");
-  assert.deepEqual(m0.slides.slice(4, 9).map(s => s.title), ["ChudThai Award at Wat Arun", "ภารกิจตามหาแพะ", "มอบรางวัลพิเศษ", "Gift Exchange", "Lucky Draw"]);
-  assert.ok(m0.slides[8].items.some(i => i.sub === "/luckydraw"));
+  assert.deepEqual(m0.slides.slice(4, 10).map(s => s.title), ["ChudThai Award at Wat Arun", "ภารกิจตามหาแพะ", "มอบรางวัลพิเศษ", "พักเบรกกันก่อน", "Gift Exchange", "Lucky Draw"]);
+  assert.equal(m0.slides[7].caption, "ทานข้าวร่วมกัน", "a break after 3.3");
+  assert.ok(m0.slides[9].items.some(i => i.sub === "/luckydraw"));
   const teams = m0.slides.filter(s => s.template === "team");
   assert.ok(teams.every(s => s.hidden), "team slides kept but hidden");
   assert.deepEqual(teams.map(s => s.title), ["ทีม DX", "ทีม Carbon Credit", "ทีม Advocacy", "ทีม LO/KM"]);
@@ -456,7 +457,19 @@ test("full flow: invite → rsvp → opt in → live draw", { skip: !BASE || !EM
   assert.equal((await admin("/api/admin/game")).data.seen, 1);
   await admin("/api/admin/game", { json: { action: "voting" } });
   // everyone votes for the two goats (goats vote for two others)
+  // /vote: a guest phone picks "who are you" (ids[0]) from the dropdown; the name can't be used twice
+  const guest = client();
+  const gpub = await guest("/api/game/vote");
+  assert.equal(gpub.status, 200);
+  assert.ok(!JSON.stringify(gpub.data).includes("mission") && gpub.data.result === null && !("votes" in gpub.data), "no roles or votes on /vote");
+  const t0 = goatIds.includes(ids[0]) ? ids.filter(x => !goatIds.includes(x)).slice(0, 2) : goatIds;
+  assert.equal((await guest("/api/game/vote", { json: { voter: ids[0], targets: [ids[0], ids[1]] } })).status, 400, "not yourself");
+  assert.equal((await guest("/api/game/vote", { json: { voter: ids[0], targets: t0 } })).status, 200);
+  assert.deepEqual((await guest("/api/game/vote")).data.done, [ids[0]]);
+  assert.equal((await client()("/api/game/vote", { json: { voter: ids[0], targets: t0 } })).status, 409, "name already voted");
+  assert.equal((await people[0].c("/api/game/vote", { json: { voter: ids[0], targets: t0 } })).status, 200, "the owner can change it");
   for (const [k, p] of people.entries()) {
+    if (!k) continue;
     const t = goatIds.includes(ids[k]) ? ids.filter(x => !goatIds.includes(x)).slice(0, 2) : goatIds;
     assert.equal((await p.c("/api/game", { json: { action: "vote", targets: t } })).status, 200);
   }

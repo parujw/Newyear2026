@@ -5,7 +5,7 @@ import { MAX_SLIDES, type Slide } from "./wrapped";
 import { LINE_CHAT_IDS, withLinePack } from "./wrappedLine";
 import { withSpark } from "./wrappedSpark";
 import { finalOrder } from "./wrappedFinal";
-import { meetingV2 } from "./meeting";
+import { BREAK_ID, breakSlide, meetingV2 } from "./meeting";
 import { advance, readGame, setGoats } from "./goatgame";
 import { DEFAULT_RULES, OLD_RULES } from "./chudthai";
 import { defaultLucky, isOldUntouchedDefault, readLucky, RENAME_V2, renameV2, untouched } from "./luckydraw";
@@ -419,6 +419,21 @@ const resultLink: Migration = {
   },
 };
 
+// After วาระ 3.3 (mt14): a "พักเบรกกันก่อน · ทานข้าวร่วมกัน" slide; the rest of the deck is untouched.
+const meetingBreak: Migration = {
+  id: "2026-12-14-meeting-break",
+  run: async (fs, tx) => {
+    const ref = fs.doc("meta/meeting");
+    const d = (await tx.get(ref)).data();
+    if (!d) return;
+    const slides = (d.slides ?? []) as Slide[];
+    const i = slides.findIndex(x => x.id === "mt14");
+    if (i < 0 || slides.some(x => x.id === BREAK_ID)) return;
+    tx.set(ref, { slides: [...slides.slice(0, i + 1), breakSlide(), ...slides.slice(i + 1)], updated_at: FieldValue.serverTimestamp() }, { merge: true });
+    logSystem(fs, tx, "meeting_save", { migration: "2026-12-14-meeting-break" });
+  },
+};
+
 const meetingAgenda: Migration = {
   id: "2026-12-13-meeting-agenda-v2",
   run: async (fs, tx) => {
@@ -473,6 +488,7 @@ const MIGRATIONS: Migration[] = [
   { ...meetingAgenda, id: "2026-12-13-meeting-agenda-v3" }, // วาระ 3 = Special Activities 3.1–3.5
   goatsVoting,
   resultLink,
+  meetingBreak,
 ];
 
 async function migrate(fs: Firestore) {

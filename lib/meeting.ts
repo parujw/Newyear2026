@@ -26,6 +26,11 @@ export const AGENDA_3: { title: string; caption: string; links: ListItem[] }[] =
   { title: "Gift Exchange", caption: "Mission 4 · แลกของขวัญตามชื่อที่จับได้", links: [] },
   { title: "Lucky Draw", caption: "Mission 3 · ลุ้นรางวัลสุดพิเศษ", links: [link("เปิด Lucky Draw", "/luckydraw")] },
 ];
+// After 3.3: a break, then dinner together.
+export const BREAK_ID = "mt19";
+export function breakSlide(): Slide {
+  return { ...blankSlide("section", BREAK_ID, 3), kicker: "พักเบรก", title: "พักเบรกกันก่อน", caption: "ทานข้าวร่วมกัน", items: [] };
+}
 export const VENUE = "ณ ร้าน Singkaln Isan Izakaya อารีย์";
 
 export function meetingDeck(idOf: (nickname: string) => string | undefined): Slide[] {
@@ -36,7 +41,10 @@ export function meetingDeck(idOf: (nickname: string) => string | undefined): Sli
     s("mt02", "notice", 3, { kicker: "วาระที่ 1", title: "ประธานแจ้งเพื่อทราบ", statLabel: "โดย ผจ. บขย.", memberIds: ids([CHAIR]), caption: "" }),
     s("mt10", "section", 2, { kicker: "วาระที่ 2", title: "Wrap up 2026", caption: "ย้อนดูปีที่ผ่านมาของ บขย. ไปพร้อมกัน", items: [link("เปิด บขย. Wrapped 2026", "/presentation")] }),
     s("mt11", "notice", 6, { kicker: "วาระที่ 3", title: AGENDA_3_TITLE, statLabel: "", memberIds: [], items: AGENDA_3.map((a, k) => ({ title: `3.${k + 1} ${a.title}`, sub: "", image: null })) }),
-    ...AGENDA_3.map((a, k) => s("mt" + (12 + k), "section", [5, 1, 7, 2, 4][k], { kicker: `วาระที่ 3.${k + 1}`, title: a.title, caption: a.caption, items: a.links.map(x => ({ ...x })) })),
+    ...AGENDA_3.flatMap((a, k) => [
+      s("mt" + (12 + k), "section", [5, 1, 7, 2, 4][k], { kicker: `วาระที่ 3.${k + 1}`, title: a.title, caption: a.caption, items: a.links.map(x => ({ ...x })) }),
+      ...(k === 2 ? [breakSlide()] : []),
+    ]),
     // team progress slides (kept, hidden): show them in Admin if there is time
     ...MEETING_TEAMS.map((t, k) => s("mt" + String(k + 3).padStart(2, "0"), "team", [2, 5, 1, 7][k], {
       hidden: true, kicker: "Progress และแผนปีหน้า", title: t.full, memberIds: ids(t.people), items: [], items2: [],
