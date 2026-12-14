@@ -403,6 +403,22 @@ const wrappedOpener: Migration = {
 };
 
 // ประชุมฝ่าย: new agenda (cover → วาระ 1 → วาระ 2 Wrap up → วาระ 3 รางวัล with links); typed notices kept.
+// วาระ 3.1 (mt12): add the /chudthai/result link next to the screen link; the rest of the deck is untouched.
+const resultLink: Migration = {
+  id: "2026-12-14-chudthai-result-link",
+  run: async (fs, tx) => {
+    const ref = fs.doc("meta/meeting");
+    const d = (await tx.get(ref)).data();
+    if (!d) return;
+    const slides = (d.slides ?? []) as Slide[];
+    const i = slides.findIndex(x => x.id === "mt12");
+    if (i < 0 || (slides[i].items ?? []).some(x => x.sub === "/chudthai/result") || (slides[i].items ?? []).length >= 3) return;
+    const next = slides.map((x, k) => (k === i ? { ...x, items: [...(x.items ?? []), { title: "ประกาศผล · แซงจนชนะ", sub: "/chudthai/result", image: null }] } : x));
+    tx.set(ref, { slides: next, updated_at: FieldValue.serverTimestamp() }, { merge: true });
+    logSystem(fs, tx, "meeting_save", { migration: "2026-12-14-chudthai-result-link" });
+  },
+};
+
 const meetingAgenda: Migration = {
   id: "2026-12-13-meeting-agenda-v2",
   run: async (fs, tx) => {
@@ -456,6 +472,7 @@ const MIGRATIONS: Migration[] = [
   { ...wrappedOpener, id: "2026-12-13-wrapped-closing" }, // hide ln15, end on “ขอบคุณตัวปังทุกคน”
   { ...meetingAgenda, id: "2026-12-13-meeting-agenda-v3" }, // วาระ 3 = Special Activities 3.1–3.5
   goatsVoting,
+  resultLink,
 ];
 
 async function migrate(fs: Firestore) {

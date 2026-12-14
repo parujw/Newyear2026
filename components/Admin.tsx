@@ -1639,6 +1639,7 @@ function ChudThaiEditor({ say }: { say: (t: string, bad?: boolean) => void }) {
           <a className="abtn abtn--ghost" href="/pollchudthai" target="_blank" rel="noreferrer">เปิดหน้าโพล ↗</a>
           <a className="abtn abtn--ghost" href="/qr/poll" target="_blank" rel="noreferrer">พิมพ์ QR โพล ↗</a>
           <a className="abtn abtn--ghost" href="/chudthai/screen" target="_blank" rel="noreferrer">จอประกาศในห้องประชุม ↗</a>
+          <a className="abtn abtn--ghost" href="/chudthai/result" target="_blank" rel="noreferrer">ประกาศผล (แซงจนชนะ) ↗</a>
           <a className="abtn abtn--ghost" href="/chudthai" target="_blank" rel="noreferrer">หน้ากติกา /chudthai ↗</a>
           <a className="abtn abtn--pink" href="/pr/chudthai" target="_blank" rel="noreferrer">รูป PR กติกา Chud Thai (PNG) ↗</a>
           <button type="button" className="abtn abtn--ghost" onClick={() => { void navigator.clipboard?.writeText(pollUrl).then(() => say("คัดลอกลิงก์แล้ว")); }}>คัดลอกลิงก์</button>

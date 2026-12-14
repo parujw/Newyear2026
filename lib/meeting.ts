@@ -20,7 +20,7 @@ const link = (title: string, url: string): ListItem => ({ title, sub: url, image
 // วาระ 3: one divider per item, each with the page to open on the big screen.
 export const AGENDA_3_TITLE = "Special Activities";
 export const AGENDA_3: { title: string; caption: string; links: ListItem[] }[] = [
-  { title: "ChudThai Award at Wat Arun", caption: "Mission 2 · ประกาศผลรางวัลชุดไทย จากผลโหวตของหน่วยงานอื่น", links: [link("เปิดจอประกาศผลชุดไทย", "/chudthai/screen")] },
+  { title: "ChudThai Award at Wat Arun", caption: "Mission 2 · ประกาศผลรางวัลชุดไทย จากผลโหวตของหน่วยงานอื่น", links: [link("เปิดจอประกาศผลชุดไทย", "/chudthai/screen"), link("ประกาศผล · แซงจนชนะ", "/chudthai/result")] },
   { title: "ภารกิจตามหาแพะ", caption: "ทุกคนสแกน QR โหวตว่าใครคือแพะ แล้วเฉลยพร้อมกัน", links: [link("QR โหวตแพะ", "/qr/vote"), link("จอใหญ่เกมจับแพะ · เฉลย", "/game/screen")] },
   { title: "มอบรางวัลพิเศษ", caption: "", links: [] },
   { title: "Gift Exchange", caption: "Mission 4 · แลกของขวัญตามชื่อที่จับได้", links: [] },
