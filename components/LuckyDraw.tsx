@@ -8,8 +8,11 @@ import { Confetti, type ConfettiHandle } from "./Confetti";
 import { setSound as setSfx, sfx } from "./sound";
 import { setSoundEnabled, startMusic, unlock, type Music } from "./wrapSound";
 
+// Admin → Lucky Draw → หมายเหตุ holds who presents the prize: "มอบโดย …" on the screen.
+const giver = (note: string) => (/^\s*(มอบ|ผู้มอบ)/.test(note) ? note.trim() : "มอบโดย " + note.trim());
+
 type Member = PublicMember & { rsvp: "yes" | "no" | null };
-type View = { prizes: Prize[]; excluded: string[]; forfeits: Forfeit[]; hide: Hide; pool: string[]; current: string | null; members: Member[]; winner?: string | null };
+type View = { prizes: Prize[]; excluded: string[]; forfeits: Forfeit[]; hide: Hide; pool: string[]; current: string | null; members: Member[]; winner?: string | null; music?: string | null };
 type Phase = "idle" | "spinning" | "reveal" | "confirm";
 
 const SPIN_MIN_MS = 2300;   // spin at full speed at least this long
@@ -114,7 +117,7 @@ export default function LuckyDraw() {
     window.addEventListener("pointerdown", go); window.addEventListener("keydown", go);
     return () => { window.removeEventListener("pointerdown", go); window.removeEventListener("keydown", go); };
   }, []);
-  // Same background song as Wrapped (the file uploaded in Admin → Wrapped 2026, e.g. Skibidi), whole song looped.
+  // The Lucky Draw song (Admin → Lucky Draw, e.g. the whole Skibidi song), else the Wrapped song; whole song looped.
   const [bgm, setBgm] = useState<{ url: string | null; vol: number } | null>(null);
   useEffect(() => {
     fetch("/api/wrapped", { cache: "no-store", credentials: "same-origin" })
@@ -122,16 +125,17 @@ export default function LuckyDraw() {
       .then(d => setBgm({ url: d?.sounds?.bgm ?? null, vol: d?.sounds?.vol ?? 35 }))
       .catch(() => setBgm({ url: null, vol: 35 }));
   }, []);
+  const song = data ? data.music ?? bgm?.url ?? null : undefined;
   useEffect(() => {
-    if (!sound || !music || !bgm) return;
+    if (!sound || !music || !bgm || song === undefined) return;
     let cancelled = false; let m: Music | null = null;
     const vol = Math.max(10, Math.round(bgm.vol * 0.8));
-    (bgm.url ? startMusic(bgm.url, vol) : Promise.reject(new Error("none")))
+    (song ? startMusic(song, vol) : Promise.reject(new Error("none")))
       .catch(() => startMusic(DEFAULT_SOUND_FILES.bgm, 28, DEFAULT_BGM_LOOP_SEC))
       .then(x => { if (cancelled) x?.stop(); else { m = x; musicRef.current = x; } })
       .catch(() => {});
     return () => { cancelled = true; m?.stop(); musicRef.current = null; };
-  }, [sound, music, bgm]);
+  }, [sound, music, bgm, song]);
 
   const start = useCallback(async () => {
     if (!data || !prize || phase !== "idle" || busy.current) return;
@@ -245,7 +249,7 @@ export default function LuckyDraw() {
               <h1>{hideName ? "รางวัลปริศนา" : prize.name + setOf(data.prizes, prize)}</h1>
               {hideAmt ? <p className="ld__amount ld__amount--secret" aria-label="เงินรางวัล เปิดเผยหลังได้ผู้โชคดี">฿ ? , ? ? ?</p>
                 : prize.amount !== null ? <p className="ld__amount">{baht(prize.amount)}</p> : null}
-              {prize.note && !hideAmt ? <p className="ld__note">{prize.note}</p> : null}
+              {prize.note ? <p className="ld__giver">{giver(prize.note)}</p> : null}
             </motion.div>
           </AnimatePresence>
 
@@ -286,7 +290,7 @@ export default function LuckyDraw() {
             <div key={p.id} className={"ld__li" + (p.id === data.current ? " is-cur" : "") + (p.status === "claimed" ? " is-done" : "")}>
               <span className="ld__lino">{k + 1}</span>
               <span className="ld__liname">{hideName && !open ? "รางวัลปริศนา" : p.name}{p.amount !== null && (open || !hideAmt) ? <small>{baht(p.amount)}</small> : null}</span>
-              <span className="ld__liwho">{p.status === "claimed" && m ? m.nickname : p.id === data.current ? "กำลังสุ่ม" : ""}</span>
+              <span className="ld__liwho">{p.status === "claimed" && m ? m.nickname : p.id === data.current ? "กำลังสุ่ม" : ""}{p.note ? <small>{giver(p.note)}</small> : null}</span>
             </div>
           );
         })}
@@ -304,6 +308,7 @@ export default function LuckyDraw() {
                 transition={{ delay: hideAmt ? 1.1 : 0.3, type: "spring", stiffness: 180, damping: 12 }}>
                 <span>ได้รับ {prize.name}</span>
                 {prize.amount !== null ? <b>{baht(prize.amount)}</b> : null}
+                {prize.note ? <em className="ld__wgiver">{giver(prize.note)}</em> : null}
               </motion.div>
               {phase === "reveal" ? (
                 <div className="ld__btns">

@@ -1212,7 +1212,7 @@ function McScript({ say }: { say: (t: string, bad?: boolean) => void }) {
 }
 
 // ───────── Lucky Draw (prizes for /luckydraw) ─────────
-type LuckyView = { prizes: LuckyPrize[]; excluded: string[]; forfeits: Forfeit[]; hide: Hide; pool: string[]; current: string | null };
+type LuckyView = { prizes: LuckyPrize[]; excluded: string[]; forfeits: Forfeit[]; hide: Hide; pool: string[]; current: string | null; music: string | null };
 type Draft = { id: string; name: string; amount: string; note: string };
 const toDraft = (p: LuckyPrize): Draft => ({ id: p.id, name: p.name, amount: p.amount === null ? "" : String(p.amount), note: p.note });
 
@@ -1290,6 +1290,25 @@ function LuckyEditor({ st, say }: { st: State; say: (t: string, bad?: boolean) =
           <a className="abtn abtn--pink" href="/luckydraw" target="_blank" rel="noreferrer" onClick={e => { if (dirty && !confirm("ยังไม่ได้บันทึก เปิดหน้าสุ่มด้วยข้อมูลล่าสุดที่บันทึกไว้ไหม?")) e.preventDefault(); }}>เปิดหน้าสุ่มรางวัล ↗</a>
           {dirty ? <button type="button" className="abtn abtn--ghost" onClick={() => take(v)}>ยกเลิกการแก้ไข</button> : null}
           <a className="abtn abtn--ghost" href="/pr/prizes" target="_blank" rel="noreferrer">รูปประกาศรางวัล (PNG) ↗</a>
+        </div>
+      </section>
+
+      <section className="acard">
+        <h3>เพลง Lucky Draw (เต็มเพลง)</h3>
+        <p className="muted">อัปโหลดเพลงทั้งเพลง (เช่น Skibidi) MP3/M4A ไม่เกิน 30 MB · บนจอเล่นทั้งเพลงวนไปเรื่อยๆ เสียงเบาลงแบบดีเจตอนหมุนและประกาศผู้โชคดี · ไม่อัปโหลด = ใช้เพลงเดียวกับ Wrapped</p>
+        <div className="arow" style={{ alignItems: "center" }}>
+          {v.music ? <audio src={v.music} controls preload="none" style={{ maxWidth: 360 }} /> : <span className="muted">ยังไม่มี (ใช้เพลง Wrapped)</span>}
+          <label className="abtn" style={{ display: "inline-flex" }}>
+            {busy ? "กำลังอัปโหลด…" : v.music ? "เปลี่ยนเพลง" : "+ อัปโหลดเพลง"}
+            <input type="file" accept="audio/*,.mp3,.m4a" hidden disabled={busy} onChange={async e => {
+              const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+              setBusy(true);
+              try { const url = await upload(f, pct => say(`กำลังอัปโหลดเพลง ${pct}%`)); take(await api<LuckyView>("/api/admin/luckydraw", { method: "PUT", json: { music: url } }), dirty); say("อัปโหลดเพลง Lucky Draw แล้ว"); }
+              catch (err) { say(err instanceof Error ? err.message : "อัปโหลดไม่สำเร็จ", true); }
+              finally { setBusy(false); }
+            }} />
+          </label>
+          {v.music ? <button type="button" className="abtn abtn--ghost" disabled={busy} onClick={async () => { if (!confirm("เอาเพลงนี้ออก แล้วกลับไปใช้เพลง Wrapped?")) return; take(await api<LuckyView>("/api/admin/luckydraw", { method: "PUT", json: { music: null } }), dirty); say("เอาเพลงออกแล้ว"); }}>เอาออก</button> : null}
         </div>
       </section>
 

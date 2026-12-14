@@ -95,3 +95,13 @@ test("Goat mission proof: only uploaded files of real members; photos with one c
   const miss = cleanProofs({ items: [{ member: "m1", kind: "miss", caption: "ภาษาโบราณ", url: "https://evil.example" }, { member: "m1", kind: "miss", caption: " " }] }, ["m1"]);
   assert.deepEqual(miss, [{ member: "m1", url: "", kind: "miss", caption: "ภาษาโบราณ" }]);
 });
+
+test("Lucky Draw song: only an uploaded file; set or cleared without touching the prizes", async () => {
+  const { defaultLucky, editLucky, readLucky } = await import("../lib/luckydraw.ts");
+  const l = defaultLucky();
+  const a = editLucky(l, { music: A }, []);
+  assert.equal(a.music, A);
+  assert.deepEqual(a.prizes, l.prizes);
+  assert.equal(editLucky(a, { music: "https://evil.example/x.mp3" }, []).music, null);
+  assert.equal(readLucky({ ...a, music: "javascript:1" }).music, null);
+});

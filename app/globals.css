@@ -1768,3 +1768,7 @@ html:has(.pv) body { background: #0d0620; }
 .gv__btn:disabled { opacity: .45; cursor: not-allowed; }
 .gv__note { margin-top: 10px !important; color: #b9f5c8; }
 .gv__note.is-bad { color: #ffb3c7; }
+/* Lucky Draw · who presents the prize (Admin → Lucky Draw → หมายเหตุ) */
+.ld__giver { margin: .3em 0 0; display: inline-block; padding: .2em .9em; border-radius: 99px; background: rgba(255, 207, 63, .16); color: #ffe7a8; font-weight: 700; font-size: clamp(14px, min(1.9vw, 3vh), 28px); }
+.ld__wgiver { margin-top: .4em; font-style: normal; font-weight: 700; color: #ffe7a8; font-size: clamp(14px, 1.8vw, 26px); }
+.ld__liwho small { display: block; font-weight: 500; color: #ffe7a8; opacity: .8; font-size: .8em; white-space: normal; }

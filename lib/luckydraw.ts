@@ -8,7 +8,10 @@ export type Prize = { id: string; name: string; amount: number | null; note: str
 export type Forfeit = { memberId: string; prizeId: string; prizeName: string; at: string };
 // hide: what the big screen keeps secret until the winner is shown (the summary is shown at the end).
 export type Hide = "none" | "amount" | "all";
-export type Lucky = { prizes: Prize[]; excluded: string[]; forfeits: Forfeit[]; hide: Hide };
+// music: the song for /luckydraw (Admin → Lucky Draw, e.g. the whole Skibidi song); null = the Wrapped song.
+export type Lucky = { prizes: Prize[]; excluded: string[]; forfeits: Forfeit[]; hide: Hide; music: string | null };
+const ASSET = /^\/api\/assets\/[0-9a-f-]{36}$/;
+const music = (v: unknown) => (typeof v === "string" && ASSET.test(v) ? v : null);
 const isHide = (v: unknown): v is Hide => v === "none" || v === "amount" || v === "all";
 
 export const MAX_PRIZES = 60;
@@ -36,7 +39,7 @@ export function defaultLucky(): Lucky {
   for (const [name, amount, count] of DEFAULT_TIERS) {
     for (let i = 0; i < count; i++) prizes.push({ id: "p" + String(prizes.length + 1).padStart(2, "0"), name, amount, note: "", winner: null, status: "ready", at: null });
   }
-  return { prizes, excluded: [], forfeits: [], hide: "amount" };
+  return { prizes, excluded: [], forfeits: [], hide: "amount", music: null };
 }
 
 // The first version started with 18 plain "รางวัลที่ N" prizes and no amounts. If nobody has changed
@@ -65,7 +68,7 @@ export function readLucky(raw: unknown): Lucky {
     const f = (x ?? {}) as Record<string, unknown>;
     return typeof f.memberId === "string" ? [{ memberId: f.memberId, prizeId: String(f.prizeId ?? ""), prizeName: String(f.prizeName ?? ""), at: String(f.at ?? "") }] : [];
   });
-  return { prizes, excluded, forfeits, hide: isHide(r.hide) ? r.hide : "amount" };
+  return { prizes, excluded, forfeits, hide: isHide(r.hide) ? r.hide : "amount", music: music(r.music) };
 }
 
 // Who can still be drawn: in the member list, not left out, not a winner already, not someone who gave a prize up.
@@ -151,7 +154,8 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 
 // The admin's edit of the prize list and who is left out. Results already drawn stay attached to their
 // prize (matched by id); a prize that has a winner cannot be removed until its result is undone.
-export function editLucky(l: Lucky, input: { prizes?: unknown; excluded?: unknown; hide?: unknown }, memberIds: string[]): Lucky {
+export function editLucky(l: Lucky, input: { prizes?: unknown; excluded?: unknown; hide?: unknown; music?: unknown }, memberIds: string[]): Lucky {
+  if (input.prizes === undefined && "music" in input) return { ...l, music: music(input.music) };
   if (!Array.isArray(input.prizes)) throw new LuckyError(400, "รูปแบบรายการรางวัลไม่ถูกต้อง");
   if (input.prizes.length > MAX_PRIZES) throw new LuckyError(400, `ใส่ได้ไม่เกิน ${MAX_PRIZES} รางวัล`);
   const old = new Map(l.prizes.map(p => [p.id, p]));
